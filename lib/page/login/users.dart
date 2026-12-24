@@ -11,6 +11,7 @@ import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
+import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
 import 'package:flutter_smart_dialog/src/smart_dialog.dart';
@@ -351,10 +352,13 @@ class _UsersState extends State<Users> {
     AuthState.isLoggedIn.value = true;
     await SpUtils.setString('currentMenu', FileApi.myRootUri);
     await SpUtils.setString('folderStack', '');
+    await SpUtils.setString('computerMenu', '');
+    await SpUtils.setString('computerStack', '');
     // 加载该账号的任务记录（下载/上传/后台任务按账号隔离）
     await DownloadManager.instance.switchAccount();
     await UploadManager.instance.switchAccount();
     await WorkflowTaskManager.instance.switchAccount();
+    await SyncManager.instance.switchAccount();
     // 切换账号后启动 token 定时自动刷新
     TokenAutoRefresh.instance.start();
     if (!mounted) return;

@@ -1,0 +1,533 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/exception/BusinessException.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/model/FileItemModel.dart';
+import 'package:cloudpavilion/model/FileListPage.dart';
+import 'ErrorText.dart';
+import 'SpUtils.dart';
+import 'SyncPlan.dart';
+import 'UploadManager.dart';
+
+/// 一个与云端双向同步的本地文件夹
+class SyncFolder {
+  final String localPath;
+  final String remoteUri;
+
+  bool syncing = false;
+  int done = 0;
+  int total = 0;
+  String? error;
+  DateTime? lastSync;
+
+  SyncFolder(this.localPath, this.remoteUri);
+
+  Map<String, dynamic> toJson() => {'local': localPath, 'remote': remoteUri};
+
+  factory SyncFolder.fromJson(Map<String, dynamic> json) =>
+      SyncFolder(json['local'] as String, json['remote'] as String);
+}
+
+/// 本次同步须整体中止（账号已切换 / 文件夹已移除）
+class _SyncAborted implements Exception {}
+
+class _SyncError implements Exception {
+  final String message;
+  _SyncError(this.message);
+  @override
+  String toString() => message;
+}
+
+/// 电脑端（Linux / Windows）文件夹双向同步（全局单例）
+///
+/// 本地文件夹对应云端 Computer/<主机名>/<文件夹名>。每个文件夹根下的
+/// `.cloudpavilion` 存放上次同步快照与回收目录：云端删除的文件在本地只会
+/// 移入 `.cloudpavilion/trash`，不会直接抹除。
+///
+/// shortcut: 每分钟全量扫描两端且逐个传输，文件夹数量达到数千时应改用
+/// 服务端 /file/events 推送与并行传输。
+class SyncManager extends ChangeNotifier {
+  SyncManager._();
+  static final SyncManager instance = SyncManager._();
+
+  static bool get supported => Platform.isLinux || Platform.isWindows;
+
+  static const _metaDir = '.cloudpavilion';
+  static const _interval = Duration(minutes: 1);
+
+  final List<SyncFolder> folders = [];
+  final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 60),
+  ));
+  Timer? _timer;
+  bool _running = false;
+  bool _again = false;
+
+  /// 当前账号标识（站点+用户名）；未登录时为空
+  Future<String> _account() async {
+    if (!await SpUtils.getBool('isLogin')) return '';
+    final siteUrl = await SpUtils.getString('CurrentBaseUrl');
+    final userName = await SpUtils.getString('currentUserName');
+    return siteUrl.isEmpty || userName.isEmpty ? '' : '$siteUrl|$userName';
+  }
+
+  /// 应用启动时调用：恢复文件夹列表并开始定时同步
+  Future<void> start() async {
+    if (!supported) return;
+    _timer ??= Timer.periodic(_interval, (_) => syncNow());
+    await switchAccount();
+  }
+
+  /// 切换账号后重新加载该账号的文件夹（进行中的同步会自行中止）
+  Future<void> switchAccount() async {
+    if (!supported) return;
+    folders.clear();
+    final account = await _account();
+    final raw = await SpUtils.getString('syncFolders_$account');
+    if (account.isNotEmpty && raw.isNotEmpty) {
+      folders.addAll((jsonDecode(raw) as List)
+          .map((e) => SyncFolder.fromJson(e as Map<String, dynamic>)));
+    }
+    notifyListeners();
+    unawaited(syncNow());
+  }
+
+  Future<void> _persist() async => SpUtils.setString(
+      'syncFolders_${await _account()}',
+      jsonEncode(folders.map((f) => f.toJson()).toList()));
+
+  /// 添加同步文件夹；无法添加时抛出带提示文案的异常
+  Future<void> addFolder(String path) async {
+    final dir = Directory(path).absolute;
+    final local = await dir.resolveSymbolicLinks();
+    if (dir.parent.path == dir.path) throw _SyncError(l10n.syncRootNotAllowed);
+    final sep = Platform.pathSeparator;
+    String key(String p) => Platform.isWindows ? '$p$sep'.toLowerCase() : '$p$sep';
+    for (final f in folders) {
+      if (key(local).startsWith(key(f.localPath)) ||
+          key(f.localPath).startsWith(key(local))) {
+        throw _SyncError(l10n.syncFolderOverlap(f.localPath));
+      }
+    }
+    final account = await _account();
+    if (account.isEmpty) throw _SyncError(l10n.notLoggedIn);
+    final host = '${FileApi.computerRootUri}/'
+        '${Uri.encodeComponent(Platform.localHostname)}';
+    final name = local.split(sep).last;
+    var remote = '$host/${Uri.encodeComponent(name)}';
+    for (var i = 2; folders.any((f) => f.remoteUri == remote); i++) {
+      remote = '$host/${Uri.encodeComponent('$name ($i)')}';
+    }
+    await FileApi.createFile(remote, 'folder');
+    final folder = SyncFolder(local, remote);
+    // 必须从空快照开始：残留的旧快照会把「云端没有」误判为「云端已删除」
+    await _saveBase(folder, account, {});
+    folders.add(folder);
+    await _persist();
+    notifyListeners();
+    unawaited(syncNow());
+  }
+
+  /// 停止同步；两端文件均保留
+  Future<void> removeFolder(SyncFolder folder) async {
+    folders.remove(folder);
+    await _persist();
+    notifyListeners();
+  }
+
+  /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮
+  Future<void> syncNow() async {
+    if (_running) {
+      _again = true;
+      return;
+    }
+    _running = true;
+    try {
+      do {
+        _again = false;
+        final account = await _account();
+        if (account.isEmpty) return;
+        for (final f in List.of(folders)) {
+          await _syncFolder(f, account);
+        }
+      } while (_again);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<void> _ensureActive(SyncFolder f, String account) async {
+    if (!folders.contains(f) || await _account() != account) {
+      throw _SyncAborted();
+    }
+  }
+
+  Future<void> _syncFolder(SyncFolder f, String account) async {
+    f
+      ..syncing = true
+      ..done = 0
+      ..total = 0;
+    notifyListeners();
+    try {
+      await _ensureActive(f, account);
+      f.error = await _SyncPass(this, f, account).run();
+      f.lastSync = DateTime.now();
+    } on _SyncAborted {
+      // 账号已切换或文件夹已移除：静默结束
+    } catch (e) {
+      f.error = errorText(e, l10n.unknownError);
+    } finally {
+      f.syncing = false;
+      notifyListeners();
+    }
+  }
+
+  void _progress() => notifyListeners();
+
+  // ---------- 快照 ----------
+
+  File _baseFile(SyncFolder f) => File(_join(f.localPath, '$_metaDir/state.json'));
+
+  /// 快照缺失（磁盘未挂载、文件夹被替换）或属于其它账号时拒绝同步，
+  /// 绝不把「读不到」当作「已删除」。
+  Future<Map<String, SyncPair>> _loadBase(SyncFolder f, String account) async {
+    final file = _baseFile(f);
+    if (!await file.exists()) throw _SyncError(l10n.syncFolderUnavailable);
+    final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    if (json['id'] != '$account|${f.remoteUri}') {
+      throw _SyncError(l10n.syncFolderUnavailable);
+    }
+    return (json['entries'] as Map<String, dynamic>).map((k, v) =>
+        MapEntry(k, (local: v[0] as String, remote: v[1] as String)));
+  }
+
+  Future<void> _saveBase(
+      SyncFolder f, String account, Map<String, SyncPair> base) async {
+    final file = _baseFile(f);
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(
+        jsonEncode({
+          'id': '$account|${f.remoteUri}',
+          'entries': base.map((k, v) => MapEntry(k, [v.local, v.remote])),
+        }),
+        flush: true);
+    await tmp.rename(file.path);
+  }
+}
+
+String _join(String root, String rel) =>
+    '$root${Platform.pathSeparator}${rel.replaceAll('/', Platform.pathSeparator)}';
+
+String _localSig(FileStat s) => '${s.size}|${s.modified.millisecondsSinceEpoch}';
+
+String _remoteSig(FileItemModel f) =>
+    f.isDir ? syncDir : '${f.primaryEntity}|${f.size}';
+
+/// 单个文件夹的一轮同步
+class _SyncPass {
+  final SyncManager manager;
+  final SyncFolder folder;
+  final String account;
+
+  final Map<String, String> _local = {};
+  final Map<String, FileItemModel> _remote = {};
+  final Set<String> _skip = {};
+  late final Map<String, SyncPair> _base;
+
+  _SyncPass(this.manager, this.folder, this.account);
+
+  String _path(String rel) => _join(folder.localPath, rel);
+
+  String _uri(String rel) => rel.isEmpty
+      ? folder.remoteUri
+      : '${folder.remoteUri}/${rel.split('/').map(Uri.encodeComponent).join('/')}';
+
+  /// 返回首个单项错误的提示（无错误为 null）；扫描失败 / 断网直接抛出
+  Future<String?> run() async {
+    _base = await manager._loadBase(folder, account);
+    await _scanLocal();
+    await _scanRemote('');
+    // 扫描期间账号若已切换，_remote 可能来自另一账号，不可据此操作
+    await manager._ensureActive(folder, account);
+
+    final remoteSigs = _remote.map((k, v) => MapEntry(k, _remoteSig(v)));
+    _base.removeWhere((p, _) => _local[p] == null && _remote[p] == null);
+    for (final p in _local.keys) {
+      if (_local[p] == syncDir && remoteSigs[p] == syncDir) {
+        _base[p] = (local: syncDir, remote: syncDir);
+      }
+    }
+    final actions = planSync(
+        base: _base, local: _local, remote: remoteSigs, skip: _skip);
+    final remoteDeletes = {
+      for (final a in actions)
+        if (a.op == SyncOp.deleteRemote) a.path
+    };
+    folder.total = actions.length;
+
+    String? firstError;
+    var lastSave = DateTime.now();
+    try {
+      for (final a in actions) {
+        await manager._ensureActive(folder, account);
+        // 上级文件夹会整体删除，无需逐个删除子项
+        if (a.op != SyncOp.deleteRemote ||
+            !remoteDeletes.contains(syncParent(a.path))) {
+          try {
+            await _apply(a);
+          } catch (e) {
+            // 断网：后续操作同样会失败，整轮中止
+            if (e is DioException && e.response == null) rethrow;
+            firstError ??= '${a.path}: ${errorText(e, l10n.unknownError)}';
+          }
+        }
+        folder.done++;
+        manager._progress();
+        if (DateTime.now().difference(lastSave).inSeconds >= 10) {
+          await manager._saveBase(folder, account, _base);
+          lastSave = DateTime.now();
+        }
+      }
+    } finally {
+      await manager._saveBase(folder, account, _base);
+      if (actions.isNotEmpty) {
+        FileApi.invalidateListCache();
+        UploadManager.instance.listChanged.value++;
+      }
+    }
+    return firstError;
+  }
+
+  Future<void> _scanLocal() async {
+    final root = folder.localPath;
+    // 任一子目录不可读都会抛出并中止：残缺的列表会被误判为删除
+    await for (final e
+        in Directory(root).list(recursive: true, followLinks: false)) {
+      var rel = e.path.substring(root.length + 1);
+      if (Platform.isWindows) rel = rel.replaceAll('\\', '/');
+      if (rel == SyncManager._metaDir ||
+          rel.startsWith('${SyncManager._metaDir}/')) {
+        continue;
+      }
+      if (e is Directory) {
+        _local[rel] = syncDir;
+        continue;
+      }
+      final stat = await e.stat();
+      if (e is Link || stat.type != FileSystemEntityType.file) {
+        // 符号链接不跟随：避免写到同步文件夹之外
+        if (stat.type != FileSystemEntityType.notFound || e is Link) {
+          _skip.add(rel);
+        }
+        continue;
+      }
+      _local[rel] = _localSig(stat);
+    }
+  }
+
+  Future<void> _scanRemote(String dir) async {
+    final subdirs = <String>[];
+    var token = '';
+    var loaded = 0;
+    for (var page = 0;; page++) {
+      final result = FileListPage.fromData(
+          await FileApi.listFiles(_uri(dir),
+              page: page,
+              pageSize: 1000,
+              orderBy: 'created_at',
+              orderDirection: 'asc',
+              nextPageToken: token,
+              useCache: false),
+          loadedBefore: loaded);
+      for (final f in result.items) {
+        final name = f.name;
+        final rel = dir.isEmpty ? name : '$dir/$name';
+        if (rel == SyncManager._metaDir) continue;
+        final meta = f.metadata ?? const {};
+        // 名称来自服务端：拒绝任何可能逃出同步文件夹的写法。
+        // 上传中的占位文件与他人分享的快捷方式同样跳过
+        if (name.isEmpty ||
+            name == '.' ||
+            name == '..' ||
+            name.contains(RegExp(r'[/\\]')) ||
+            meta.containsKey('sys:upload_session_id') ||
+            meta.containsKey('sys:shared_redirect')) {
+          _skip.add(rel);
+          continue;
+        }
+        _remote[rel] = f;
+        if (f.isDir) subdirs.add(rel);
+      }
+      loaded = result.loaded;
+      token = result.nextToken;
+      if (!result.hasMore) break;
+      if (result.items.isEmpty) throw _SyncError(l10n.invalidServerResponse);
+    }
+    for (final d in subdirs) {
+      await _scanRemote(d);
+    }
+  }
+
+  Future<void> _apply(SyncAction a) async {
+    final p = a.path;
+    switch (a.op) {
+      case SyncOp.upload:
+        await _upload(p);
+      case SyncOp.download:
+        await _download(p);
+      case SyncOp.merge:
+        await _download(p, merge: true);
+      case SyncOp.mkdirLocal:
+        await Directory(_path(p)).create();
+        _base[p] = (local: syncDir, remote: syncDir);
+      case SyncOp.mkdirRemote:
+        await FileApi.createFile(_uri(p), 'folder');
+        _base[p] = (local: syncDir, remote: syncDir);
+      case SyncOp.deleteLocal:
+        await _deleteLocal(p);
+      case SyncOp.deleteRemote:
+        if (await FileSystemEntity.type(_path(p), followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          throw _SyncError(l10n.syncChangedMeanwhile);
+        }
+        // 云端删除默认进入回收站，可恢复
+        await FileApi.deleteFiles([_uri(p)]);
+        _base.removeWhere((k, _) => k == p || k.startsWith('$p/'));
+      case SyncOp.clash:
+        throw _SyncError(l10n.syncTypeClash);
+    }
+  }
+
+  /// 确认本地文件仍是扫描时的状态，避免覆盖用户刚保存的修改
+  Future<void> _ensureUnchanged(String p) async {
+    final type = await FileSystemEntity.type(_path(p), followLinks: false);
+    final current = switch (type) {
+      FileSystemEntityType.notFound => null,
+      FileSystemEntityType.file => _localSig(await FileStat.stat(_path(p))),
+      _ => syncDir,
+    };
+    if (current != _local[p]) throw _SyncError(l10n.syncChangedMeanwhile);
+  }
+
+  Future<void> _deleteLocal(String p) async {
+    try {
+      await FileApi.getFileInfo(_uri(p), useCache: false);
+      throw _SyncError(l10n.syncChangedMeanwhile);
+    } on BusinessException catch (e) {
+      // 仅当服务端明确回答「不存在」才删除本地
+      if (e.code != 40016 && e.code != 40044) rethrow;
+    }
+    await _ensureUnchanged(p);
+    if (_local[p] == syncDir) {
+      // 非递归删除：文件夹内若有新内容会失败，下一轮重新上传
+      try {
+        await Directory(_path(p)).delete();
+      } on FileSystemException catch (_) {}
+    } else {
+      final trash = File(_path('${SyncManager._metaDir}/trash/'
+          '${DateTime.now().millisecondsSinceEpoch}/$p'));
+      await trash.parent.create(recursive: true);
+      await File(_path(p)).rename(trash.path);
+    }
+    _base.remove(p);
+  }
+
+  Future<void> _upload(String p) async {
+    final file = File(_path(p));
+    final stat = await file.stat();
+    final session = await FileApi.createUploadSession(_uri(p), stat.size,
+        lastModified: stat.modified.millisecondsSinceEpoch,
+        previous: _remote[p]?.primaryEntity);
+    final sessionId = session['session_id'] as String;
+    try {
+      final chunkSize = (session['chunk_size'] as num?)?.toInt() ?? 0;
+      final size = chunkSize > 0 ? chunkSize : stat.size;
+      final raf = await file.open();
+      try {
+        // 空文件也需发送一个空分片，服务端才会完成上传
+        for (var i = 0; i == 0 || i * size < stat.size; i++) {
+          final left = stat.size - i * size;
+          await FileApi.uploadChunk(
+              sessionId, i, await raf.read(left < size ? left : size));
+        }
+      } finally {
+        await raf.close();
+      }
+    } catch (_) {
+      // 释放会话，否则占位文件会一直占用该名称
+      try {
+        await FileApi.deleteUploadSession(sessionId, _uri(p));
+      } catch (_) {}
+      rethrow;
+    }
+    final info = FileItemModel.fromJson(
+        await FileApi.getFileInfo(_uri(p), useCache: false));
+    // 记录上传前的签名：上传期间文件若又被修改，下一轮会再次上传
+    _base[p] = (local: _localSig(stat), remote: _remoteSig(info));
+  }
+
+  Future<void> _download(String p, {bool merge = false}) async {
+    final item = _remote[p]!;
+    final tmp = File(_path('${SyncManager._metaDir}/download.tmp'));
+    if (item.size == 0) {
+      await tmp.writeAsBytes(const []);
+    } else {
+      final url = await FileApi.getDownloadUrl(_uri(p), useCache: false);
+      await manager._dio.download(url, tmp.path);
+    }
+    if (await tmp.length() != item.size) {
+      throw _SyncError(l10n.syncChangedMeanwhile);
+    }
+    await _ensureUnchanged(p);
+    final dest = File(_path(p));
+    if (merge) {
+      if (await _sameContent(tmp, dest)) {
+        await tmp.delete();
+        _base[p] = (local: _local[p]!, remote: _remoteSig(item));
+        return;
+      }
+      // 内容冲突：本地版本改名保留，下一轮作为新文件上传
+      await dest.rename(_conflictPath(dest.path));
+      manager._again = true;
+    }
+    await tmp.rename(dest.path);
+    _base[p] =
+        (local: _localSig(await dest.stat()), remote: _remoteSig(item));
+  }
+
+  String _conflictPath(String path) {
+    final nameStart = path.lastIndexOf(Platform.pathSeparator) + 1;
+    final dot = path.lastIndexOf('.');
+    final cut = dot > nameStart ? dot : path.length;
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .substring(0, 19)
+        .replaceAll(':', '')
+        .replaceAll('T', ' ');
+    return '${path.substring(0, cut)} '
+        '(${l10n.syncConflictTag} $stamp)${path.substring(cut)}';
+  }
+
+  Future<bool> _sameContent(File a, File b) async {
+    if (await a.length() != await b.length()) return false;
+    final ra = await a.open();
+    final rb = await b.open();
+    try {
+      while (true) {
+        final x = await ra.read(1 << 20);
+        if (x.isEmpty) return true;
+        if (!listEquals(x, await rb.read(x.length))) return false;
+      }
+    } finally {
+      await ra.close();
+      await rb.close();
+    }
+  }
+}

@@ -17,10 +17,12 @@ import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
+import 'package:cloudpavilion/page/tools/SyncFoldersPage.dart';
 import '../../util/AudioPlayerService.dart';
 import '../../util/DownloadManager.dart';
 import '../../util/ErrorText.dart';
 import '../../util/SpUtils.dart';
+import '../../util/SyncManager.dart';
 import '../../util/UploadManager.dart';
 import '../../util/WorkflowTaskManager.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
@@ -33,7 +35,10 @@ class Index extends StatefulWidget {
   /// 多选状态变化回调（用于隐藏底部主导航栏）
   final ValueChanged<bool>? onSelectionChanged;
 
-  Index({super.key, this.onSelectionChanged});
+  /// 「电脑」模式：只浏览各电脑的同步文件夹（Computer 目录）
+  final bool computer;
+
+  Index({super.key, this.onSelectionChanged, this.computer = false});
 
   @override
   State<Index> createState() => _IndexState();
@@ -42,6 +47,23 @@ class Index extends StatefulWidget {
 class _IndexState extends State<Index>
     with AutomaticKeepAliveClientMixin, FileSelectionMixin<Index> {
   late List<FileItemModel> currentList = [];
+
+  String get _rootUri =>
+      widget.computer ? FileApi.computerRootUri : FileApi.myRootUri;
+
+  /// 浏览位置的持久化 key（「电脑」与「存储」互不影响）
+  @override
+  String get menuKey => widget.computer ? 'computerMenu' : 'currentMenu';
+  String get _stackKey => widget.computer ? 'computerStack' : 'folderStack';
+
+  /// 「电脑」的前两层（电脑列表 / 某台电脑）不属于任何同步文件夹，
+  /// 放在这里的文件不会同步到电脑，因此不提供新建与上传
+  bool get _canCreate => !widget.computer || _folderStack.length >= 2;
+
+  void _openSyncFolders() => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SyncFoldersPage()),
+      );
   // 视图与排序
   bool _isGridView = false;
   // 画廊模式（纯缩略图墙，全局共用）
@@ -202,7 +224,19 @@ class _IndexState extends State<Index>
                   if (currentList.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: EmptyState(
+                      child: !_canCreate
+                          ? EmptyState(
+                              icon: Icons.computer_outlined,
+                              title: l10n.computerEmpty,
+                              subtitle: l10n.computerEmptyHint,
+                              actionLabel: SyncManager.supported
+                                  ? l10n.syncAddFolder
+                                  : null,
+                              onAction: SyncManager.supported
+                                  ? _openSyncFolders
+                                  : null,
+                            )
+                          : EmptyState(
                         icon: Icons.cloud_outlined,
                         title: l10n.emptyFolder,
                         subtitle: l10n.emptyFolderHint,
@@ -278,7 +312,7 @@ class _IndexState extends State<Index>
           ),
         ],
       ),
-      floatingActionButton: selectionMode
+      floatingActionButton: selectionMode || !_canCreate
           ? null
           : FloatingActionButton(
               onPressed: _showQuickMenu,
@@ -329,7 +363,7 @@ class _IndexState extends State<Index>
             children: [
               if (_folderStack.isEmpty)
                 Text(
-                  l10n.tabFiles,
+                  widget.computer ? l10n.tabComputer : l10n.tabFiles,
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -345,6 +379,10 @@ class _IndexState extends State<Index>
                   onTap: _goUp,
                 ),
               const Spacer(),
+              if (widget.computer && SyncManager.supported)
+                _headerAction(
+                  IconTile(icon: Icons.sync, onTap: _openSyncFolders),
+                ),
               // 音乐悬浮入口：仅后台播放时显示，节省顶部空间
               ListenableBuilder(
                 listenable: AudioPlayerService.instance,
@@ -481,10 +519,10 @@ class _IndexState extends State<Index>
   }
 
   void getRootFileList() async {
-    String menu = await SpUtils.getString('currentMenu');
+    String menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) {
-      menu = FileApi.myRootUri;
-      await SpUtils.setString('currentMenu', menu);
+      menu = _rootUri;
+      await SpUtils.setString(menuKey, menu);
     }
     // 恢复上次浏览路径（面包屑栈）
     final restored = await _loadFolderStack();
@@ -499,6 +537,8 @@ class _IndexState extends State<Index>
     });
     _saveFolderStack();
     try {
+      // 首次使用时「电脑」目录尚不存在（已存在则服务端直接返回）
+      if (widget.computer) await FileApi.createFile(_rootUri, 'folder');
       final data = await FileApi.listFiles(menu,
           orderBy: _orderBy, orderDirection: _orderDirection);
       if (!mounted) return;
@@ -515,7 +555,7 @@ class _IndexState extends State<Index>
 
   void inDir(FileItemModel obj) async {
     if (!obj.isDir) return;
-    await SpUtils.setString('currentMenu', obj.path);
+    await SpUtils.setString(menuKey, obj.path);
     try {
       final data = await FileApi.listFiles(obj.path,
           orderBy: _orderBy, orderDirection: _orderDirection);
@@ -540,8 +580,8 @@ class _IndexState extends State<Index>
         ? _folderStack[_folderStack.length - 2]
         : null;
     _folderStack.removeLast();
-    final menu = parent == null ? FileApi.myRootUri : parent.path;
-    SpUtils.setString('currentMenu', menu);
+    final menu = parent == null ? _rootUri : parent.path;
+    SpUtils.setString(menuKey, menu);
     FileApi.listFiles(menu,
             orderBy: _orderBy, orderDirection: _orderDirection)
         .then((data) {
@@ -562,7 +602,7 @@ class _IndexState extends State<Index>
   Widget _buildBreadcrumb() {
     final segments = <Widget>[
       _BreadcrumbSegment(
-        label: l10n.myFiles,
+        label: widget.computer ? l10n.tabComputer : l10n.myFiles,
         active: _folderStack.isEmpty,
         onTap: _folderStack.isEmpty ? null : () => _jumpToLevel(0),
       ),
@@ -595,8 +635,8 @@ class _IndexState extends State<Index>
     if (index == _folderStack.length) return;
     final target = index == 0 ? null : _folderStack[index - 1];
     _folderStack.removeRange(index, _folderStack.length);
-    final menu = target == null ? FileApi.myRootUri : target.path;
-    SpUtils.setString('currentMenu', menu);
+    final menu = target == null ? _rootUri : target.path;
+    SpUtils.setString(menuKey, menu);
     FileApi.listFiles(menu,
             orderBy: _orderBy, orderDirection: _orderDirection)
         .then((data) {
@@ -617,12 +657,12 @@ class _IndexState extends State<Index>
   Future<void> _saveFolderStack() {
     final data =
         _folderStack.map((e) => {'name': e.name, 'path': e.path}).toList();
-    return SpUtils.setString('folderStack', jsonEncode(data));
+    return SpUtils.setString(_stackKey, jsonEncode(data));
   }
 
   /// 读取持久化的面包屑栈
   Future<List<FileItemModel>> _loadFolderStack() async {
-    final raw = await SpUtils.getString('folderStack');
+    final raw = await SpUtils.getString(_stackKey);
     if (raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -642,8 +682,8 @@ class _IndexState extends State<Index>
   }
 
   Future<void> _refresh() async {
-    String menu = await SpUtils.getString('currentMenu');
-    if (menu.isEmpty) menu = FileApi.myRootUri;
+    String menu = await SpUtils.getString(menuKey);
+    if (menu.isEmpty) menu = _rootUri;
     // 下拉刷新：绕过列表缓存，成功后自动更新缓存
     try {
       final data = await FileApi.listFiles(menu,
@@ -670,8 +710,8 @@ class _IndexState extends State<Index>
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
     try {
-      String menu = await SpUtils.getString('currentMenu');
-      if (menu.isEmpty) menu = FileApi.myRootUri;
+      String menu = await SpUtils.getString(menuKey);
+      if (menu.isEmpty) menu = _rootUri;
       final data = await FileApi.listFiles(menu,
           orderBy: _orderBy,
           orderDirection: _orderDirection,
@@ -1063,12 +1103,12 @@ class _IndexState extends State<Index>
     final confirmed = await showConfirmDialog(
         l10n.extract, l10n.extractConfirm(archives.length));
     if (confirmed != true) return;
-    final dir = await SpUtils.getString('currentMenu');
+    final dir = await SpUtils.getString(menuKey);
     if (!mounted) return;
     // 选择解压目标目录（默认当前目录）
     final pick = await FolderPicker.pick(
       context,
-      startUri: dir.isEmpty ? FileApi.myRootUri : dir,
+      startUri: dir.isEmpty ? _rootUri : dir,
       allowCopy: false,
       title: l10n.extractTo,
       confirmLabel: l10n.extractHere,
@@ -1127,7 +1167,7 @@ class _IndexState extends State<Index>
     final confirmed = await showConfirmDialog(
         l10n.downloadAsZip, l10n.downloadAsZipConfirm(obj.name));
     if (confirmed != true) return;
-    final dir = await SpUtils.getString('currentMenu');
+    final dir = await SpUtils.getString(menuKey);
     if (dir.isEmpty) return;
     final zipUri = '$dir/${Uri.encodeComponent('${obj.name}.zip')}';
     try {
@@ -1160,11 +1200,11 @@ class _IndexState extends State<Index>
 
   /// 压缩为 ZIP（单个或批量，可选输出目录）
   Future<void> onCompress(List<FileItemModel> items) async {
-    final dir = await SpUtils.getString('currentMenu');
+    final dir = await SpUtils.getString(menuKey);
     if (!mounted) return;
     final pick = await FolderPicker.pick(
       context,
-      startUri: dir.isEmpty ? FileApi.myRootUri : dir,
+      startUri: dir.isEmpty ? _rootUri : dir,
       allowCopy: false,
       title: l10n.compressTo,
       confirmLabel: l10n.compressHere,
@@ -1196,7 +1236,7 @@ class _IndexState extends State<Index>
   void onCreateFolder() async {
     final name = await showInputDialog(l10n.newFolder, l10n.folderName);
     if (name == null || name.isEmpty) return;
-    final menu = await SpUtils.getString('currentMenu');
+    final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
     try {
       await FileApi.createFolder(menu, name);
@@ -1215,7 +1255,7 @@ class _IndexState extends State<Index>
     final picked = await FilePicker.platform
         .pickFiles(allowMultiple: true, withData: false);
     if (picked == null || picked.files.isEmpty) return;
-    final menu = await SpUtils.getString('currentMenu');
+    final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
 
     var added = 0;
@@ -1241,7 +1281,7 @@ class _IndexState extends State<Index>
     final name = await showInputDialog(l10n.newFile, l10n.fileNameHint,
         initial: l10n.defaultFileName);
     if (name == null || name.isEmpty) return;
-    final menu = await SpUtils.getString('currentMenu');
+    final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
     final uri = '$menu/${Uri.encodeComponent(name)}';
     try {
@@ -1260,7 +1300,7 @@ class _IndexState extends State<Index>
 
   /// 离线下载：服务器后台下载链接到当前目录
   Future<void> _offlineDownload() async {
-    final dir = await SpUtils.getString('currentMenu');
+    final dir = await SpUtils.getString(menuKey);
     if (dir.isEmpty) return;
     if (!mounted) return;
     final created = await showCreateRemoteDownloadDialog(

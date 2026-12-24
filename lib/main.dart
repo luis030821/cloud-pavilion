@@ -7,6 +7,7 @@ import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/DioUtil.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
@@ -53,6 +54,8 @@ Future<Widget> bootstrap() async {
   UploadManager.instance.restore();
   // 恢复服务器端后台任务跟踪（压缩 / 解压，App 重启后继续提示结果）
   WorkflowTaskManager.instance.restore();
+  // 电脑端：恢复同步文件夹并开始定时同步（移动端不执行）
+  SyncManager.instance.start();
   // 已登录时启动 token 定时自动刷新，保证会话长效在线
   if (isLogin) TokenAutoRefresh.instance.start();
   return MyApp(

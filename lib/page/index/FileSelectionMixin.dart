@@ -30,6 +30,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   /// 当前选中的文件
   final Set<FileItemModel> selected = {};
 
+  /// 当前浏览目录的持久化 key
+  String get menuKey => 'currentMenu';
+
   /// 多选状态变化回调（用于隐藏底部主导航栏）
   ValueChanged<bool>? get onSelectionChanged => null;
 
@@ -306,7 +309,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 批量移动 / 复制
   Future<void> batchMove(List<FileItemModel> items) async {
-    final dir = await SpUtils.getString('currentMenu');
+    final dir = await SpUtils.getString(menuKey);
     if (!mounted) return;
     final result = await FolderPicker.pick(
       context,

@@ -10,6 +10,8 @@ class FileItemModel {
   final String? updatedAt;
   /// 文件元数据（music:title / music:artist / stream:* 等）
   final Map<String, String>? metadata;
+  /// 当前内容版本 ID（内容变化即变化，用于同步比对）
+  final String primaryEntity;
 
   bool get isDir => type == 1;
 
@@ -22,6 +24,7 @@ class FileItemModel {
     this.createdAt,
     this.updatedAt,
     this.metadata,
+    this.primaryEntity = '',
   });
 
   factory FileItemModel.fromJson(Map<String, dynamic> json) {
@@ -34,6 +37,7 @@ class FileItemModel {
       path: json['path'] ?? '',
       createdAt: json['created_at'],
       updatedAt: json['updated_at'],
+      primaryEntity: json['primary_entity'] ?? '',
       metadata: raw is Map
           ? raw.map((k, v) => MapEntry(k.toString(), v.toString()))
           : null,

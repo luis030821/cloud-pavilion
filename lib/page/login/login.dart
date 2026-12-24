@@ -11,6 +11,7 @@ import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
+import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
 import 'dart:convert';
@@ -343,10 +344,13 @@ class _LoginState extends State<Login> {
     AuthState.isLoggedIn.value = true;
     SpUtils.setString('currentMenu', 'cloudreve://my');
     SpUtils.setString('folderStack', '');
+    SpUtils.setString('computerMenu', '');
+    SpUtils.setString('computerStack', '');
     // 加载该账号的任务记录（下载/上传/后台任务按账号隔离）
     await DownloadManager.instance.switchAccount();
     await UploadManager.instance.switchAccount();
     await WorkflowTaskManager.instance.switchAccount();
+    await SyncManager.instance.switchAccount();
     // 登录成功后启动 token 定时自动刷新
     TokenAutoRefresh.instance.start();
 

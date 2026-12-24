@@ -2353,6 +2353,126 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Subidas'**
   String get tabUploads;
+
+  /// No description provided for @tabComputer.
+  ///
+  /// In es, this message translates to:
+  /// **'Computer'**
+  String get tabComputer;
+
+  /// No description provided for @computerEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no hay carpetas sincronizadas'**
+  String get computerEmpty;
+
+  /// No description provided for @computerEmptyHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige carpetas en la app de Linux o Windows y aparecerán aquí'**
+  String get computerEmptyHint;
+
+  /// No description provided for @syncFolders.
+  ///
+  /// In es, this message translates to:
+  /// **'Carpetas sincronizadas'**
+  String get syncFolders;
+
+  /// No description provided for @syncFoldersHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.'**
+  String get syncFoldersHint;
+
+  /// No description provided for @syncAddFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Elegir carpeta'**
+  String get syncAddFolder;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In es, this message translates to:
+  /// **'Sincronizar ahora'**
+  String get syncNow;
+
+  /// No description provided for @syncPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Pendiente de sincronizar'**
+  String get syncPending;
+
+  /// No description provided for @syncChecking.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscando cambios…'**
+  String get syncChecking;
+
+  /// No description provided for @syncProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'Sincronizando {done} de {total}'**
+  String syncProgress(int done, int total);
+
+  /// No description provided for @syncUpToDate.
+  ///
+  /// In es, this message translates to:
+  /// **'Sincronizada a las {time}'**
+  String syncUpToDate(String time);
+
+  /// No description provided for @syncStop.
+  ///
+  /// In es, this message translates to:
+  /// **'Dejar de sincronizar'**
+  String get syncStop;
+
+  /// No description provided for @syncStopConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'«{path}» dejará de sincronizarse. Los archivos se conservan en este equipo y en Cloudreve.'**
+  String syncStopConfirm(String path);
+
+  /// No description provided for @syncAddFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo añadir la carpeta: {error}'**
+  String syncAddFailed(String error);
+
+  /// No description provided for @syncRootNotAllowed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede sincronizar un disco completo'**
+  String get syncRootNotAllowed;
+
+  /// No description provided for @syncFolderOverlap.
+  ///
+  /// In es, this message translates to:
+  /// **'Se solapa con una carpeta ya sincronizada: {path}'**
+  String syncFolderOverlap(String path);
+
+  /// No description provided for @syncFolderUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'La carpeta no está disponible o fue reemplazada. Si está bien, quítala y vuelve a añadirla'**
+  String get syncFolderUnavailable;
+
+  /// No description provided for @syncChangedMeanwhile.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambió durante la sincronización; se reintentará'**
+  String get syncChangedMeanwhile;
+
+  /// No description provided for @syncTypeClash.
+  ///
+  /// In es, this message translates to:
+  /// **'Hay un archivo y una carpeta con el mismo nombre'**
+  String get syncTypeClash;
+
+  /// No description provided for @syncConflictTag.
+  ///
+  /// In es, this message translates to:
+  /// **'conflicto'**
+  String get syncConflictTag;
 }
 
 class _AppLocalizationsDelegate

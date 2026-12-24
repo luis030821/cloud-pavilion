@@ -968,5 +968,63 @@
     }
   },
   "tabDownloads": "Descargas",
-  "tabUploads": "Subidas"
+  "tabUploads": "Subidas",
+  "tabComputer": "Computer",
+  "computerEmpty": "Aún no hay carpetas sincronizadas",
+  "computerEmptyHint": "Elige carpetas en la app de Linux o Windows y aparecerán aquí",
+  "syncFolders": "Carpetas sincronizadas",
+  "syncFoldersHint": "Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.",
+  "syncAddFolder": "Elegir carpeta",
+  "syncNow": "Sincronizar ahora",
+  "syncPending": "Pendiente de sincronizar",
+  "syncChecking": "Buscando cambios…",
+  "syncProgress": "Sincronizando {done} de {total}",
+  "@syncProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "syncUpToDate": "Sincronizada a las {time}",
+  "@syncUpToDate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncStop": "Dejar de sincronizar",
+  "syncStopConfirm": "«{path}» dejará de sincronizarse. Los archivos se conservan en este equipo y en Cloudreve.",
+  "@syncStopConfirm": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "syncAddFailed": "No se pudo añadir la carpeta: {error}",
+  "@syncAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRootNotAllowed": "No se puede sincronizar un disco completo",
+  "syncFolderOverlap": "Se solapa con una carpeta ya sincronizada: {path}",
+  "@syncFolderOverlap": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "syncFolderUnavailable": "La carpeta no está disponible o fue reemplazada. Si está bien, quítala y vuelve a añadirla",
+  "syncChangedMeanwhile": "Cambió durante la sincronización; se reintentará",
+  "syncTypeClash": "Hay un archivo y una carpeta con el mismo nombre",
+  "syncConflictTag": "conflicto"
 }

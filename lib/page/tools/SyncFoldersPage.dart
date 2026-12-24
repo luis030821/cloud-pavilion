@@ -1,0 +1,132 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:cloudpavilion/config/AppTheme.dart';
+import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/SyncManager.dart';
+
+/// 同步文件夹管理页（仅电脑端）
+class SyncFoldersPage extends StatefulWidget {
+  const SyncFoldersPage({super.key});
+
+  @override
+  State<SyncFoldersPage> createState() => _SyncFoldersPageState();
+}
+
+class _SyncFoldersPageState extends State<SyncFoldersPage> {
+  final _manager = SyncManager.instance;
+
+  Future<void> _add() async {
+    try {
+      final path = await FilePicker.platform.getDirectoryPath();
+      if (path == null) return;
+      await _manager.addFolder(path);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          appSnack(l10n.syncAddFailed(errorText(e, l10n.unknownError))));
+    }
+  }
+
+  Future<void> _remove(SyncFolder folder) async {
+    final ok = await showAppConfirm(
+      context: context,
+      title: l10n.syncStop,
+      content: l10n.syncStopConfirm(folder.localPath),
+      confirmText: l10n.syncStop,
+      danger: true,
+    );
+    if (ok) await _manager.removeFolder(folder);
+  }
+
+  String _status(SyncFolder f) {
+    if (f.syncing) {
+      return f.total == 0
+          ? l10n.syncChecking
+          : l10n.syncProgress(f.done, f.total);
+    }
+    if (f.error != null) return f.error!;
+    final at = f.lastSync;
+    return at == null
+        ? l10n.syncPending
+        : l10n.syncUpToDate(DateFormat.Hm().format(at));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 订阅主题：深浅色切换时重建页面
+    Theme.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: pagePad),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              title: l10n.syncFolders,
+              secondary: true,
+              leading: IconTile(
+                icon: Icons.arrow_back_ios_new,
+                filled: false,
+                compact: true,
+                onTap: () => Navigator.pop(context),
+              ),
+              actions: [
+                Tooltip(
+                  message: l10n.syncNow,
+                  child: IconTile(icon: Icons.sync, onTap: _manager.syncNow),
+                ),
+                Tooltip(
+                  message: l10n.syncAddFolder,
+                  child: IconTile(
+                      icon: Icons.create_new_folder_outlined, onTap: _add),
+                ),
+              ],
+            ),
+            Text(l10n.syncFoldersHint,
+                style: TextStyle(fontSize: 12.5, color: AppColors.ink3)),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _manager,
+                builder: (context, _) => _manager.folders.isEmpty
+                    ? EmptyState(
+                        icon: Icons.folder_outlined,
+                        title: l10n.computerEmpty,
+                        actionLabel: l10n.syncAddFolder,
+                        onAction: _add,
+                      )
+                    : ListView(
+                        children: [for (final f in _manager.folders) _row(f)],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(SyncFolder f) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.folder_outlined, color: AppColors.primary),
+      title: Text(f.localPath, style: TextStyle(color: AppColors.ink)),
+      subtitle: Text(
+        _status(f),
+        style: TextStyle(
+            color: f.error != null && !f.syncing
+                ? AppColors.danger
+                : AppColors.ink3),
+      ),
+      trailing: IconButton(
+        tooltip: l10n.syncStop,
+        icon: Icon(Icons.close, size: 20, color: AppColors.ink3),
+        onPressed: () => _remove(f),
+      ),
+    );
+  }
+}

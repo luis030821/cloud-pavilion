@@ -1298,4 +1298,74 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tabUploads => '上传';
+
+  @override
+  String get tabComputer => '电脑';
+
+  @override
+  String get computerEmpty => '暂无同步文件夹';
+
+  @override
+  String get computerEmptyHint => '在 Linux 或 Windows 客户端选择文件夹后会显示在这里';
+
+  @override
+  String get syncFolders => '同步文件夹';
+
+  @override
+  String get syncFoldersHint => '应用运行期间，这些文件夹与 Cloudreve 双向同步。';
+
+  @override
+  String get syncAddFolder => '选择文件夹';
+
+  @override
+  String get syncNow => '立即同步';
+
+  @override
+  String get syncPending => '等待同步';
+
+  @override
+  String get syncChecking => '正在检查更改…';
+
+  @override
+  String syncProgress(int done, int total) {
+    return '正在同步 $done/$total';
+  }
+
+  @override
+  String syncUpToDate(String time) {
+    return '已同步于 $time';
+  }
+
+  @override
+  String get syncStop => '停止同步';
+
+  @override
+  String syncStopConfirm(String path) {
+    return '“$path” 将停止同步，本机与 Cloudreve 中的文件都会保留。';
+  }
+
+  @override
+  String syncAddFailed(String error) {
+    return '无法添加文件夹：$error';
+  }
+
+  @override
+  String get syncRootNotAllowed => '不能同步整个磁盘';
+
+  @override
+  String syncFolderOverlap(String path) {
+    return '与已同步的文件夹重叠：$path';
+  }
+
+  @override
+  String get syncFolderUnavailable => '文件夹不可用或已被替换；如确认无误，请移除后重新添加';
+
+  @override
+  String get syncChangedMeanwhile => '同步期间发生变化，稍后重试';
+
+  @override
+  String get syncTypeClash => '存在同名的文件与文件夹';
+
+  @override
+  String get syncConflictTag => '冲突';
 }

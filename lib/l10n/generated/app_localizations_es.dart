@@ -1446,4 +1446,79 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tabUploads => 'Subidas';
+
+  @override
+  String get tabComputer => 'Computer';
+
+  @override
+  String get computerEmpty => 'Aún no hay carpetas sincronizadas';
+
+  @override
+  String get computerEmptyHint =>
+      'Elige carpetas en la app de Linux o Windows y aparecerán aquí';
+
+  @override
+  String get syncFolders => 'Carpetas sincronizadas';
+
+  @override
+  String get syncFoldersHint =>
+      'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.';
+
+  @override
+  String get syncAddFolder => 'Elegir carpeta';
+
+  @override
+  String get syncNow => 'Sincronizar ahora';
+
+  @override
+  String get syncPending => 'Pendiente de sincronizar';
+
+  @override
+  String get syncChecking => 'Buscando cambios…';
+
+  @override
+  String syncProgress(int done, int total) {
+    return 'Sincronizando $done de $total';
+  }
+
+  @override
+  String syncUpToDate(String time) {
+    return 'Sincronizada a las $time';
+  }
+
+  @override
+  String get syncStop => 'Dejar de sincronizar';
+
+  @override
+  String syncStopConfirm(String path) {
+    return '«$path» dejará de sincronizarse. Los archivos se conservan en este equipo y en Cloudreve.';
+  }
+
+  @override
+  String syncAddFailed(String error) {
+    return 'No se pudo añadir la carpeta: $error';
+  }
+
+  @override
+  String get syncRootNotAllowed => 'No se puede sincronizar un disco completo';
+
+  @override
+  String syncFolderOverlap(String path) {
+    return 'Se solapa con una carpeta ya sincronizada: $path';
+  }
+
+  @override
+  String get syncFolderUnavailable =>
+      'La carpeta no está disponible o fue reemplazada. Si está bien, quítala y vuelve a añadirla';
+
+  @override
+  String get syncChangedMeanwhile =>
+      'Cambió durante la sincronización; se reintentará';
+
+  @override
+  String get syncTypeClash =>
+      'Hay un archivo y una carpeta con el mismo nombre';
+
+  @override
+  String get syncConflictTag => 'conflicto';
 }

@@ -16,6 +16,9 @@ class FileApi {
   /// 用户文件根目录 URI
   static const String myRootUri = 'cloudreve://my';
 
+  /// 「电脑」根目录：各台电脑的同步文件夹存放于 Computer/<主机名>/ 下
+  static const String computerRootUri = '$myRootUri/Computer';
+
   // ---------- 内存缓存（切页秒开，数据变更时失效） ----------
 
   /// 文件列表缓存（目录+排序 维度，短 TTL）
@@ -121,6 +124,23 @@ class FileApi {
     return url;
   }
 
+  /// 文件内容已更新（如电脑端同步了新版本）时丢弃其旧直链：
+  /// 直链形如 /file/content/<primary_entity>/...，绑定的是旧版本内容。
+  @visibleForTesting
+  static void dropStaleUrls(dynamic files) {
+    if (files is! List || _urlCache.isEmpty) return;
+    final entities = {
+      for (final f in files.whereType<Map>()) f['path']: f['primary_entity']
+    };
+    _urlCache.removeWhere((key, url) {
+      final parts = key.split('|'); // 站点|uri|download
+      final entity = parts.length == 3 ? entities[parts[1]] : null;
+      return entity != null &&
+          url.contains('/file/content/') &&
+          !url.contains('/file/content/$entity/');
+    });
+  }
+
   /// 写入一条直链缓存并异步落盘（失败不影响主流程）
   static void _saveUrlCache(String key, String url, int expiresAtMs) {
     _urlCache[key] = url;
@@ -143,9 +163,9 @@ class FileApi {
   /// 获取单个文件信息（含 metadata，如 music:title / music:artist 等）
   /// [extended] 为 true 时请求扩展信息（所有者 / 共享状态 / 存储实体等），用于详情展示
   static Future<Map<String, dynamic>> getFileInfo(String uri,
-      {bool extended = false}) async {
+      {bool extended = false, bool useCache = true}) async {
     final key = '$uri|extended:$extended';
-    final cached = _infoCache[key];
+    final cached = useCache ? _infoCache[key] : null;
     if (cached != null && !cached.isExpired) return cached.data;
     var result = await DioUtil().request('/api/v4/file/info',
         method: DioMethod.get,
@@ -196,6 +216,8 @@ class FileApi {
     final map = data is Map
         ? Map<String, dynamic>.from(data)
         : <String, dynamic>{};
+    await _loadUrlCache();
+    dropStaleUrls(map['files']);
     _listCache[key] = _ListCacheEntry(map, DateTime.now());
     return map;
   }
@@ -324,18 +346,19 @@ class FileApi {
   /// 获取下载/预览临时直链（无需认证头即可访问）
   /// [download] 为 true 时浏览器会下载而不是直接预览
   static Future<String> getDownloadUrl(String uri,
-      {bool download = true}) async {
+      {bool download = true, bool useCache = true}) async {
     // 直链带有效期（默认 1 小时）：有效期内复用同一 URL，保证
     // just_audio 缓存 key（sha256(url)）稳定，避免 app 重启 / 直链过期后整曲重下
     await _loadUrlCache();
     final key = '${await _sitePrefix()}|$uri|$download';
-    final cached = _readUrlCache(key);
+    final cached = useCache ? _readUrlCache(key) : null;
     if (cached != null) return cached;
 
     var result = await DioUtil().request('/api/v4/file/url',
         method: DioMethod.post, data: {'uris': [uri], 'download': download});
     final urls = result['data']['urls'] as List;
     final url = urls.first['url'] as String;
+    if (!useCache) return url;
 
     // 过期时间：优先取接口返回的 expires（RFC3339），缺失时按默认 1 小时兜底；
     // 预留安全余量（TTL 的 10%，10s~60s），避免在直链失效边缘复用旧 URL
@@ -356,8 +379,9 @@ class FileApi {
   /// 创建上传会话
   /// 返回 data（含 session_id / chunk_size / expires）
   /// [mimeType]/[lastModified] 为空时不传，由服务器自动推断
+  /// [previous] 非空时覆盖已有文件（新增版本）；服务端当前版本与之不符则拒绝
   static Future<Map<String, dynamic>> createUploadSession(String uri, int size,
-      {String? mimeType, int? lastModified}) async {
+      {String? mimeType, int? lastModified, String? previous}) async {
     final result = await DioUtil().request('/api/v4/file/upload',
         method: DioMethod.put,
         data: {
@@ -365,6 +389,10 @@ class FileApi {
           'size': size,
           if (mimeType != null && mimeType.isNotEmpty) 'mime_type': mimeType,
           if (lastModified != null) 'last_modified': lastModified,
+          if (previous != null) ...{
+            'entity_type': 'version',
+            'previous': previous,
+          },
         });
     final data = result['data'];
     if (data == null) {

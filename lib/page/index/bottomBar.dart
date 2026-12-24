@@ -33,7 +33,7 @@ class _BottomState extends State<Bottom> {
 
   @override
   Widget build(BuildContext context) {
-    // 订阅主题：深浅色切换时重建底部导航与三个 Tab
+    // 订阅主题：深浅色切换时重建底部导航与各 Tab
     Theme.of(context);
     return Scaffold(
       body: PageView(
@@ -41,6 +41,7 @@ class _BottomState extends State<Bottom> {
         onPageChanged: _onPageChanged,
         children: [
           Index(onSelectionChanged: _onSelectionChanged),
+          Index(onSelectionChanged: _onSelectionChanged, computer: true),
           const CategoryPage(),
           Download(),
           Account(replayTick: _accountTick),
@@ -72,22 +73,28 @@ class _BottomState extends State<Bottom> {
                         onTap: () => _switch(0),
                       ),
                       _NavItem(
-                        icon: Icons.category_outlined,
-                        label: l10n.tabCategories,
+                        icon: Icons.computer_outlined,
+                        label: l10n.tabComputer,
                         active: _selectedIndex == 1,
                         onTap: () => _switch(1),
                       ),
                       _NavItem(
-                        icon: Icons.import_export,
-                        label: l10n.tabTransfers,
+                        icon: Icons.category_outlined,
+                        label: l10n.tabCategories,
                         active: _selectedIndex == 2,
                         onTap: () => _switch(2),
                       ),
                       _NavItem(
-                        icon: Icons.account_circle_outlined,
-                        label: l10n.tabAccount,
+                        icon: Icons.import_export,
+                        label: l10n.tabTransfers,
                         active: _selectedIndex == 3,
                         onTap: () => _switch(3),
+                      ),
+                      _NavItem(
+                        icon: Icons.account_circle_outlined,
+                        label: l10n.tabAccount,
+                        active: _selectedIndex == 4,
+                        onTap: () => _switch(4),
                       ),
                     ],
                   ),
@@ -106,7 +113,7 @@ class _BottomState extends State<Bottom> {
   void _onPageChanged(int index) {
     setState(() {
       _selectedIndex = index;
-      if (index == 3) _accountTick++;
+      if (index == 4) _accountTick++;
     });
   }
 
@@ -170,6 +177,8 @@ class _NavItem extends StatelessWidget {
     switch (icon) {
       case Icons.cloud_outlined:
         return Icons.cloud;
+      case Icons.computer_outlined:
+        return Icons.computer;
       case Icons.category_outlined:
         return Icons.category;
       case Icons.import_export:
