@@ -51,5 +51,7 @@ class DesktopBackground {
   static Future<void> setKeepRunning(bool value) =>
       SpUtils.setBool(_kKeepRunning, value);
 
+  static Future<void> showWindow() => _channel.invokeMethod('show');
+
   static Future<void> hideWindow() => _channel.invokeMethod('hide');
 }

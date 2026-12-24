@@ -15,10 +15,13 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-// "hide": keep running (and syncing) without a window.
+// "hide": keep running (and syncing) without a window; "show" brings it back.
 static void window_method_call_cb(FlMethodChannel* channel, FlMethodCall* call, gpointer window) {
   if (g_strcmp0(fl_method_call_get_name(call), "hide") == 0) {
     gtk_widget_hide(GTK_WIDGET(window));
+    fl_method_call_respond_success(call, nullptr, nullptr);
+  } else if (g_strcmp0(fl_method_call_get_name(call), "show") == 0) {
+    g_application_activate(g_application_get_default());
     fl_method_call_respond_success(call, nullptr, nullptr);
   } else {
     fl_method_call_respond_not_implemented(call, nullptr);

@@ -1487,11 +1487,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get startHiddenHint => 'Al encender, arranca sin mostrar la ventana';
 
   @override
+  String get quit => 'Salir';
+
+  @override
   String get keepRunning => 'Seguir en segundo plano';
 
   @override
   String get keepRunningHint =>
-      'Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana';
+      'Al cerrar la ventana, la app sigue abierta y sincronizando. Para verla o salir del todo, usa su icono en la bandeja del sistema';
 
   @override
   String editsUploaded(Object name) {

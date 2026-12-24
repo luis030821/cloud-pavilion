@@ -67,6 +67,8 @@ dependencies:
   package_info_plus: ^8.0.2
   # 网络类型监听（WiFi / 移动数据，用于省流策略）
   connectivity_plus: ^6.0.0
+  # Linux 系统托盘图标
+  dbus: ^0.7.14
 dev_dependencies:
   flutter_test:
     sdk: flutter

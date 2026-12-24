@@ -981,8 +981,9 @@
   "autostartHint": "Abre la app cuando inicias sesión en el equipo",
   "startHidden": "Inicio oculto",
   "startHiddenHint": "Al encender, arranca sin mostrar la ventana",
+  "quit": "Salir",
   "keepRunning": "Seguir en segundo plano",
-  "keepRunningHint": "Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana",
+  "keepRunningHint": "Al cerrar la ventana, la app sigue abierta y sincronizando. Para verla o salir del todo, usa su icono en la bandeja del sistema",
   "editsUploaded": "Cambios de «{name}» guardados en la nube",
   "@editsUploaded": {
     "placeholders": {

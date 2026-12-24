@@ -2426,6 +2426,12 @@ abstract class AppLocalizations {
   /// **'Al encender, arranca sin mostrar la ventana'**
   String get startHiddenHint;
 
+  /// No description provided for @quit.
+  ///
+  /// In es, this message translates to:
+  /// **'Salir'**
+  String get quit;
+
   /// No description provided for @keepRunning.
   ///
   /// In es, this message translates to:
@@ -2435,7 +2441,7 @@ abstract class AppLocalizations {
   /// No description provided for @keepRunningHint.
   ///
   /// In es, this message translates to:
-  /// **'Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana'**
+  /// **'Al cerrar la ventana, la app sigue abierta y sincronizando. Para verla o salir del todo, usa su icono en la bandeja del sistema'**
   String get keepRunningHint;
 
   /// No description provided for @editsUploaded.

@@ -1336,10 +1336,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get startHiddenHint => '开机启动时不显示窗口';
 
   @override
+  String get quit => '退出';
+
+  @override
   String get keepRunning => '后台运行';
 
   @override
-  String get keepRunningHint => '关闭窗口后应用继续运行并同步，再次打开即可显示。如需完全退出，请先关闭此选项再关闭窗口';
+  String get keepRunningHint => '关闭窗口后应用继续运行并同步，可通过系统托盘图标重新显示或完全退出';
 
   @override
   String editsUploaded(Object name) {
