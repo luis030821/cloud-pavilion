@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -46,8 +47,9 @@ class FileApi {
     _urlCache.clear();
     _urlCacheExpiryAt.clear();
     _urlCacheLoaded = false;
-    // 重置落盘链，避免 pending 写把旧账号直链缓存写回
-    _urlCacheWriteChain = Future.value();
+    // 取消待写入，避免把旧账号直链缓存写回
+    _urlCacheWriteTimer?.cancel();
+    _urlCacheWriteTimer = null;
     SpUtils.remove(_urlCachePrefKey);
   }
 
@@ -61,8 +63,8 @@ class FileApi {
   static final Map<String, String> _urlCache = {};
   static final Map<String, int> _urlCacheExpiryAt = {};
   static bool _urlCacheLoaded = false;
-  /// 落盘串行链，避免并发写同一 key 互相覆盖
-  static Future<void> _urlCacheWriteChain = Future.value();
+  /// 待执行的落盘：合并短时间内的多次写入（大量缩略图时避免反复序列化整表）
+  static Timer? _urlCacheWriteTimer;
 
   /// 站点前缀：不同服务器不共享直链缓存
   static Future<String> _sitePrefix() async {
@@ -145,7 +147,8 @@ class FileApi {
   static void _saveUrlCache(String key, String url, int expiresAtMs) {
     _urlCache[key] = url;
     _urlCacheExpiryAt[key] = expiresAtMs;
-    _urlCacheWriteChain = _urlCacheWriteChain.then((_) async {
+    _urlCacheWriteTimer ??= Timer(const Duration(seconds: 1), () async {
+      _urlCacheWriteTimer = null;
       try {
         final now = DateTime.now().millisecondsSinceEpoch;
         final map = <String, dynamic>{};

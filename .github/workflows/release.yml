@@ -37,7 +37,7 @@ jobs:
       - name: Build APK and AAB
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          flutter build apk --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
           flutter build appbundle --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
           mkdir dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/cloudpavilion-$VERSION.apk"

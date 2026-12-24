@@ -90,6 +90,11 @@ android {
     }
 }
 
+// 未编译 x86_64 时也剔除插件自带的 x86_64 库，否则 x86_64 设备能安装却启动即崩溃
+if (!(project.findProperty('target-platform') ?: 'android-x64').contains('android-x64')) {
+    android.packagingOptions.jniLibs.excludes.add('lib/x86_64/**')
+}
+
 flutter {
     source '../..'
 }

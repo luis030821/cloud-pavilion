@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart' hide FileType;
@@ -152,6 +153,9 @@ class _IndexState extends State<Index>
     return actions;
   }
 
+  /// 上传结束后待执行的刷新
+  Timer? _uploadRefresh;
+
   // 控件被创建的时候，会执行 initState
   @override
   void initState() {
@@ -184,13 +188,17 @@ class _IndexState extends State<Index>
   @override
   void dispose() {
     UploadManager.instance.listChanged.removeListener(_onUploadChanged);
+    _uploadRefresh?.cancel();
     WorkflowTaskManager.instance.removeListener(_onWorkflowTaskChanged);
     super.dispose();
   }
 
-  /// 上传任务结束时刷新当前目录列表
+  /// 上传任务结束时刷新当前目录列表。批量上传时每 2 秒最多刷新一次
   void _onUploadChanged() {
-    if (mounted) _refresh();
+    _uploadRefresh ??= Timer(const Duration(seconds: 2), () {
+      _uploadRefresh = null;
+      if (mounted) _refresh();
+    });
   }
 
   /// 服务器端压缩/解压任务完成时刷新当前目录列表
