@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -19,10 +20,10 @@ class UpdateChecker {
 
   /// GitHub Releases 最新版本 API（未认证限流 60 次/小时/IP，App 低频检查足够）
   static const String _latestApi =
-      'https://api.github.com/repos/Miriy-been/cloud-pavilion/releases/latest';
+      'https://api.github.com/repos/luis030821/cloud-pavilion/releases/latest';
   /// 项目发布主页（release 无 APK 附件时的兜底下载入口）
   static const String _releasesPage =
-      'https://github.com/Miriy-been/cloud-pavilion/releases';
+      'https://github.com/luis030821/cloud-pavilion/releases';
 
   static const String _lastPromptKey = 'update_last_prompt_at';
   static const Duration _autoCooldown = Duration(hours: 24);
@@ -37,6 +38,8 @@ class UpdateChecker {
   /// [manual] 手动检查（设置页）：忽略冷却，无更新/失败时 toast 提示；
   /// [context] 用于弹窗与 toast，为 null 时仅静默检查。
   static Future<void> check({bool manual = false, BuildContext? context}) async {
+    // Web is updated by redeploying the server, so there is nothing to prompt.
+    if (kIsWeb && !manual) return;
     // 自动检查：冷却期内直接跳过，避免一天多次打扰
     if (!manual) {
       final last = await SpUtils.getInt(_lastPromptKey);
@@ -116,7 +119,9 @@ class UpdateChecker {
   static Future<void> _showUpdateDialog(
       BuildContext context, Map data, String tag, String current) async {
     final body = (data['body']?.toString() ?? '').trim();
-    final apkUrl = _apkUrl(data);
+    final apkUrl = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? _apkUrl(data)
+        : null;
     final target = apkUrl ?? _releasesPage;
 
     await showDialog<void>(

@@ -1,0 +1,7 @@
+# CloudPavilion web client. The Cloudreve server must allow this origin via CORS.
+services:
+  web:
+    image: ghcr.io/luis030821/cloud-pavilion-web:latest
+    ports:
+      - "8080:80"
+    restart: unless-stopped
