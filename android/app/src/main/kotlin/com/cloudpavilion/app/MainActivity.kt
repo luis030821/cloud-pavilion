@@ -13,15 +13,14 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
-import com.ryanheise.audioservice.AudioServicePlugin
-import io.flutter.embedding.android.FlutterFragmentActivity
+import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/// 注意：必须继承 FlutterFragmentActivity（local_auth 的 BiometricPrompt 依赖 FragmentActivity）。
-/// audio_service 的媒体按钮支持通过 provideFlutterEngine 返回其插件 engine 复刻（等价 AudioServiceActivity）。
-class MainActivity : FlutterFragmentActivity() {
+/// 注意：必须是 FragmentActivity（local_auth 的 BiometricPrompt 依赖它）。
+/// AudioServiceFragmentActivity 同时负责共享 engine 的缓存与生命周期。
+class MainActivity : AudioServiceFragmentActivity() {
     private val channelName = "cloudreve/downloads"
     private val uploadFgChannelName = "cloudreve/upload_fg"
     private val downloadFgChannelName = "cloudreve/download_fg"
@@ -34,9 +33,6 @@ class MainActivity : FlutterFragmentActivity() {
         }
         super.onCreate(savedInstanceState)
     }
-
-    override fun provideFlutterEngine(context: Context): FlutterEngine =
-        AudioServicePlugin.getFlutterEngine(context)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

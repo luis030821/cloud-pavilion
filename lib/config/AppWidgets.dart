@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -402,6 +403,7 @@ class _CachedImageState extends State<CachedImage> {
   }
 
   Future<void> _load() async {
+    if (kIsWeb) return;
     final url = widget.url;
     try {
       // 内存缓存优先，未命中再走磁盘/网络下载（同一缓存实例，取到即本地文件）
@@ -421,6 +423,18 @@ class _CachedImageState extends State<CachedImage> {
 
   @override
   Widget build(BuildContext context) {
+    // 浏览器自带 HTTP 缓存，无本地文件可用
+    if (kIsWeb) {
+      return Image.network(
+        widget.url,
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, e, __) =>
+            widget.errorBuilder?.call(context, e) ?? widget.placeholder,
+      );
+    }
     final file = _file;
     if (file != null && file.existsSync()) {
       return Image.file(

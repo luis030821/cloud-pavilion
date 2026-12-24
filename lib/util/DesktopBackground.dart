@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'SpUtils.dart';
 
@@ -12,7 +12,7 @@ class DesktopBackground {
   static const _hiddenArg = '--background';
   static const _kKeepRunning = 'keepRunningOnClose';
 
-  static bool get supported => Platform.isLinux;
+  static bool get supported => !kIsWeb && Platform.isLinux;
 
   /// 自启动文件：其存在与内容即为设置本身，在桌面环境中删除它同样有效
   @visibleForTesting

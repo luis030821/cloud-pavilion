@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -57,6 +57,7 @@ class AppCache {
   /// 需要清理的目录：应用缓存目录 + 下载中转目录
   @visibleForTesting
   static Future<List<Directory>> cacheDirs() async {
+    if (kIsWeb) return []; // 浏览器没有可管理的缓存目录
     final tmp = await getTemporaryDirectory();
     return [
       // 桌面端的临时目录由整个系统共用（/tmp、%TEMP%），

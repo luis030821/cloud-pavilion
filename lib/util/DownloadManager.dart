@@ -8,6 +8,7 @@ import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'ErrorText.dart';
 import 'AppCache.dart';
 import 'SpUtils.dart';
@@ -231,6 +232,11 @@ class DownloadManager extends ChangeNotifier {
   /// 缺失时列表回退为类型图标。
   Future<void> startDownload(String name, String url,
       {String sourceUri = ''}) async {
+    // 浏览器自带下载管理：直接打开签名直链，不记录任务
+    if (kIsWeb) {
+      await launchUrl(Uri.parse(url));
+      return;
+    }
     // 桌面端没有「应用专属目录」，始终保存到用户的下载文件夹
     final systemDownloads = isDesktopOS ||
         await SpUtils.getString('downloadDirMode', 'system') == 'system';

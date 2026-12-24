@@ -57,7 +57,8 @@ class SyncManager extends ChangeNotifier {
   SyncManager._();
   static final SyncManager instance = SyncManager._();
 
-  static bool get supported => Platform.isLinux || Platform.isWindows;
+  static bool get supported =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
   static const _metaDir = '.cloudpavilion';
   static const _interval = Duration(minutes: 1);

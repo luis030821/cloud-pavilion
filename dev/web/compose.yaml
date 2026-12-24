@@ -1,0 +1,16 @@
+# Cloudreve local (SQLite) para desarrollar la versión web. No usar en producción.
+services:
+  cloudreve:
+    image: cloudreve/cloudreve:4.20.0
+    ports:
+      - "127.0.0.1:5212:5212"
+    environment:
+      - CR_CONF_CORS.AllowOrigins=http://localhost:8080
+      - CR_CONF_CORS.AllowMethods=GET,POST,PUT,PATCH,DELETE,OPTIONS
+      - CR_CONF_CORS.AllowHeaders=Authorization,X-Cloudreve-Token,Content-Type,Content-Length,Range
+      - CR_CONF_CORS.ExposeHeaders=ETag
+    volumes:
+      - data:/cloudreve/data
+
+volumes:
+  data:

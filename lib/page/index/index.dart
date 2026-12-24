@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart' hide FileType;
@@ -1372,21 +1373,23 @@ class _IndexState extends State<Index>
   /// 上传文件（后台静默，任务进入「传输」页，不阻塞操作）
   void onUpload() async {
     final picked = await FilePicker.platform
-        .pickFiles(allowMultiple: true, withData: false);
+        .pickFiles(allowMultiple: true, withData: kIsWeb);
     if (picked == null || picked.files.isEmpty) return;
     final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
 
     var added = 0;
     for (final f in picked.files) {
-      final path = f.path;
-      if (path == null) continue;
+      // Web 端访问 path 会抛异常，只能用内存数据
+      final path = kIsWeb ? '' : f.path;
+      if (path == null || (kIsWeb && f.bytes == null)) continue;
       final uri = '$menu/${Uri.encodeComponent(f.name)}';
       UploadManager.instance.startUpload(
         name: f.name,
         uri: uri,
         sourcePath: path,
         size: f.size,
+        bytes: f.bytes,
       );
       added++;
     }

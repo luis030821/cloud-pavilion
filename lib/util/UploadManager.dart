@@ -39,6 +39,10 @@ class UploadManager extends ChangeNotifier {
   final List<UploadTaskModel> tasks = [];
   final Map<UploadTaskModel, CancelToken> _tokens = {};
 
+  /// Web 端没有本地路径，保留文件内容供上传与重试
+  // shortcut: 整个文件常驻内存；需要传超大文件时改为 Blob 分片读取
+  final Map<UploadTaskModel, Uint8List> _bytes = {};
+
   /// 每个任务当前创建的上传会话（session_id），用于取消 / 失败时释放服务器端占用的名称
   final Map<UploadTaskModel, String> _sessions = {};
 
@@ -190,6 +194,7 @@ class UploadManager extends ChangeNotifier {
       }
     }
     tasks.clear();
+    _bytes.clear();
     _queue.clear();
     _speed.clear();
     _sessions.clear();
@@ -202,6 +207,7 @@ class UploadManager extends ChangeNotifier {
   /// 清空已完成 / 已取消 / 失败的历史记录（保留进行中的任务）
   Future<void> clearFinished() async {
     tasks.removeWhere((t) => t.status != UploadStatus.uploading);
+    _bytes.removeWhere((t, _) => t.status != UploadStatus.uploading);
     _speed.removeWhere((t, _) => t.status != UploadStatus.uploading);
     _sessions.removeWhere((t, _) => t.status != UploadStatus.uploading);
     _notifyImmediate();
@@ -213,6 +219,7 @@ class UploadManager extends ChangeNotifier {
     required String uri,
     required String sourcePath,
     required int size,
+    Uint8List? bytes,
   }) async {
     final task = UploadTaskModel(
       name: name,
@@ -221,6 +228,7 @@ class UploadManager extends ChangeNotifier {
       size: size,
     );
     tasks.add(task);
+    if (bytes != null) _bytes[task] = bytes;
     _queue.add(task);
     _notifyImmediate();
     _pump();
@@ -246,6 +254,7 @@ class UploadManager extends ChangeNotifier {
     _speed.remove(task);
     final sessionId = task.sessionId;
     tasks.remove(task);
+    _bytes.remove(task);
     _queue.remove(task);
     // 释放服务端会话：放弃续传后目标 URI 不应再被占用
     if (sessionId != null && sessionId.isNotEmpty) {
@@ -262,7 +271,10 @@ class UploadManager extends ChangeNotifier {
   ///
   /// 若会话仍有效，保留已上传分片从断点续传；否则清空上下文从头传。
   Future<void> retry(UploadTaskModel task) async {
-    if (!File(task.sourcePath).existsSync()) return;
+    final available = kIsWeb
+        ? _bytes.containsKey(task)
+        : File(task.sourcePath).existsSync();
+    if (!available) return;
     task.status = UploadStatus.uploading;
     task.error = null;
     task.speed = 0;
@@ -340,7 +352,7 @@ class UploadManager extends ChangeNotifier {
     final token = CancelToken();
     _tokens[task] = token;
     _speed[task] = _SpeedState();
-    final f = File(task.sourcePath);
+    final memory = _bytes[task];
     try {
       // 续传判定：会话仍有效则复用，跳过已上传分片；否则新建会话从头传
       UploadSessionInfo session;
@@ -370,7 +382,7 @@ class UploadManager extends ChangeNotifier {
 
       if (session.chunkSize <= 0) {
         // 不分片：整文件作为 index 0 一次上传（该模式下无法按分片续传）
-        final bytes = await f.readAsBytes();
+        final bytes = memory ?? await File(task.sourcePath).readAsBytes();
         await session.uploader.sendChunk(
           0,
           bytes,
@@ -382,7 +394,7 @@ class UploadManager extends ChangeNotifier {
         );
         task.uploadedChunks = [0];
       } else {
-        await _uploadChunked(task, f, session, token);
+        await _uploadChunked(task, memory, session, token);
       }
       await session.uploader.finish(cancelToken: token);
 
@@ -392,6 +404,7 @@ class UploadManager extends ChangeNotifier {
       task.speed = 0;
       // 上传完成：会话已在服务端结束，本地续传上下文不再需要
       task.clearResumeContext();
+      _bytes.remove(task);
       // 上传完成：文件列表缓存失效，返回目录时可见新文件
       FileApi.invalidateListCache();
     } on DioException catch (e) {
@@ -437,9 +450,14 @@ class UploadManager extends ChangeNotifier {
   }
 
   /// 分片上传：逐片上传、每片完成后持久化进度、失败按片重试
-  Future<void> _uploadChunked(UploadTaskModel task, File f,
+  Future<void> _uploadChunked(UploadTaskModel task, Uint8List? memory,
       UploadSessionInfo session, CancelToken token) async {
-    final raf = await f.open();
+    final raf = memory == null ? await File(task.sourcePath).open() : null;
+    Future<Uint8List> read(int offset, int len) async {
+      if (memory != null) return memory.sublist(offset, offset + len);
+      await raf!.setPosition(offset);
+      return raf.read(len);
+    }
     try {
       // 空文件也需发送一个空分片，服务端才会完成上传
       final total = task.size == 0
@@ -455,8 +473,7 @@ class UploadManager extends ChangeNotifier {
         final len = (offset + session.chunkSize > task.size)
             ? (task.size - offset)
             : session.chunkSize;
-        await raf.setPosition(offset);
-        final bytes = await raf.read(len);
+        final bytes = await read(offset, len);
 
         // 分片内实时回调：chunk_size 可能很大（一个大分片即整段上传），
         // 若不传 onSendProgress，进度只能在该分片整体完成后更新一次，
@@ -505,8 +522,7 @@ class UploadManager extends ChangeNotifier {
         final len = (offset + session.chunkSize > task.size)
             ? (task.size - offset)
             : session.chunkSize;
-        await raf.setPosition(offset);
-        final bytes = await raf.read(len);
+        final bytes = await read(offset, len);
         await _uploadChunkWithRetry(
           task,
           session.uploader,
@@ -517,7 +533,7 @@ class UploadManager extends ChangeNotifier {
         );
       }
     } finally {
-      await raf.close();
+      await raf?.close();
     }
   }
 

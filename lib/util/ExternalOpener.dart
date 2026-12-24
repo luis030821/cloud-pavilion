@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
@@ -24,6 +25,12 @@ Future<Directory> _openRoot() async =>
 /// 在外部应用中保存的修改由 [uploadEdits] 传回云端
 Future<void> openExternally(FileItemModel item,
     {CancelToken? cancelToken, ProgressCallback? onProgress}) async {
+  // 浏览器里没有本地副本：直接打开签名直链
+  if (kIsWeb) {
+    await launchUrl(Uri.parse(
+        await FileApi.getDownloadUrl(item.path, useCache: false)));
+    return;
+  }
   // 列表可能已过期：以服务端当前版本为准
   final info = FileItemModel.fromJson(
       await FileApi.getFileInfo(item.path, useCache: false));
@@ -124,8 +131,11 @@ Future<void>? _uploading;
 final Set<String> _reported = {};
 
 /// 把外部应用中保存的修改传回云端（回到应用时、启动时以及电脑端定时调用）
-Future<void> uploadEdits({Directory? root}) =>
-    _uploading ??= _uploadEdits(root).whenComplete(() => _uploading = null);
+Future<void> uploadEdits({Directory? root}) async {
+  if (kIsWeb) return;
+  return _uploading ??=
+      _uploadEdits(root).whenComplete(() => _uploading = null);
+}
 
 Future<void> _uploadEdits(Directory? root) async {
   final dir = root ?? await _openRoot();
