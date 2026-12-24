@@ -32,6 +32,8 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: SyncFoldersPage()));
     expect(find.text('/home/x/Docs'), findsOneWidget);
     expect(find.text(l10n.syncPending), findsOneWidget);
+    // 已有文件夹时仍可继续添加
+    expect(find.text(l10n.syncAddFolder), findsOneWidget);
     f.error = 'boom';
     await t.pumpWidget(const MaterialApp(home: SyncFoldersPage(key: Key('2'))));
     expect(find.text('boom'), findsOneWidget);

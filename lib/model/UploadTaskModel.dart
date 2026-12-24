@@ -44,6 +44,10 @@ class UploadTaskModel {
   /// 进度从「已完成分片总字节 + 本片已发字节」继续，而不是跳回 0%。
   int currentChunkSent = 0;
 
+  /// 直传存储端（S3 / OneDrive 等）时的会话信息：上传地址、已得到的 etag 等，
+  /// 续传必需；经 Cloudreve 中转时为 null
+  Map<String, dynamic>? storage;
+
   /// 当前会话是否仍然有效（未过期才能续传）
   bool get canResume {
     if (sessionId == null || sessionId!.isEmpty) return false;
@@ -86,6 +90,7 @@ class UploadTaskModel {
     uploadedChunks = [];
     chunkSize = 0;
     currentChunkSent = 0;
+    storage = null;
   }
 
   UploadTaskModel({
@@ -110,6 +115,7 @@ class UploadTaskModel {
         'uploadedChunks': uploadedChunks,
         'chunkSize': chunkSize,
         'currentChunkSent': currentChunkSent,
+        'storage': storage,
       };
 
   /// 从本地持久化数据恢复
@@ -129,5 +135,6 @@ class UploadTaskModel {
         ..uploadedChunks =
             (json['uploadedChunks'] as List?)?.whereType<int>().toList() ?? []
         ..chunkSize = (json['chunkSize'] as num?)?.toInt() ?? 0
-        ..currentChunkSent = (json['currentChunkSent'] as num?)?.toInt() ?? 0;
+        ..currentChunkSent = (json['currentChunkSent'] as num?)?.toInt() ?? 0
+        ..storage = json['storage'] as Map<String, dynamic>?;
 }

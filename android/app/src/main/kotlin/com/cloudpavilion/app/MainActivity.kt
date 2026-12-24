@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServicePlugin
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -55,6 +57,15 @@ class MainActivity : FlutterFragmentActivity() {
                             result.success(ensureAppDownloadDir())
                         } catch (e: Exception) {
                             result.error("ENSURE_FAILED", e.message ?: "创建目录失败", null)
+                        }
+                    }
+                    "openFile" -> {
+                        try {
+                            openFile(File(call.argument<String>("path") ?: ""))
+                            result.success(null)
+                        } catch (e: Exception) {
+                            // 没有可打开该类型的应用（ActivityNotFoundException）等
+                            result.error("OPEN_FAILED", e.message, null)
                         }
                     }
                     "openAllFilesAccess" -> {
@@ -148,6 +159,18 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /// 用系统中的其他应用打开文件（只读授权）
+    private fun openFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val mime = mimeTypeOf(file.name)
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                // 未知类型用 */*，让用户自行选择应用
+                .setDataAndType(uri, if (mime == "application/octet-stream") "*/*" else mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+    }
+
     /// 创建应用专属下载目录 /storage/emulated/0/cloudreve
     private fun ensureAppDownloadDir(): Map<String, Any> {
         val root = Environment.getExternalStorageDirectory()
@@ -234,7 +257,8 @@ class MainActivity : FlutterFragmentActivity() {
             "rar" -> "application/vnd.rar"
             "7z" -> "application/x-7z-compressed"
             "apk" -> "application/vnd.android.package-archive"
-            else -> "application/octet-stream"
+            else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                ?: "application/octet-stream"
         }
     }
 }

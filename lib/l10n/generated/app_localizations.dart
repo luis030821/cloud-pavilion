@@ -1895,8 +1895,20 @@ abstract class AppLocalizations {
   /// No description provided for @previewUnsupported.
   ///
   /// In es, this message translates to:
-  /// **'No hay vista previa para este tipo de archivo; descárgalo para verlo'**
+  /// **'Este archivo se abre con otra aplicación de tu dispositivo'**
   String get previewUnsupported;
+
+  /// No description provided for @openWithApp.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir con otra aplicación'**
+  String get openWithApp;
+
+  /// No description provided for @openFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo abrir. Comprueba tu conexión y que tengas una aplicación para este tipo de archivo'**
+  String get openFailed;
 
   /// No description provided for @textLoadFailed.
   ///
@@ -2387,7 +2399,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAddFolder.
   ///
   /// In es, this message translates to:
-  /// **'Elegir carpeta'**
+  /// **'Añadir carpeta'**
   String get syncAddFolder;
 
   /// No description provided for @syncNow.

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/api/StorageUploader.dart';
 import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
@@ -446,6 +447,7 @@ class _SyncPass {
         lastModified: stat.modified.millisecondsSinceEpoch,
         previous: _remote[p]?.primaryEntity);
     final sessionId = session['session_id'] as String;
+    final uploader = StorageUploader(session, stat.size);
     try {
       final chunkSize = (session['chunk_size'] as num?)?.toInt() ?? 0;
       final size = chunkSize > 0 ? chunkSize : stat.size;
@@ -454,12 +456,12 @@ class _SyncPass {
         // 空文件也需发送一个空分片，服务端才会完成上传
         for (var i = 0; i == 0 || i * size < stat.size; i++) {
           final left = stat.size - i * size;
-          await FileApi.uploadChunk(
-              sessionId, i, await raf.read(left < size ? left : size));
+          await uploader.sendChunk(i, await raf.read(left < size ? left : size));
         }
       } finally {
         await raf.close();
       }
+      await uploader.finish();
     } catch (_) {
       // 释放会话，否则占位文件会一直占用该名称
       try {

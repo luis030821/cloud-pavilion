@@ -1022,7 +1022,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enterNewName => '输入新名称';
 
   @override
-  String get previewUnsupported => '暂不支持该类型预览，请下载后查看';
+  String get previewUnsupported => '该文件将使用设备上的其他应用打开';
+
+  @override
+  String get openWithApp => '用其他应用打开';
+
+  @override
+  String get openFailed => '无法打开，请检查网络以及是否已安装支持该类型的应用';
 
   @override
   String get textLoadFailed => '文本加载失败';
@@ -1315,7 +1321,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncFoldersHint => '应用运行期间，这些文件夹与 Cloudreve 双向同步。';
 
   @override
-  String get syncAddFolder => '选择文件夹';
+  String get syncAddFolder => '添加文件夹';
 
   @override
   String get syncNow => '立即同步';

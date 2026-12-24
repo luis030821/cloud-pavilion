@@ -37,7 +37,12 @@ static void my_application_activate(GApplication* application) {
     }
   }
 #endif
-  if (use_header_bar) {
+  if (g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr) {
+    // Hyprland moves and closes windows itself: no title bar. Without this
+    // GTK would still draw its own one on Wayland.
+    gtk_window_set_title(window, "cloudpavilion");
+    gtk_window_set_decorated(window, FALSE);
+  } else if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
     gtk_header_bar_set_title(header_bar, "cloudpavilion");

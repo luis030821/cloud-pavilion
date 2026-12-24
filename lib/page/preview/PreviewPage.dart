@@ -8,9 +8,11 @@ import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/ShareApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/page/tools/ShareSheet.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
+import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/unlockDelete.dart';
 import 'package:video_player/video_player.dart';
@@ -60,16 +62,31 @@ class _PreviewPageState extends State<PreviewPage> {
   /// 是否有修改（重命名 / 删除），返回列表时通知刷新
   bool _changed = false;
 
+  /// 当前视频无法播放（编码 / 容器不受支持）
+  bool _videoFailed = false;
+
+  /// 正在下载并用外部应用打开当前文件（非空即进行中）及其进度
+  CancelToken? _openToken;
+  double? _openProgress;
+
   /// 文本阅读设置（字号 / 行距）
   double _fontSize = 16;
   double _lineHeight = 1.7;
 
-  static const _imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'];
-  static const _videoExts = ['mp4', 'webm', 'mkv', 'avi', 'mov', '3gp'];
+  static const _imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp',
+    // 由系统解码（Android）；其余平台解码失败时改用外部应用
+    'heic', 'heif', 'avif',
+  ];
+  static const _videoExts = ['mp4', 'webm', 'mkv', 'avi', 'mov', '3gp',
+    'm4v', 'flv', 'wmv', 'rmvb', 'mpg', 'mpeg',
+  ];
   static const _textExts = [
     'txt', 'md', 'json', 'js', 'css', 'html', 'xml', 'yaml', 'yml',
     'log', 'csv', 'conf', 'ini', 'sh', 'java', 'py', 'go', 'c', 'cpp',
     'h', 'dart', 'ts', 'php', 'rb',
+    'htm', 'tsv', 'toml', 'env', 'properties', 'gradle', 'kt', 'swift',
+    'rs', 'cs', 'hpp', 'sql', 'bat', 'ps1', 'jsx', 'tsx', 'vue', 'scss',
+    'lua', 'tex', 'srt', 'vtt',
   ];
 
   FileItemModel get _current => _items[_index];
@@ -97,10 +114,45 @@ class _PreviewPageState extends State<PreviewPage> {
     }
     _pageController = PageController(initialPage: _index);
     _setupVideo();
+    // 文档点开即用外部应用打开；体积可能很大的其他类型由用户点按钮
+    if (!_canPreview(_ext) && FileType.isDoc(_current.type, _current.name)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openExternal();
+      });
+    }
+  }
+
+  static bool _canPreview(String ext) =>
+      _imageExts.contains(ext) ||
+      _videoExts.contains(ext) ||
+      _textExts.contains(ext);
+
+  /// 下载当前文件并交给系统默认应用打开
+  Future<void> _openExternal() async {
+    if (_openToken != null) return;
+    final token = CancelToken();
+    setState(() {
+      _openToken = token;
+      _openProgress = null;
+    });
+    try {
+      await openExternally(_current, cancelToken: token,
+          onProgress: (received, total) {
+        if (!mounted || token.isCancelled || total <= 0) return;
+        setState(() => _openProgress = received / total);
+      });
+    } catch (_) {
+      if (mounted && !token.isCancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.openFailed));
+      }
+    } finally {
+      if (mounted && _openToken == token) setState(() => _openToken = null);
+    }
   }
 
   @override
   void dispose() {
+    _openToken?.cancel();
     _videoController?.dispose();
     _editController.dispose();
     _pageController.dispose();
@@ -112,15 +164,20 @@ class _PreviewPageState extends State<PreviewPage> {
     _videoController?.dispose();
     _videoController = null;
     _dragValue = null;
+    _videoFailed = false;
     if (!_isVideo) return;
     _urlOf(_current.path).then((url) {
       if (!mounted) return;
-      _videoController = VideoPlayerController.networkUrl(Uri.parse(url));
-      _videoController!.initialize().then((_) {
-        if (!mounted) return;
+      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      _videoController = c;
+      c.initialize().then((_) {
+        if (!mounted || _videoController != c) return;
         setState(() {});
-        _videoController!.play();
-      }).catchError((_) {});
+        c.play();
+      }).catchError((_) {
+        if (!mounted || _videoController != c) return;
+        setState(() => _videoFailed = true);
+      });
     });
   }
 
@@ -435,6 +492,8 @@ class _PreviewPageState extends State<PreviewPage> {
                         controller: _pageController,
                         onPageChanged: (i) {
                           _setImmersive(false);
+                          _openToken?.cancel();
+                          _openToken = null;
                           setState(() => _index = i);
                           _setupVideo();
                         },
@@ -537,10 +596,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } else if (_textExts.contains(ext)) {
       child = _buildTextViewer(item);
     } else {
-      child = Center(
-        child: Text(l10n.previewUnsupported,
-            style: TextStyle(color: AppColors.ink3)),
-      );
+      child = _buildExternalPage(item);
     }
     // 图片页已自带点击切换沉浸，其余类型统一包裹点击手势
     if (_imageExts.contains(ext)) return child;
@@ -548,6 +604,40 @@ class _PreviewPageState extends State<PreviewPage> {
       behavior: HitTestBehavior.opaque,
       onTap: () => _setImmersive(!_immersive),
       child: child,
+    );
+  }
+
+  /// 应用内无法显示的文件：图标 + 「用其他应用打开」（下载中显示进度）
+  Widget _buildExternalPage(FileItemModel item) {
+    if (item.isDir) return const SizedBox.shrink();
+    final opening = _openToken != null && item.path == _current.path;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(FileType.getIconByTypeAndName(item.type, item.name),
+                size: 64,
+                color: FileType.getColorByValue(item.type, item.name)),
+            const SizedBox(height: 16),
+            Text(l10n.previewUnsupported,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.ink3)),
+            const SizedBox(height: 20),
+            if (opening)
+              SizedBox(
+                  width: 200,
+                  child: LinearProgressIndicator(value: _openProgress))
+            else
+              FilledButton.icon(
+                onPressed: _openExternal,
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(l10n.openWithApp),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -564,7 +654,9 @@ class _PreviewPageState extends State<PreviewPage> {
           return InteractiveViewer(
             maxScale: 5,
             child: Center(
-              child: Image.network(snapshot.data!, fit: BoxFit.contain),
+              child: Image.network(snapshot.data!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => _buildExternalPage(item)),
             ),
           );
         },
@@ -573,6 +665,9 @@ class _PreviewPageState extends State<PreviewPage> {
   }
 
   Widget _buildVideoPage(FileItemModel item) {
+    if (_videoFailed && item.path == _current.path) {
+      return _buildExternalPage(item);
+    }
     final c = _videoController;
     if (item.path != _current.path || c == null || !c.value.isInitialized) {
       return const Center(child: CircularProgressIndicator());
@@ -784,7 +879,7 @@ class _PreviewPageState extends State<PreviewPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // 视频控制胶囊：位于操作栏上方、左右留边距，跟随底部组一起滑入 / 滑出
-                if (_isVideo && _videoController != null) ...[
+                if (_isVideo && _videoController != null && !_videoFailed) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: ConstrainedBox(

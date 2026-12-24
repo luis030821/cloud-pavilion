@@ -66,17 +66,19 @@ enum FileType {
   Color get bg => AppColors.dark ? tileColorDark : tileColor;
 
   static const _imageSuffixes = {
-    'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'heic', 'avif',
+    'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'heic', 'heif', 'avif',
+    'tif', 'tiff',
   };
   static const _videoSuffixes = {
     'mp4', 'mkv', 'mov', 'avi', 'flv', 'wmv', 'webm', 'm4v', 'rmvb', 'ts',
+    '3gp', 'mpg', 'mpeg',
   };
   static const _audioSuffixes = {
     'mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma', 'opus',
   };
   static const _docSuffixes = {
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'md', 'csv',
-    'json', 'html', 'htm', 'xml', 'js', 'ts', 'css', 'log',
+    'json', 'html', 'htm', 'xml', 'js', 'ts', 'css', 'log', 'odt', 'ods', 'odp', 'rtf', 'epub',
   };
   static const _archiveSuffixes = {
     'zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso',

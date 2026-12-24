@@ -1141,7 +1141,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get previewUnsupported =>
-      'No hay vista previa para este tipo de archivo; descárgalo para verlo';
+      'Este archivo se abre con otra aplicación de tu dispositivo';
+
+  @override
+  String get openWithApp => 'Abrir con otra aplicación';
+
+  @override
+  String get openFailed =>
+      'No se pudo abrir. Comprueba tu conexión y que tengas una aplicación para este tipo de archivo';
 
   @override
   String get textLoadFailed => 'No se pudo cargar el texto';
@@ -1465,7 +1472,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.';
 
   @override
-  String get syncAddFolder => 'Elegir carpeta';
+  String get syncAddFolder => 'Añadir carpeta';
 
   @override
   String get syncNow => 'Sincronizar ahora';

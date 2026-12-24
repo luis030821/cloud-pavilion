@@ -79,10 +79,11 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
                   message: l10n.syncNow,
                   child: IconTile(icon: Icons.sync, onTap: _manager.syncNow),
                 ),
-                Tooltip(
-                  message: l10n.syncAddFolder,
-                  child: IconTile(
-                      icon: Icons.create_new_folder_outlined, onTap: _add),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(l10n.syncAddFolder),
+                  onPressed: _add,
                 ),
               ],
             ),

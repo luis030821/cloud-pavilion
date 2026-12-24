@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/api/StorageUploader.dart';
 import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/model/UploadTaskModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -348,6 +349,8 @@ class UploadManager extends ChangeNotifier {
           sessionId: task.sessionId!,
           chunkSize: task.chunkSize,
           expiresAtMs: task.sessionExpiresAt!,
+          uploader: StorageUploader(
+              task.storage ?? {'session_id': task.sessionId}, task.size),
         );
         // 恢复进度显示：已完成分片 + 中断时本片已发部分，
         // 避免续传瞬间进度条从 10% 跳回 0%
@@ -358,7 +361,9 @@ class UploadManager extends ChangeNotifier {
         task
           ..sessionId = session.sessionId
           ..chunkSize = session.chunkSize
-          ..sessionExpiresAt = session.expiresAtMs;
+          ..sessionExpiresAt = session.expiresAtMs
+          ..storage =
+              session.uploader.isDirect ? session.uploader.session : null;
         await _persist();
       }
       _sessions[task] = session.sessionId;
@@ -366,8 +371,7 @@ class UploadManager extends ChangeNotifier {
       if (session.chunkSize <= 0) {
         // 不分片：整文件作为 index 0 一次上传（该模式下无法按分片续传）
         final bytes = await f.readAsBytes();
-        await FileApi.uploadChunk(
-          session.sessionId,
+        await session.uploader.sendChunk(
           0,
           bytes,
           cancelToken: token,
@@ -380,6 +384,7 @@ class UploadManager extends ChangeNotifier {
       } else {
         await _uploadChunked(task, f, session, token);
       }
+      await session.uploader.finish(cancelToken: token);
 
       task.status = UploadStatus.finished;
       task.progress = 1;
@@ -427,6 +432,7 @@ class UploadManager extends ChangeNotifier {
       sessionId: raw['session_id'] as String,
       chunkSize: (raw['chunk_size'] ?? 0) as int,
       expiresAtMs: expiresAtMs,
+      uploader: StorageUploader(raw, task.size),
     );
   }
 
@@ -435,7 +441,10 @@ class UploadManager extends ChangeNotifier {
       UploadSessionInfo session, CancelToken token) async {
     final raf = await f.open();
     try {
-      final total = (task.size + session.chunkSize - 1) ~/ session.chunkSize;
+      // 空文件也需发送一个空分片，服务端才会完成上传
+      final total = task.size == 0
+          ? 1
+          : (task.size + session.chunkSize - 1) ~/ session.chunkSize;
       // 本轮实际发送的分片数：用于区分「刚传完」与「上次已传完需收尾」
       var uploadedThisRound = 0;
       for (var index = 0; index < total; index++) {
@@ -456,7 +465,7 @@ class UploadManager extends ChangeNotifier {
         task.currentChunkSent = 0;
         await _uploadChunkWithRetry(
           task,
-          session.sessionId,
+          session.uploader,
           index,
           bytes,
           token,
@@ -476,7 +485,7 @@ class UploadManager extends ChangeNotifier {
         // 每片成功即记账并落盘：中断后可从该片之后继续
         task.uploadedChunks.add(index);
         uploadedThisRound++;
-        task.progress = (offset + len) / task.size;
+        task.progress = task.size > 0 ? (offset + len) / task.size : 1;
         _updateProgress(task, offset + len);
         await _persist();
       }
@@ -487,7 +496,8 @@ class UploadManager extends ChangeNotifier {
       //
       // 注意必须限定「本轮零上传」：若最后一片是本次刚传的，服务端已
       // 完成上传并销毁会话，再发一次会得到 400（会话不存在）。
-      if (uploadedThisRound == 0 &&
+      if (!session.uploader.isDirect &&
+          uploadedThisRound == 0 &&
           total > 0 &&
           task.uploadedChunks.length >= total) {
         final lastIndex = total - 1;
@@ -499,7 +509,7 @@ class UploadManager extends ChangeNotifier {
         final bytes = await raf.read(len);
         await _uploadChunkWithRetry(
           task,
-          session.sessionId,
+          session.uploader,
           lastIndex,
           bytes,
           token,
@@ -514,7 +524,7 @@ class UploadManager extends ChangeNotifier {
   /// 单个分片上传，失败时按指数退避重试（与官方 Web 端一致：最多 3 次）
   Future<void> _uploadChunkWithRetry(
     UploadTaskModel task,
-    String sessionId,
+    StorageUploader uploader,
     int index,
     Uint8List bytes,
     CancelToken token, {
@@ -523,8 +533,7 @@ class UploadManager extends ChangeNotifier {
     const maxRetries = 3;
     for (var attempt = 0;; attempt++) {
       try {
-        await FileApi.uploadChunk(
-          sessionId,
+        await uploader.sendChunk(
           index,
           bytes,
           cancelToken: token,
@@ -603,6 +612,11 @@ class UploadManager extends ChangeNotifier {
       return e.code == 40011 || e.code == 40012;
     }
     if (e is DioException) {
+      // 存储端拒绝（上传地址过期等）：该会话已无法继续
+      if (e.requestOptions.extra[StorageUploader.extraKey] == true) {
+        final code = e.response?.statusCode ?? 0;
+        return code >= 400 && code < 500;
+      }
       final body = e.response?.data;
       if (body is Map) {
         final code = body['code'];
@@ -627,10 +641,12 @@ class UploadSessionInfo {
 
   /// 过期时间（毫秒时间戳；0 表示服务端未返回）
   final int expiresAtMs;
+  final StorageUploader uploader;
 
   const UploadSessionInfo({
     required this.sessionId,
     required this.chunkSize,
     required this.expiresAtMs,
+    required this.uploader,
   });
 }
