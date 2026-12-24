@@ -6,6 +6,7 @@ import 'package:cloudpavilion/config/FileTable.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/page/index/SideBar.dart';
+import 'package:cloudpavilion/page/index/account.dart';
 import 'package:cloudpavilion/page/index/bottomBar.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
@@ -112,6 +113,23 @@ void main() {
     }
     await closeApp(t);
   });
+
+  for (final os in [TargetPlatform.android, TargetPlatform.linux]) {
+    testWidgets('窄屏：传输入口在文件页顶部，不在底部导航（$os）', (t) async {
+      await openApp(t, 360);
+      expect(find.text(l10n.tabTransfers), findsNothing);
+      await t.tap(find.byIcon(Icons.import_export));
+      await settle(t);
+      expect(find.text(l10n.transfersSubtitle), findsOneWidget);
+      await t.tap(find.byIcon(Icons.arrow_back_ios_new));
+      await settle(t);
+      expect(find.text(l10n.transfersSubtitle), findsNothing);
+      await t.tap(find.text(l10n.tabAccount));
+      await settle(t);
+      expect(find.byType(Account), findsOneWidget);
+      await closeApp(t);
+    }, variant: TargetPlatformVariant.only(os));
+  }
 
   testWidgets('触屏平板：单击直接打开文件夹', (t) async {
     await openApp(t, 800);

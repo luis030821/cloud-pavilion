@@ -45,8 +45,7 @@ class _BottomState extends State<Bottom> {
       (icon: Icons.cloud_outlined, label: l10n.tabFiles, page: 0),
       (icon: Icons.computer_outlined, label: l10n.tabComputer, page: 1),
       (icon: Icons.category_outlined, label: l10n.tabCategories, page: 2),
-      (icon: Icons.import_export, label: l10n.tabTransfers, page: 3),
-      (icon: Icons.account_circle_outlined, label: l10n.tabAccount, page: 4),
+      (icon: Icons.account_circle_outlined, label: l10n.tabAccount, page: 3),
     ];
     if (compact && _selectedIndex >= tabs.length) {
       // 窗口缩窄到手机布局：侧边栏独有的页面不再可用，回到首页
@@ -61,7 +60,8 @@ class _BottomState extends State<Bottom> {
           if (!compact)
             SideBar(
               items: [
-                ...tabs.take(4),
+                ...tabs.take(3),
+                (icon: Icons.import_export, label: l10n.tabTransfers, page: 4),
                 (icon: Icons.link, label: l10n.myShares, page: 5),
                 (icon: Icons.delete_outline, label: l10n.trash, page: 6),
                 tabs.last,
@@ -133,11 +133,11 @@ class _BottomState extends State<Bottom> {
             computer: true,
             active: _selectedIndex == 1),
         const PageWidth(child: CategoryPage()),
-        PageWidth(maxWidth: 900, child: Download()),
         PageWidth(maxWidth: 720, child: Account(replayTick: _accountTick)),
-        if (!compact) ...const [
-          PageWidth(child: SharesPage()),
-          PageWidth(child: TrashPage()),
+        if (!compact) ...[
+          PageWidth(maxWidth: 900, child: Download()),
+          const PageWidth(child: SharesPage()),
+          const PageWidth(child: TrashPage()),
         ],
       ],
     );
@@ -152,7 +152,7 @@ class _BottomState extends State<Bottom> {
   void _onPageChanged(int index) {
     setState(() {
       _selectedIndex = index;
-      if (index == 4) _accountTick++;
+      if (index == 3) _accountTick++;
     });
   }
 
@@ -222,8 +222,6 @@ class _NavItem extends StatelessWidget {
         return Icons.computer;
       case Icons.category_outlined:
         return Icons.category;
-      case Icons.import_export:
-        return Icons.import_export;
       default:
         return Icons.account_circle;
     }

@@ -120,6 +120,15 @@ class _DownloadState extends State<Download>
             child: PageHeader(
               title: l10n.tabTransfers,
               subtitle: l10n.transfersSubtitle,
+              // 宽屏由侧边栏直接打开时没有上一页
+              leading: !Navigator.canPop(context)
+                  ? null
+                  : IconTile(
+                      icon: Icons.arrow_back_ios_new,
+                      filled: false,
+                      compact: true,
+                      onTap: () => Navigator.pop(context),
+                    ),
               actions: [
                 // 并行上传数量设置（像网页版一样可自定义并发）
                 IconTile(

@@ -14,6 +14,7 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/page/index/trash.dart';
+import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
@@ -468,6 +469,16 @@ class _IndexState extends State<Index>
                   onTap: () => openPage(context, const SearchPage()),
                 ),
               ),
+              if (!widget.computer)
+                _headerAction(
+                  Tooltip(
+                    message: l10n.tabTransfers,
+                    child: IconTile(
+                      icon: Icons.import_export,
+                      onTap: _openTransfers,
+                    ),
+                  ),
+                ),
               // 视图切换：三态循环（列表→网格→画廊）
               _headerAction(
                 IconTile(
@@ -491,6 +502,8 @@ class _IndexState extends State<Index>
       ),
     );
   }
+
+  void _openTransfers() => openPage(context, Download(), maxWidth: 900);
 
   /// 宽屏头部：面包屑 + 搜索 + 视图 / 刷新 / 新建，单行排列
   Widget _buildWideHeader() {
@@ -536,6 +549,9 @@ class _IndexState extends State<Index>
             )
           else
             button(Icons.search, l10n.searchFiles, search),
+          // 窄窗口没有侧边栏，传输入口放在搜索旁
+          if (!widget.computer && isCompact(context))
+            button(Icons.import_export, l10n.tabTransfers, _openTransfers),
           ListenableBuilder(
             listenable: AudioPlayerService.instance,
             builder: (context, _) => AudioPlayerService.instance.isActive
