@@ -8,6 +8,7 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 音乐播放页：播放器 + 播放列表 + 多选管理
 /// 播放列表统一来自「全站音频库」（AudioPlayerService 维护），本页仅展示播放状态
@@ -70,7 +71,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     _exitManage();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已添加 $count 个下载任务'));
+        .showSnackBar(appSnack(l10n.downloadsAdded(count)));
   }
 
   /// 批量分享
@@ -88,7 +89,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
       await Clipboard.setData(ClipboardData(text: links.first));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('已创建 ${links.length} 个分享，第一个链接已复制'));
+          .showSnackBar(appSnack(l10n.sharesCreated(links.length)));
     }
   }
 
@@ -97,8 +98,8 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     final items = _selected.toList();
     final confirmed = await showAppConfirm(
       context: context,
-      title: '删除',
-      content: '确定将选中的 ${items.length} 首歌曲移入回收站吗？',
+      title: l10n.delete,
+      content: l10n.trashSongsConfirm(items.length),
       danger: true,
     );
     if (!confirmed) return;
@@ -107,14 +108,14 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('删除失败：$e'));
+          .showSnackBar(appSnack(l10n.deleteFailed(e)));
       return;
     }
     _svc.removeFromPlaylist(items);
     _exitManage();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已删除 ${items.length} 项'));
+        .showSnackBar(appSnack(l10n.itemsDeleted(items.length)));
   }
 
   String _fmt(Duration d) {
@@ -139,10 +140,10 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               listenable: _svc,
               builder: (context, _) {
                 if (_svc.playlist.isEmpty) {
-                  return const EmptyState(
+                  return EmptyState(
                     icon: Icons.music_off_outlined,
-                    title: '暂无播放内容',
-                    subtitle: '去「存储」页选择一首音乐开始播放',
+                    title: l10n.nothingPlaying,
+                    subtitle: l10n.nothingPlayingHint,
                   );
                 }
                 return Column(
@@ -167,7 +168,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     if (_managing) {
       return PageHeader(
         leading: IconTile(icon: Icons.close, onTap: _exitManage),
-        title: '已选 ${_selected.length} 项',
+        title: l10n.selectedCount(_selected.length),
         actions: [
           TextButton(
             onPressed: _selectAll,
@@ -176,13 +177,13 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               textStyle: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w600),
             ),
-            child: const Text('全选'),
+            child: Text(l10n.selectAll),
           ),
         ],
       );
     }
     return PageHeader(
-      title: '音乐播放器',
+      title: l10n.musicPlayer,
       secondary: true,
       leading: IconTile(
         icon: Icons.arrow_back_ios_new,
@@ -251,7 +252,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () => _svc.jumpTo(_svc.currentIndex),
-                child: const Text('重试'),
+                child: Text(l10n.retry),
               ),
             ],
           ),
@@ -382,10 +383,10 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                 color: _svc.loop == 2 ? AppColors.ink3 : AppColors.primary,
                 onPressed: _svc.toggleLoop,
                 tooltip: _svc.loop == 0
-                    ? '列表循环'
+                    ? l10n.repeatAll
                     : _svc.loop == 1
-                        ? '单曲循环'
-                        : '顺序播放',
+                        ? l10n.repeatOne
+                        : l10n.playInOrder,
               ),
             ],
           ),
@@ -398,12 +399,12 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(pagePad, 10, pagePad, 0),
       child: SectionHeader(
-        title: '播放列表',
+        title: l10n.playlist,
         count: '${_svc.playlist.length}',
         trailing: _managing
             ? null
             : Text(
-                '长按可多选',
+                l10n.longPressMultiSelect,
                 style: TextStyle(fontSize: 11.5, color: AppColors.ink3),
               ),
       ),
@@ -503,17 +504,17 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
             children: [
               _ManageItem(
                 icon: Icons.download,
-                label: '下载',
+                label: l10n.download,
                 onTap: _selected.isEmpty ? null : _batchDownload,
               ),
               _ManageItem(
                 icon: Icons.share,
-                label: '分享',
+                label: l10n.share,
                 onTap: _selected.isEmpty ? null : _batchShare,
               ),
               _ManageItem(
                 icon: Icons.delete,
-                label: '删除',
+                label: l10n.delete,
                 danger: true,
                 onTap: _selected.isEmpty ? null : _batchDelete,
               ),

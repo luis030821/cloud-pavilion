@@ -5,6 +5,7 @@ import 'package:cloudpavilion/exception/NotLoginException.dart';
 import 'package:cloudpavilion/util/AuthState.dart';
 import './SpUtils.dart';
 import './TokenManager.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 请求方法
 enum DioMethod {
@@ -118,7 +119,7 @@ class DioUtil {
           requestOptions: response.requestOptions,
           response: response,
           type: DioExceptionType.badResponse,
-          message: '未登录',
+          message: l10n.notLoggedIn,
         ),
       );
       return;
@@ -230,7 +231,7 @@ class DioUtil {
   Future<void> _doRefresh() async {
     final refreshToken = await TokenManager.getRefreshToken();
     if (refreshToken.isEmpty) {
-      throw NotLoginException("refresh token 不存在");
+      throw NotLoginException(l10n.refreshTokenMissing);
     }
     final baseUrl = await SpUtils.getString('CurrentBaseUrl');
     final userName = await SpUtils.getString('currentUserName');
@@ -240,7 +241,7 @@ class DioUtil {
     );
     final body = response.data;
     if (body is! Map || body['code'] != 0) {
-      throw NotLoginException("刷新 token 失败");
+      throw NotLoginException(l10n.refreshTokenFailed);
     }
     final data = body['data'] as Map<String, dynamic>;
     // 刷新期间账号可能已切换/登出（切号、改密、退出登录）：

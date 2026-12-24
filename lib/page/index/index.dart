@@ -23,6 +23,7 @@ import '../../util/ErrorText.dart';
 import '../../util/SpUtils.dart';
 import '../../util/UploadManager.dart';
 import '../../util/WorkflowTaskManager.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 存储主页（列表 / 网格 / 多选）
 /// 存储页视图：列表 / 网格 / 画廊（画廊为纯缩略图墙，全局共用）
@@ -170,18 +171,18 @@ class _IndexState extends State<Index>
                         padding: EdgeInsets.fromLTRB(pagePad,
                             _folderStack.isEmpty ? 20 : 0, pagePad, 6),
                         child: SectionHeader(
-                          title: '全部文件',
+                          title: l10n.allFiles,
                           // 分页后 currentList 只是已加载部分：有总数时显示
                           // 「已加载/总数」，让用户知道下方还可继续加载
                           count: _totalItems > currentList.length
                               ? '${currentList.length}/$_totalItems'
                               : '${currentList.length}',
                           trailing: SortChip(
-                            options: const [
-                              SortOption('', '默认排序'),
-                              SortOption('name', '按名称'),
-                              SortOption('size', '按大小'),
-                              SortOption('updated_at', '按修改时间'),
+                            options: [
+                              SortOption('', l10n.sortDefault),
+                              SortOption('name', l10n.sortByName),
+                              SortOption('size', l10n.sortBySize),
+                              SortOption('updated_at', l10n.sortByModified),
                             ],
                             value: _orderBy,
                             direction: _orderDirection,
@@ -203,9 +204,9 @@ class _IndexState extends State<Index>
                       hasScrollBody: false,
                       child: EmptyState(
                         icon: Icons.cloud_outlined,
-                        title: '这里空空如也',
-                        subtitle: '上传你的第一个文件，开启云端之旅',
-                        actionLabel: '上传文件',
+                        title: l10n.emptyFolder,
+                        subtitle: l10n.emptyFolderHint,
+                        actionLabel: l10n.uploadFiles,
                         onAction: onUpload,
                       ),
                     )
@@ -301,7 +302,7 @@ class _IndexState extends State<Index>
           icon: Icons.close,
           onTap: exitSelection,
         ),
-        title: '已选 ${selected.length} 项',
+        title: l10n.selectedCount(selected.length),
         actions: [
           TextButton(
             onPressed: () => selectAll(currentList),
@@ -310,7 +311,7 @@ class _IndexState extends State<Index>
               textStyle: const TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w600),
             ),
-            child: const Text('全选'),
+            child: Text(l10n.selectAll),
           ),
         ],
       );
@@ -328,7 +329,7 @@ class _IndexState extends State<Index>
             children: [
               if (_folderStack.isEmpty)
                 Text(
-                  '存储',
+                  l10n.tabFiles,
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -425,7 +426,7 @@ class _IndexState extends State<Index>
               const SheetHandle(),
               const SizedBox(height: 16),
               Text(
-                '快速操作',
+                l10n.quickActions,
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -436,7 +437,7 @@ class _IndexState extends State<Index>
                 icon: Icons.file_upload_outlined,
                 color: AppColors.primary,
                 bg: AppColors.primarySoft,
-                label: '上传文件',
+                label: l10n.uploadFiles,
                 onTap: () {
                   Navigator.pop(ctx);
                   onUpload();
@@ -446,7 +447,7 @@ class _IndexState extends State<Index>
                 icon: Icons.create_new_folder_outlined,
                 color: FileType.IMAGE.fg,
                 bg: FileType.IMAGE.bg,
-                label: '新建文件夹',
+                label: l10n.newFolder,
                 onTap: () {
                   Navigator.pop(ctx);
                   onCreateFolder();
@@ -456,7 +457,7 @@ class _IndexState extends State<Index>
                 icon: Icons.note_add_outlined,
                 color: FileType.AUDIO.fg,
                 bg: FileType.AUDIO.bg,
-                label: '新建文件',
+                label: l10n.newFile,
                 onTap: () {
                   Navigator.pop(ctx);
                   onCreateFile();
@@ -466,7 +467,7 @@ class _IndexState extends State<Index>
                 icon: Icons.cloud_download_outlined,
                 color: FileType.DOC.fg,
                 bg: FileType.DOC.bg,
-                label: '离线下载',
+                label: l10n.remoteDownload,
                 onTap: () {
                   Navigator.pop(ctx);
                   _offlineDownload();
@@ -561,7 +562,7 @@ class _IndexState extends State<Index>
   Widget _buildBreadcrumb() {
     final segments = <Widget>[
       _BreadcrumbSegment(
-        label: '我的存储',
+        label: l10n.myFiles,
         active: _folderStack.isEmpty,
         onTap: _folderStack.isEmpty ? null : () => _jumpToLevel(0),
       ),
@@ -691,7 +692,7 @@ class _IndexState extends State<Index>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('加载更多失败：${errorText(e, '请重试')}'));
+            .showSnackBar(appSnack(l10n.loadMoreFailed(errorText(e, l10n.pleaseRetry))));
       }
     } finally {
       _loadingMore = false;
@@ -702,7 +703,7 @@ class _IndexState extends State<Index>
   void _showLoadError(Object e) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('加载失败：${errorText(e, '请下拉刷新重试')}'));
+        .showSnackBar(appSnack(l10n.loadFailed(errorText(e, l10n.pullToRetry))));
   }
 
   /// 滚动到底部时自动加载下一页
@@ -916,7 +917,7 @@ class _IndexState extends State<Index>
 
   String _metaOf(FileItemModel obj) {
     if (obj.isDir) {
-      return '文件夹 · ${_formatTime(obj.updatedAt)}';
+      return l10n.folderWithTime(_formatTime(obj.updatedAt));
     }
     return '${formatBytes(obj.size)} · ${_formatTime(obj.updatedAt)}';
   }
@@ -982,7 +983,7 @@ class _IndexState extends State<Index>
               const SheetHandle(),
               const SizedBox(height: 16),
               Text(
-                '更多操作',
+                l10n.moreActions,
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -993,7 +994,7 @@ class _IndexState extends State<Index>
                 icon: Icons.drive_file_rename_outline,
                 color: AppColors.primary,
                 bg: AppColors.primarySoft,
-                label: '重命名',
+                label: l10n.rename,
                 onTap: () {
                   Navigator.pop(ctx);
                   batchRename(selected.toList());
@@ -1003,7 +1004,7 @@ class _IndexState extends State<Index>
                 icon: Icons.drive_file_move_outline,
                 color: FileType.IMAGE.fg,
                 bg: FileType.IMAGE.bg,
-                label: '移动 / 复制',
+                label: l10n.moveOrCopy,
                 onTap: () {
                   Navigator.pop(ctx);
                   batchMove(selected.toList());
@@ -1013,7 +1014,7 @@ class _IndexState extends State<Index>
                 icon: Icons.archive_outlined,
                 color: FileType.DOC.fg,
                 bg: FileType.DOC.bg,
-                label: '压缩为 ZIP',
+                label: l10n.compressToZip,
                 onTap: () {
                   Navigator.pop(ctx);
                   _batchCompress();
@@ -1024,7 +1025,7 @@ class _IndexState extends State<Index>
                   icon: Icons.unarchive_outlined,
                   color: FileType.AUDIO.fg,
                   bg: FileType.AUDIO.bg,
-                  label: '解压',
+                  label: l10n.extract,
                   onTap: () {
                     Navigator.pop(ctx);
                     _batchExtract();
@@ -1034,13 +1035,13 @@ class _IndexState extends State<Index>
                 icon: Icons.info_outline,
                 color: AppColors.info,
                 bg: AppColors.infoBg,
-                label: '详情',
+                label: l10n.details,
                 onTap: () {
                   Navigator.pop(ctx);
                   if (selected.length != 1) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context)
-                        .showSnackBar(appSnack('详情仅支持选择单个文件'));
+                        .showSnackBar(appSnack(l10n.detailsSingleOnly));
                     return;
                   }
                   final obj = selected.first;
@@ -1060,7 +1061,7 @@ class _IndexState extends State<Index>
         selected.where((e) => _isArchiveFile(e.name)).toList();
     if (archives.isEmpty) return;
     final confirmed = await showConfirmDialog(
-        '解压', '确定将选中的 ${archives.length} 个压缩包解压到所选目录吗？');
+        l10n.extract, l10n.extractConfirm(archives.length));
     if (confirmed != true) return;
     final dir = await SpUtils.getString('currentMenu');
     if (!mounted) return;
@@ -1069,8 +1070,8 @@ class _IndexState extends State<Index>
       context,
       startUri: dir.isEmpty ? FileApi.myRootUri : dir,
       allowCopy: false,
-      title: '解压到',
-      confirmLabel: '解压到此',
+      title: l10n.extractTo,
+      confirmLabel: l10n.extractHere,
     );
     if (pick == null) return;
     exitSelection();
@@ -1078,13 +1079,13 @@ class _IndexState extends State<Index>
       try {
         final task = await WorkflowApi.extractArchive(obj.path, pick.uri);
         final id = task['id']?.toString() ?? '';
-        WorkflowTaskManager.instance.track(id, '解压 ${obj.name}');
+        WorkflowTaskManager.instance.track(id, l10n.extractTask(obj.name));
       } catch (_) {}
     }
     _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        appSnack('已创建解压任务，后台处理中，完成后将通知你'));
+        appSnack(l10n.extractStarted));
   }
 
   /// 是否为可解压的压缩包
@@ -1124,7 +1125,7 @@ class _IndexState extends State<Index>
   /// 文件夹打包下载：服务器压缩为 zip → 任务完成后自动下载
   Future<void> _downloadFolder(FileItemModel obj) async {
     final confirmed = await showConfirmDialog(
-        '打包下载', '将「${obj.name}」压缩为 zip 后自动下载到本地？');
+        l10n.downloadAsZip, l10n.downloadAsZipConfirm(obj.name));
     if (confirmed != true) return;
     final dir = await SpUtils.getString('currentMenu');
     if (dir.isEmpty) return;
@@ -1134,13 +1135,13 @@ class _IndexState extends State<Index>
       final taskId = task['id']?.toString() ?? '';
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('已创建打包任务，完成后将自动开始下载'));
+          .showSnackBar(appSnack(l10n.zipDownloadStarted));
       if (taskId.isNotEmpty) {
         final ok = await _pollTask(taskId);
         if (!mounted) return;
         if (!ok) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(appSnack('打包失败，请稍后重试'));
+              .showSnackBar(appSnack(l10n.zipFailedRetry));
           return;
         }
       }
@@ -1148,12 +1149,12 @@ class _IndexState extends State<Index>
       DownloadManager.instance.startDownload('${obj.name}.zip', url, sourceUri: zipUri);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('开始下载 ${obj.name}.zip'));
+          .showSnackBar(appSnack(l10n.downloadStartedZip(obj.name)));
       _refresh();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('打包下载失败：$e'));
+          .showSnackBar(appSnack(l10n.zipDownloadFailed(e)));
     }
   }
 
@@ -1165,11 +1166,11 @@ class _IndexState extends State<Index>
       context,
       startUri: dir.isEmpty ? FileApi.myRootUri : dir,
       allowCopy: false,
-      title: '压缩到',
-      confirmLabel: '压缩到此',
+      title: l10n.compressTo,
+      confirmLabel: l10n.compressHere,
     );
     if (pick == null) return;
-    var name = await showInputDialog('压缩为 ZIP', '压缩包名称',
+    var name = await showInputDialog(l10n.compressToZip, l10n.zipName,
         initial: 'archive.zip');
     if (name == null || name.isEmpty) return;
     if (!name.toLowerCase().endsWith('.zip')) name = '$name.zip';
@@ -1178,22 +1179,22 @@ class _IndexState extends State<Index>
       final task = await WorkflowApi.createArchive(
           items.map((e) => e.path).toList(), dst);
       final id = task['id']?.toString() ?? '';
-      WorkflowTaskManager.instance.track(id, '压缩 $name');
+      WorkflowTaskManager.instance.track(id, l10n.compressTask(name));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('压缩任务创建失败：$e'));
+          .showSnackBar(appSnack(l10n.compressFailed(e)));
       return;
     }
     _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已创建压缩任务，后台处理中，完成后将通知你'));
+        .showSnackBar(appSnack(l10n.compressStarted));
   }
 
   /// 新建文件夹
   void onCreateFolder() async {
-    final name = await showInputDialog('新建文件夹', '文件夹名称');
+    final name = await showInputDialog(l10n.newFolder, l10n.folderName);
     if (name == null || name.isEmpty) return;
     final menu = await SpUtils.getString('currentMenu');
     if (menu.isEmpty) return;
@@ -1203,7 +1204,7 @@ class _IndexState extends State<Index>
       // 网络 / 业务失败：明确提示，避免「已创建」但实际未创建
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('新建文件夹失败：${errorText(e, '未知错误')}'));
+          .showSnackBar(appSnack(l10n.createFolderFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _refresh();
@@ -1232,13 +1233,13 @@ class _IndexState extends State<Index>
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已添加 $added 个上传任务，可在「传输」页查看进度'));
+        .showSnackBar(appSnack(l10n.uploadsAdded(added)));
   }
 
   /// 新建文件（创建空文本文件）
   void onCreateFile() async {
-    final name = await showInputDialog('新建文件', '文件名（如：笔记.txt）',
-        initial: '新建文件.txt');
+    final name = await showInputDialog(l10n.newFile, l10n.fileNameHint,
+        initial: l10n.defaultFileName);
     if (name == null || name.isEmpty) return;
     final menu = await SpUtils.getString('currentMenu');
     if (menu.isEmpty) return;
@@ -1248,13 +1249,13 @@ class _IndexState extends State<Index>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('新建文件失败：$e'));
+          .showSnackBar(appSnack(l10n.createFileFailed(e)));
       return;
     }
     _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已创建「$name」'));
+        .showSnackBar(appSnack(l10n.itemCreated(name)));
   }
 
   /// 离线下载：服务器后台下载链接到当前目录

@@ -5,6 +5,7 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 我的分享列表页
 class SharesPage extends StatefulWidget {
@@ -75,15 +76,15 @@ class _SharesPageState extends State<SharesPage> {
     await Clipboard.setData(ClipboardData(text: fullUrl));
     if (mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('链接已复制：$fullUrl'));
+          .showSnackBar(appSnack(l10n.linkCopied(fullUrl)));
     }
   }
 
   Future<void> _deleteShare(Map<String, dynamic> share) async {
     final confirmed = await showAppConfirm(
       context: context,
-      title: '删除分享',
-      content: '确定删除「${share['name']}」的分享链接吗？',
+      title: l10n.deleteShare,
+      content: l10n.deleteShareConfirm(share['name']),
       danger: true,
     );
     if (!confirmed) return;
@@ -93,31 +94,31 @@ class _SharesPageState extends State<SharesPage> {
       // 网络 / 业务失败：明确提示，避免「已删除」但实际未删
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('删除失败：${errorText(e, '未知错误')}'));
+          .showSnackBar(appSnack(l10n.deleteFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _load(showLoading: false);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已删除分享链接'));
+        .showSnackBar(appSnack(l10n.shareDeleted));
   }
 
   String _expireText(Map<String, dynamic> share) {
-    if (share['expired'] == true) return '已过期';
+    if (share['expired'] == true) return l10n.shareExpired;
     final expires = share['expires'];
-    if (expires == null || expires.toString().isEmpty) return '永久有效';
+    if (expires == null || expires.toString().isEmpty) return l10n.shareNoExpiry;
     final dt = DateTime.tryParse(expires.toString());
-    if (dt == null) return '永久有效';
+    if (dt == null) return l10n.shareNoExpiry;
     final local = dt.toLocal();
-    return '至 ${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+    return l10n.shareExpiresOn(local.year, local.month.toString().padLeft(2, '0'), local.day.toString().padLeft(2, '0'));
   }
 
   /// 下载次数文案：优先展示剩余次数，否则展示已下载次数
   String _downloadText(Map<String, dynamic> share) {
     final remain = share['remain_downloads'];
-    if (remain is int && remain > 0) return '剩余 $remain 次';
+    if (remain is int && remain > 0) return l10n.downloadsRemaining(remain);
     final downloaded = share['downloaded'];
-    if (downloaded is int && downloaded > 0) return '已下载 $downloaded 次';
+    if (downloaded is int && downloaded > 0) return l10n.downloadsMade(downloaded);
     return '';
   }
 
@@ -136,7 +137,7 @@ class _SharesPageState extends State<SharesPage> {
         return StatefulBuilder(
           builder: (ctx, setState) => AppDialogCard(
             header: Text(
-              '编辑分享',
+              l10n.editShare,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -175,7 +176,7 @@ class _SharesPageState extends State<SharesPage> {
                 if (isPrivate) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '访问密码不可修改',
+                    l10n.accessPasswordReadOnly,
                     style: TextStyle(fontSize: 12, color: AppColors.ink3),
                   ),
                 ],
@@ -183,12 +184,12 @@ class _SharesPageState extends State<SharesPage> {
                 DropdownButtonFormField<int?>(
                   initialValue: null,
                   decoration:
-                      appFieldDecoration('有效期', hint: '永久有效'),
-                  items: const [
-                    DropdownMenuItem<int?>(value: null, child: Text('永久')),
-                    DropdownMenuItem<int?>(value: 86400, child: Text('1 天')),
-                    DropdownMenuItem<int?>(value: 604800, child: Text('7 天')),
-                    DropdownMenuItem<int?>(value: 2592000, child: Text('30 天')),
+                      appFieldDecoration(l10n.expiry, hint: l10n.shareNoExpiry),
+                  items: [
+                    DropdownMenuItem<int?>(value: null, child: Text(l10n.expiryNever)),
+                    DropdownMenuItem<int?>(value: 86400, child: Text(l10n.expiryOneDay)),
+                    DropdownMenuItem<int?>(value: 604800, child: Text(l10n.expirySevenDays)),
+                    DropdownMenuItem<int?>(value: 2592000, child: Text(l10n.expiryThirtyDays)),
                   ],
                   onChanged: (v) => setState(() => expireSeconds = v),
                 ),
@@ -196,7 +197,7 @@ class _SharesPageState extends State<SharesPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('下载后自动过期',
+                      child: Text(l10n.expireAfterDownloads,
                           style: TextStyle(
                               fontSize: 14, color: AppColors.ink)),
                     ),
@@ -214,18 +215,18 @@ class _SharesPageState extends State<SharesPage> {
                       controller: remainController,
                       keyboardType: TextInputType.number,
                       decoration:
-                          appFieldDecoration('下载次数', hint: '达到次数后失效'),
+                          appFieldDecoration(l10n.downloadLimit, hint: l10n.downloadLimitHint),
                     ),
                   ),
               ],
             ),
             actions: [
               AppDialogButton(
-                label: '取消',
+                label: l10n.cancel,
                 onPressed: () => Navigator.pop(ctx),
               ),
               AppDialogButton(
-                label: '保存',
+                label: l10n.save,
                 primary: true,
                 onPressed: () => Navigator.pop(
                   ctx,
@@ -254,7 +255,7 @@ class _SharesPageState extends State<SharesPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('获取分享信息失败：$e'));
+          .showSnackBar(appSnack(l10n.loadShareFailed(e)));
       return;
     }
     final sourceUri = info['source_uri']?.toString();
@@ -262,8 +263,8 @@ class _SharesPageState extends State<SharesPage> {
       if (!mounted) return;
       final expired = info['expired'] == true || share['expired'] == true;
       ScaffoldMessenger.of(context).showSnackBar(appSnack(expired
-          ? '该分享已过期或源文件不可用，请删除后重新创建'
-          : '无法获取分享源文件，编辑失败'));
+          ? l10n.shareUnavailable
+          : l10n.shareSourceMissing));
       return;
     }
 
@@ -292,12 +293,12 @@ class _SharesPageState extends State<SharesPage> {
         remainDownloads: result.$2,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(appSnack('分享设置已更新'));
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.shareUpdated));
       _load(showLoading: false);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('编辑失败：$e'));
+          .showSnackBar(appSnack(l10n.editFailed(e)));
     }
   }
 
@@ -312,7 +313,7 @@ class _SharesPageState extends State<SharesPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: PageHeader(
-              title: '我的分享',
+              title: l10n.myShares,
               secondary: true,
               leading: IconTile(
                 icon: Icons.arrow_back_ios_new,
@@ -326,13 +327,13 @@ class _SharesPageState extends State<SharesPage> {
           Padding(
             padding: EdgeInsets.fromLTRB(pagePad, 0, pagePad, 6),
             child: SectionHeader(
-              title: '全部分享',
+              title: l10n.allShares,
               count: '${_shares.length}',
               trailing: SortChip(
-                options: const [
-                  SortOption('time', '按时间'),
-                  SortOption('views', '按访问量'),
-                  SortOption('expired', '按是否过期'),
+                options: [
+                  SortOption('time', l10n.sortByTime),
+                  SortOption('views', l10n.sortByViews),
+                  SortOption('expired', l10n.sortByExpired),
                 ],
                 value: _sortBy,
                 enableDirection: false,
@@ -344,10 +345,10 @@ class _SharesPageState extends State<SharesPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _shares.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.link,
-                        title: '暂无分享',
-                        subtitle: '在「存储」页长按文件即可创建分享链接',
+                        title: l10n.noShares,
+                        subtitle: l10n.noSharesHint,
                       )
                     : RefreshIndicator(
                         onRefresh: _load,
@@ -362,7 +363,7 @@ class _SharesPageState extends State<SharesPage> {
                             final isPrivate = share['is_private'] == true;
                             final dlText = _downloadText(share);
                             final meta = [
-                              '访问 ${share['visited'] ?? 0} 次',
+                              l10n.visitCount(share['visited'] ?? 0),
                               if (dlText.isNotEmpty) dlText,
                               _expireText(share),
                             ].join(' · ');
@@ -394,16 +395,16 @@ class _SharesPageState extends State<SharesPage> {
                                     size: 22, color: AppColors.ink3),
                                 color: AppColors.surface,
                                 surfaceTintColor: Colors.transparent,
-                                itemBuilder: (ctx) => const [
+                                itemBuilder: (ctx) => [
                                   PopupMenuItem(
                                       value: 'copy',
-                                      child: Text('复制链接')),
+                                      child: Text(l10n.copyLink)),
                                   PopupMenuItem(
                                       value: 'edit',
-                                      child: Text('编辑分享')),
+                                      child: Text(l10n.editShare)),
                                   PopupMenuItem(
                                       value: 'delete',
-                                      child: Text('删除分享')),
+                                      child: Text(l10n.deleteShare)),
                                 ],
                                 onSelected: (value) {
                                   if (value == 'copy') {

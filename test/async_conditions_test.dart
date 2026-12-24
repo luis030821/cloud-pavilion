@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloudpavilion/exception/BusinessException.dart';
+import 'dart:ui' show Locale;
+import 'package:cloudpavilion/l10n/generated/app_localizations.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/UploadTaskModel.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
@@ -12,6 +15,12 @@ import 'package:cloudpavilion/util/UploadManager.dart';
 /// 覆盖：统一业务码校验（BusinessException.fromBody）+ TokenAutoRefresh
 /// 决策短路逻辑（mock SharedPreferences，避免触发真实网络请求）。
 void main() {
+  // 断言基于中文文案
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    LocaleController.messages.value =
+        lookupAppLocalizations(const Locale('zh'));
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('BusinessException.fromBody 统一业务码校验', () {

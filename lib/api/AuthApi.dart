@@ -18,6 +18,15 @@ class AuthApi {
     return result;
   }
 
+  // 两步验证登录：sessionId 为 login 返回 203 时的 data（10 分钟内有效）
+  static login2FA(String otp, String sessionId) async {
+    var result = await DioUtil().request('/api/v4/session/token/2fa',
+        method: DioMethod.post,
+        data: {'otp': otp, 'session_id': sessionId},
+        checkCode: false);
+    return result;
+  }
+
   // 刷新 token
   static refreshToken(String refreshToken) async {
     var result = await DioUtil().request('/api/v4/session/token/refresh',

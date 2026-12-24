@@ -8,6 +8,7 @@ import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 文件搜索页（V4 list files 支持 name 查询条件）
 class SearchPage extends StatefulWidget {
@@ -139,7 +140,7 @@ class _SearchPageState extends State<SearchPage> {
                       style: TextStyle(
                           fontSize: 14.5, color: AppColors.ink),
                       decoration: InputDecoration(
-                        hintText: '搜索文件名',
+                        hintText: l10n.searchFiles,
                         hintStyle: TextStyle(color: AppColors.ink3),
                         border: InputBorder.none,
                         prefixIcon: Icon(Icons.search,
@@ -156,7 +157,7 @@ class _SearchPageState extends State<SearchPage> {
                     textStyle: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                  child: const Text('取消'),
+                  child: Text(l10n.cancel),
                 ),
               ],
             ),
@@ -175,17 +176,17 @@ class _SearchPageState extends State<SearchPage> {
     }
     if (!_searched) {
       if (_recents.isEmpty) {
-        return const EmptyState(
+        return EmptyState(
           icon: Icons.search,
-          title: '输入关键词搜索文件',
-          subtitle: '支持搜索当前站点下的所有文件',
+          title: l10n.searchPrompt,
+          subtitle: l10n.searchPromptHint,
         );
       }
       return ListView(
         padding: EdgeInsets.fromLTRB(pagePad, 16, pagePad,
             MediaQuery.of(context).padding.bottom + 16),
         children: [
-          const SectionHeader(title: '最近搜索'),
+          SectionHeader(title: l10n.recentSearches),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -214,10 +215,10 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (_results.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.search_off,
-        title: '未找到匹配的文件',
-        subtitle: '换个关键词试试',
+        title: l10n.noSearchResults,
+        subtitle: l10n.noSearchResultsHint,
       );
     }
     return NotificationListener<ScrollNotification>(
@@ -248,7 +249,7 @@ class _SearchPageState extends State<SearchPage> {
         return FileRow(
           type: obj.type,
           name: obj.name,
-          meta: obj.isDir ? '文件夹' : formatBytes(obj.size),
+          meta: obj.isDir ? l10n.folder : formatBytes(obj.size),
           onTap: () {
             if (obj.isDir) return;
             if (FileType.isAudio(obj.type, obj.name)) {

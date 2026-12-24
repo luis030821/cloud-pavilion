@@ -5,6 +5,7 @@ import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 版本更新检查（基于 GitHub Releases）
 ///
@@ -60,13 +61,13 @@ class UpdateChecker {
         await _showUpdateDialog(context, data, tag, current);
       } else if (manual && context != null && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('当前已是最新版本 v$current'));
+            .showSnackBar(appSnack(l10n.alreadyLatestVersion(current)));
       }
     } catch (_) {
       // 无网络 / 超时 / 仓库不可达：自动检查静默
       if (manual && context != null && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('检查更新失败，请稍后再试'));
+            .showSnackBar(appSnack(l10n.checkUpdatesFailed));
       }
     }
   }
@@ -149,7 +150,7 @@ class UpdateChecker {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '发现新版本 v$tag',
+                          l10n.newVersionFound(tag),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -158,7 +159,7 @@ class UpdateChecker {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '当前版本 v$current',
+                          l10n.currentVersion(current),
                           style: TextStyle(
                               fontSize: 12.5, color: AppColors.ink3),
                         ),
@@ -201,7 +202,7 @@ class UpdateChecker {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('稍后提醒'),
+                      child: Text(l10n.remindLater),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -216,7 +217,7 @@ class UpdateChecker {
                         launchUrl(Uri.parse(target),
                             mode: LaunchMode.externalApplication);
                       },
-                      child: const Text('立即更新'),
+                      child: Text(l10n.updateNow),
                     ),
                   ),
                 ],

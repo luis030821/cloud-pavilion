@@ -3,6 +3,7 @@ import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 移动/复制选择结果
 class MovePickResult {
@@ -19,8 +20,8 @@ class FolderPicker {
     BuildContext context, {
     required String startUri,
     bool allowCopy = true,
-    String title = '移动到',
-    String confirmLabel = '移动到此',
+    String? title,
+    String? confirmLabel,
   }) {
     return showDialog<MovePickResult>(
       context: context,
@@ -28,8 +29,8 @@ class FolderPicker {
       builder: (_) => _FolderPickerDialog(
         startUri: startUri,
         allowCopy: allowCopy,
-        title: title,
-        confirmLabel: confirmLabel,
+        title: title ?? l10n.moveTo,
+        confirmLabel: confirmLabel ?? l10n.moveHere,
       ),
     );
   }
@@ -177,7 +178,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                                 Icon(Icons.folder_off_outlined,
                                     size: 34, color: AppColors.ink3),
                                 const SizedBox(height: 8),
-                                Text('该文件夹下没有子文件夹',
+                                Text(l10n.noSubfolders,
                                     style: TextStyle(
                                         fontSize: 13,
                                         color: AppColors.ink3)),
@@ -234,7 +235,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     return Row(
       children: [
         Text(
-          widget.allowCopy ? (_copy ? '复制到' : widget.title) : widget.title,
+          widget.allowCopy ? (_copy ? l10n.copyTo : widget.title) : widget.title,
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -266,8 +267,8 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
       ),
       child: Row(
         children: [
-          _modeBtn('移动', false),
-          _modeBtn('复制', true),
+          _modeBtn(l10n.move, false),
+          _modeBtn(l10n.copy, true),
         ],
       ),
     );
@@ -305,7 +306,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
       child: Row(
         children: [
           _crumbChip(
-            label: '我的存储',
+            label: l10n.myFiles,
             active: _crumbs.isEmpty,
             onTap: () => _jumpTo(-1),
           ),
@@ -358,7 +359,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
           TextButton.icon(
             onPressed: _goUp,
             icon: Icon(Icons.arrow_upward, size: 17, color: AppColors.ink2),
-            label: const Text('上一级'),
+            label: Text(l10n.parentFolder),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.ink2,
               visualDensity: VisualDensity.compact,
@@ -381,7 +382,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
           ),
           child: Text(
             widget.allowCopy
-                ? (_copy ? '复制到此' : widget.confirmLabel)
+                ? (_copy ? l10n.copyHere : widget.confirmLabel)
                 : widget.confirmLabel,
           ),
         ),

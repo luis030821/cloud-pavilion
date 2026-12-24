@@ -5,6 +5,7 @@ import 'package:cloudpavilion/page/index/category.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/index.dart';
 import 'package:cloudpavilion/util/UpdateChecker.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 底部通栏导航：纯白底色，选中态柔和浅蓝圆角按钮
 class Bottom extends StatefulWidget {
@@ -66,25 +67,25 @@ class _BottomState extends State<Bottom> {
                     children: [
                       _NavItem(
                         icon: Icons.cloud_outlined,
-                        label: '存储',
+                        label: l10n.tabFiles,
                         active: _selectedIndex == 0,
                         onTap: () => _switch(0),
                       ),
                       _NavItem(
                         icon: Icons.category_outlined,
-                        label: '分类',
+                        label: l10n.tabCategories,
                         active: _selectedIndex == 1,
                         onTap: () => _switch(1),
                       ),
                       _NavItem(
                         icon: Icons.import_export,
-                        label: '传输',
+                        label: l10n.tabTransfers,
                         active: _selectedIndex == 2,
                         onTap: () => _switch(2),
                       ),
                       _NavItem(
                         icon: Icons.account_circle_outlined,
-                        label: '用户',
+                        label: l10n.tabAccount,
                         active: _selectedIndex == 3,
                         onTap: () => _switch(3),
                       ),

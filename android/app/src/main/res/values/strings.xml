@@ -1,3 +1,10 @@
 <resources>
-    <string name="app_name">云阁</string>
+    <string name="app_name">CloudPavilion</string>
+    <string name="download_channel">Progreso de descargas</string>
+    <string name="download_title">CloudPavilion · Descargando</string>
+    <string name="download_running">Descargas en curso: %1$d</string>
+    <string name="upload_channel">Progreso de subidas</string>
+    <string name="upload_title">CloudPavilion · Subiendo</string>
+    <string name="upload_running">Subidas en curso: %1$d</string>
+    <string name="transfer_progress">Tareas: %1$d · %2$d%% · %3$s</string>
 </resources>

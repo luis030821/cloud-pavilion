@@ -13,6 +13,7 @@ import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/unlockDelete.dart';
 import 'package:video_player/video_player.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 文件在线预览页（图片 / 视频 / 文本；音频由 AudioPlayerPage 处理）
 /// 支持：同目录左右滑动切换、图片沉浸式单击收起/恢复控制栏、底部快捷操作栏
@@ -154,12 +155,12 @@ class _PreviewPageState extends State<PreviewPage> {
     try {
       await FileApi.updateFileContent(_current.path, _editController.text);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(appSnack('已保存'));
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.saved));
       _exitEdit();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('保存失败：$e'));
+          .showSnackBar(appSnack(l10n.saveFailed(e)));
     }
   }
 
@@ -170,11 +171,11 @@ class _PreviewPageState extends State<PreviewPage> {
       DownloadManager.instance.startDownload(_current.name, url, sourceUri: _current.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('开始下载 ${_current.name}'));
+          .showSnackBar(appSnack(l10n.downloadStarted(_current.name)));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('下载失败：$e'));
+          .showSnackBar(appSnack(l10n.downloadFailed(e)));
     }
   }
 
@@ -195,11 +196,11 @@ class _PreviewPageState extends State<PreviewPage> {
       await Clipboard.setData(ClipboardData(text: fullUrl));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('分享链接已复制：$fullUrl'));
+          .showSnackBar(appSnack(l10n.shareLinkCopied(fullUrl)));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('创建分享失败：$e'));
+          .showSnackBar(appSnack(l10n.createShareFailed(e)));
     }
   }
 
@@ -207,8 +208,8 @@ class _PreviewPageState extends State<PreviewPage> {
   Future<void> _deleteCurrent() async {
     final confirmed = await showAppConfirm(
       context: context,
-      title: '删除',
-      content: '确定将「${_current.name}」移入回收站吗？',
+      title: l10n.delete,
+      content: l10n.trashItemConfirm(_current.name),
       danger: true,
     );
     if (!confirmed || !mounted) return;
@@ -221,7 +222,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('删除失败：$e'));
+          .showSnackBar(appSnack(l10n.deleteFailed(e)));
     }
   }
 
@@ -253,7 +254,7 @@ class _PreviewPageState extends State<PreviewPage> {
                 const SizedBox(height: 6),
                 const SheetHandle(),
                 const SizedBox(height: 16),
-                Text('字号',
+                Text(l10n.fontSize,
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -283,7 +284,7 @@ class _PreviewPageState extends State<PreviewPage> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                Text('行距',
+                Text(l10n.lineSpacing,
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -295,7 +296,7 @@ class _PreviewPageState extends State<PreviewPage> {
                     for (final h in const [1.4, 1.7, 2.0])
                       ChoiceChip(
                         label: Text(
-                            h == 1.4 ? '紧凑' : (h == 1.7 ? '标准' : '宽松')),
+                            h == 1.4 ? l10n.spacingCompact : (h == 1.7 ? l10n.spacingNormal : l10n.spacingWide)),
                         selected: _lineHeight == h,
                         showCheckmark: false,
                         selectedColor: AppColors.primarySoft,
@@ -343,7 +344,7 @@ class _PreviewPageState extends State<PreviewPage> {
               ListTile(
                 leading: Icon(Icons.drive_file_rename_outline,
                     color: AppColors.primary),
-                title: const Text('重命名'),
+                title: Text(l10n.rename),
                 onTap: () {
                   Navigator.pop(ctx);
                   _renameCurrent();
@@ -351,7 +352,7 @@ class _PreviewPageState extends State<PreviewPage> {
               ),
               ListTile(
                 leading: Icon(Icons.info_outline, color: AppColors.ink3),
-                title: const Text('详情'),
+                title: Text(l10n.details),
                 onTap: () {
                   Navigator.pop(ctx);
                   showFileDetailSheet(context, _current.path, _current.name);
@@ -388,11 +389,11 @@ class _PreviewPageState extends State<PreviewPage> {
         );
         _changed = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(appSnack('已重命名'));
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.renamed));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('重命名失败：$e'));
+          .showSnackBar(appSnack(l10n.renameFailed(e)));
     }
   }
 
@@ -400,9 +401,9 @@ class _PreviewPageState extends State<PreviewPage> {
   Future<String?> _promptRename() {
     return showAppInput(
       context: context,
-      title: '重命名',
-      label: '新名称',
-      hint: '输入新名称',
+      title: l10n.rename,
+      label: l10n.newName,
+      hint: l10n.enterNewName,
       initial: _current.name,
     );
   }
@@ -501,7 +502,7 @@ class _PreviewPageState extends State<PreviewPage> {
       child = _buildTextViewer(item);
     } else {
       child = Center(
-        child: Text('暂不支持该类型预览，请下载后查看',
+        child: Text(l10n.previewUnsupported,
             style: TextStyle(color: AppColors.ink3)),
       );
     }
@@ -680,7 +681,7 @@ class _PreviewPageState extends State<PreviewPage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-              child: Text('文本加载失败', style: TextStyle(color: AppColors.ink3)));
+              child: Text(l10n.textLoadFailed, style: TextStyle(color: AppColors.ink3)));
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -717,7 +718,7 @@ class _PreviewPageState extends State<PreviewPage> {
         cursorColor: AppColors.primary,
         decoration: InputDecoration(
           border: InputBorder.none,
-          hintText: '输入内容…',
+          hintText: l10n.enterContent,
           hintStyle: TextStyle(color: AppColors.ink3),
           contentPadding: const EdgeInsets.all(12),
         ),
@@ -770,14 +771,14 @@ class _PreviewPageState extends State<PreviewPage> {
           Expanded(
             child: _PreviewAction(
               icon: Icons.close,
-              label: '取消',
+              label: l10n.cancel,
               onTap: _exitEdit,
             ),
           ),
           Expanded(
             child: _PreviewAction(
               icon: Icons.check,
-              label: '保存',
+              label: l10n.save,
               onTap: _saveEdit,
             ),
           ),
@@ -788,36 +789,36 @@ class _PreviewPageState extends State<PreviewPage> {
         if (_textExts.contains(_ext)) ...[
           _PreviewAction(
             icon: Icons.edit_outlined,
-            label: '编辑',
+            label: l10n.edit,
             onTap: _startEdit,
           ),
           _PreviewAction(
             icon: Icons.format_size,
-            label: '字号',
+            label: l10n.fontSize,
             onTap: _showReaderSettings,
           ),
         ],
         _PreviewAction(
           icon: Icons.download_outlined,
-          label: '下载',
+          label: l10n.download,
           onTap: _downloadCurrent,
         ),
         if (_isImage || _isVideo) ...[
           _PreviewAction(
             icon: Icons.share_outlined,
-            label: '分享',
+            label: l10n.share,
             onTap: _shareCurrent,
           ),
           _PreviewAction(
             icon: Icons.delete_outline,
-            label: '删除',
+            label: l10n.delete,
             danger: true,
             onTap: _deleteCurrent,
           ),
         ],
         _PreviewAction(
           icon: Icons.more_horiz,
-          label: '更多',
+          label: l10n.more,
           onTap: _showMore,
         ),
       ];

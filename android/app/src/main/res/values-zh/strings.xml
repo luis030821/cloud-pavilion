@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">云阁</string>
+    <string name="download_channel">下载进度</string>
+    <string name="download_title">云阁 · 正在下载</string>
+    <string name="download_running">%1$d 个任务下载中</string>
+    <string name="upload_channel">上传进度</string>
+    <string name="upload_title">云阁 · 正在上传</string>
+    <string name="upload_running">%1$d 个任务上传中</string>
+    <string name="transfer_progress">%1$d 个任务 · %2$d%% · %3$s</string>
+</resources>

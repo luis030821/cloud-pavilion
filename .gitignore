@@ -6,6 +6,7 @@
 .packages
 build/
 cloudreve源码/
+/cloudreve/
 AI-Knowledge-Hub/
 docs/
 design/

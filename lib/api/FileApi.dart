@@ -9,6 +9,7 @@ import 'package:cloudpavilion/exception/LockConflictException.dart';
 import 'package:cloudpavilion/util/DioUtil.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/TimeFlowDecoder.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 文件相关 V4 API（URI 定位）
 class FileApi {
@@ -369,7 +370,7 @@ class FileApi {
     if (data == null) {
       // 服务器拒绝了上传会话创建，透出具体原因
       throw DebugReportException(
-          result['msg']?.toString() ?? '创建上传会话失败');
+          result['msg']?.toString() ?? l10n.uploadSessionFailed);
     }
     return data;
   }

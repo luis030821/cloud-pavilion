@@ -1,0 +1,1449 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get languageName => 'Español';
+
+  @override
+  String get language => 'Idioma';
+
+  @override
+  String get languageDescription => 'Elige el idioma de la app';
+
+  @override
+  String get uploadSessionFailed => 'No se pudo crear la sesión de subida';
+
+  @override
+  String get requestFailed => 'La solicitud falló';
+
+  @override
+  String get used => 'Usado';
+
+  @override
+  String get storageSpace => 'Almacenamiento';
+
+  @override
+  String get usedSpace => 'Espacio usado';
+
+  @override
+  String get totalCapacity => 'Capacidad total';
+
+  @override
+  String get freeSpace => 'Espacio libre';
+
+  @override
+  String updatedAt(Object time) {
+    return 'Actualizado: $time';
+  }
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get ok => 'Aceptar';
+
+  @override
+  String get sortBy => 'Ordenar por';
+
+  @override
+  String get switchToAscending => 'Cambiar a orden ascendente';
+
+  @override
+  String get switchToDescending => 'Cambiar a orden descendente';
+
+  @override
+  String get loadDetailsFailed => 'No se pudieron obtener los detalles';
+
+  @override
+  String get type => 'Tipo';
+
+  @override
+  String get folder => 'Carpeta';
+
+  @override
+  String fileOfType(Object ext) {
+    return 'Archivo $ext';
+  }
+
+  @override
+  String get file => 'Archivo';
+
+  @override
+  String get size => 'Tamaño';
+
+  @override
+  String get createdTime => 'Creado';
+
+  @override
+  String get modifiedTime => 'Modificado';
+
+  @override
+  String get path => 'Ruta';
+
+  @override
+  String get shareStatus => 'Uso compartido';
+
+  @override
+  String get shared => 'Compartido';
+
+  @override
+  String get notShared => 'No compartido';
+
+  @override
+  String get uploadedBy => 'Subido por';
+
+  @override
+  String get storagePolicy => 'Política de almacenamiento';
+
+  @override
+  String requestFailedCode(Object code) {
+    return 'La solicitud falló (código: $code)';
+  }
+
+  @override
+  String get sessionExpiredToast => 'La sesión caducó; vuelve a iniciar sesión';
+
+  @override
+  String get systemError => 'Error del sistema';
+
+  @override
+  String get musicPlayback => 'Reproducción de música';
+
+  @override
+  String get appName => 'CloudPavilion';
+
+  @override
+  String get remoteDownloadTask => 'Tarea de descarga remota';
+
+  @override
+  String get statusQueued => 'En cola';
+
+  @override
+  String get statusDownloading => 'Descargando';
+
+  @override
+  String get statusTransferring => 'Transfiriendo';
+
+  @override
+  String get statusSeeding => 'Compartiendo (seeding)';
+
+  @override
+  String get statusProcessing => 'Procesando';
+
+  @override
+  String get statusCompleted => 'Completado';
+
+  @override
+  String get statusFailed => 'Error';
+
+  @override
+  String get statusCancelled => 'Cancelado';
+
+  @override
+  String get statusUnknown => 'Estado desconocido';
+
+  @override
+  String get unknownError => 'Error desconocido';
+
+  @override
+  String get download => 'Descargar';
+
+  @override
+  String get share => 'Compartir';
+
+  @override
+  String get delete => 'Eliminar';
+
+  @override
+  String get more => 'Más';
+
+  @override
+  String get moreActions => 'Más acciones';
+
+  @override
+  String get rename => 'Renombrar';
+
+  @override
+  String get moveOrCopy => 'Mover / Copiar';
+
+  @override
+  String get details => 'Detalles';
+
+  @override
+  String get detailsSingleOnly =>
+      'Selecciona un solo archivo para ver sus detalles';
+
+  @override
+  String get folderDownloadUnsupported =>
+      'Todavía no se pueden descargar carpetas';
+
+  @override
+  String downloadsAddedPartial(int count, int failed, Object error) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas añadidas',
+      one: '1 descarga añadida',
+    );
+    return '$_temp0, $failed con error ($error)';
+  }
+
+  @override
+  String downloadsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas añadidas',
+      one: '1 descarga añadida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deleteSelected => 'Eliminar selección';
+
+  @override
+  String trashItemsConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '¿Mover los $count elementos seleccionados a la papelera?',
+      one: '¿Mover el elemento seleccionado a la papelera?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileInUse => 'Archivo en uso';
+
+  @override
+  String get fileInUseMessage =>
+      'Algunos archivos están en uso y no se pueden eliminar. Si eres el propietario, puedes forzar el desbloqueo y reintentar.';
+
+  @override
+  String deleteFailed(Object error) {
+    return 'No se pudo eliminar: $error';
+  }
+
+  @override
+  String fileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '1 archivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sharesCreatedPartial(int count, int failed, Object error) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enlaces creados',
+      one: '1 enlace creado',
+    );
+    return '$_temp0, $failed con error ($error). Se copió el primero';
+  }
+
+  @override
+  String sharesCreated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enlaces creados. Se copió el primero',
+      one: 'Enlace creado y copiado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String createShareFailed(Object error) {
+    return 'No se pudo compartir: $error';
+  }
+
+  @override
+  String get copy => 'Copiar';
+
+  @override
+  String get move => 'Mover';
+
+  @override
+  String get renameSingleOnly => 'Selecciona un solo archivo para renombrarlo';
+
+  @override
+  String get newName => 'Nombre nuevo';
+
+  @override
+  String renameFailed(Object error) {
+    return 'No se pudo renombrar: $error';
+  }
+
+  @override
+  String get moveIntoSelfError =>
+      'No puedes mover un elemento dentro de sí mismo ni de sus subcarpetas';
+
+  @override
+  String get sameFolderError =>
+      'La carpeta de destino es la misma que la de origen';
+
+  @override
+  String get passwordTooShort =>
+      'La contraseña nueva debe tener al menos 6 caracteres';
+
+  @override
+  String get passwordMismatch => 'Las contraseñas nuevas no coinciden';
+
+  @override
+  String get passwordChanged => 'Contraseña cambiada; vuelve a iniciar sesión';
+
+  @override
+  String passwordChangeFailed(Object error) {
+    return 'No se pudo cambiar la contraseña: $error';
+  }
+
+  @override
+  String get privacySecurity => 'Privacidad y seguridad';
+
+  @override
+  String get passwordSection => 'Contraseña';
+
+  @override
+  String get currentPassword => 'Contraseña actual';
+
+  @override
+  String get newPasswordHint => 'Contraseña nueva (mínimo 6 caracteres)';
+
+  @override
+  String get confirmNewPassword => 'Confirma la contraseña nueva';
+
+  @override
+  String get saving => 'Guardando…';
+
+  @override
+  String get saveNewPassword => 'Guardar contraseña';
+
+  @override
+  String get fingerprintProtection => 'Protección con huella';
+
+  @override
+  String get fingerprintForSwitch => 'Pedir huella al cambiar de cuenta';
+
+  @override
+  String get fingerprintDescription =>
+      'Si lo activas, tendrás que verificar tu huella para cambiar de cuenta en «Administrar cuentas». Así nadie más podrá entrar en las cuentas guardadas en este dispositivo';
+
+  @override
+  String get noCacheToClear => 'No hay caché que borrar';
+
+  @override
+  String get clearCache => 'Borrar caché';
+
+  @override
+  String clearCacheConfirm(Object size) {
+    return 'Se borrarán $size de caché (miniaturas, música guardada, etc.). Se volverá a cargar cuando haga falta. ¿Continuar?';
+  }
+
+  @override
+  String get clear => 'Borrar';
+
+  @override
+  String cacheCleared(Object size) {
+    return 'Caché borrada: $size';
+  }
+
+  @override
+  String get myAccount => 'Mi cuenta';
+
+  @override
+  String get supportQrMessage =>
+      'Si te gusta la app, puedes apoyarla escaneando el código';
+
+  @override
+  String get thanksForSupport => 'Gracias por tu apoyo';
+
+  @override
+  String get noNickname => 'Sin apodo';
+
+  @override
+  String get appearance => 'Apariencia';
+
+  @override
+  String get myShares => 'Mis enlaces';
+
+  @override
+  String get moreSettings => 'Más ajustes';
+
+  @override
+  String get projectPage => 'Página del proyecto';
+
+  @override
+  String get downloadPath => 'Carpeta de descargas';
+
+  @override
+  String get checkUpdates => 'Buscar actualizaciones';
+
+  @override
+  String get supportDeveloper => 'Apoyar al desarrollador';
+
+  @override
+  String get appearanceDescription => 'Elige el modo de visualización';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get followSystem => 'Según el sistema';
+
+  @override
+  String get downloadPathDescription =>
+      'Elige dónde guardar los archivos descargados';
+
+  @override
+  String get systemDownloadFolder => 'Descargas del sistema';
+
+  @override
+  String get systemDownloadFolderDescription =>
+      'Guarda los archivos en la carpeta Download del sistema';
+
+  @override
+  String get appFolder => 'Carpeta de la app';
+
+  @override
+  String get appFolderDescription =>
+      'Crea la carpeta cloudreve en la raíz del teléfono para guardar las descargas';
+
+  @override
+  String get permissionRequired => 'Permiso necesario';
+
+  @override
+  String get allFilesPermissionMessage =>
+      'Para guardar en /storage/emulated/0/cloudreve hay que activar el permiso «Acceso a todos los archivos». ¿Ir a los ajustes?';
+
+  @override
+  String get grantPermission => 'Dar permiso';
+
+  @override
+  String get logOut => 'Cerrar sesión';
+
+  @override
+  String get logOutConfirm =>
+      '¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas';
+
+  @override
+  String get avatarFallback => 'C';
+
+  @override
+  String get tabFiles => 'Archivos';
+
+  @override
+  String get tabCategories => 'Categorías';
+
+  @override
+  String get tabTransfers => 'Transferencias';
+
+  @override
+  String get tabAccount => 'Cuenta';
+
+  @override
+  String get images => 'Imágenes';
+
+  @override
+  String get videos => 'Vídeos';
+
+  @override
+  String get music => 'Música';
+
+  @override
+  String get documents => 'Docs';
+
+  @override
+  String get categoriesSubtitle => 'Filtra rápido por tipo de archivo';
+
+  @override
+  String get pullToRetry => 'desliza hacia abajo para reintentar';
+
+  @override
+  String loadFailed(Object error) {
+    return 'No se pudo cargar: $error';
+  }
+
+  @override
+  String get loadMoreFailedRetry => 'No se pudieron cargar más; reintenta';
+
+  @override
+  String selectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seleccionados',
+      one: '1 seleccionado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get selectAll => 'Todo';
+
+  @override
+  String get noFiles => 'No hay archivos';
+
+  @override
+  String get noFilesInCategory => 'Todavía no hay archivos en esta categoría';
+
+  @override
+  String get allFiles => 'Todos los archivos';
+
+  @override
+  String get sortDefault => 'Predeterminado';
+
+  @override
+  String get sortByName => 'Por nombre';
+
+  @override
+  String get sortBySize => 'Por tamaño';
+
+  @override
+  String get sortByModified => 'Por fecha de modificación';
+
+  @override
+  String get parallelUploads => 'Subidas simultáneas';
+
+  @override
+  String get parallelUploadsDescription =>
+      'Tareas de subida a la vez (1~20); un valor mayor acelera la cola';
+
+  @override
+  String parallelUploadsValue(int count) {
+    return '$count';
+  }
+
+  @override
+  String get save => 'Guardar';
+
+  @override
+  String get transfersSubtitle => 'Tus descargas y subidas';
+
+  @override
+  String get noDownloads => 'No hay descargas';
+
+  @override
+  String get noDownloadsHint =>
+      'Elige archivos en «Archivos» para empezar a descargar';
+
+  @override
+  String get noUploads => 'No hay subidas';
+
+  @override
+  String get noUploadsHint => 'Toca subir en «Archivos» para empezar';
+
+  @override
+  String downloadFailed(Object error) {
+    return 'Error al descargar: $error';
+  }
+
+  @override
+  String get pause => 'Pausar';
+
+  @override
+  String get resume => 'Reanudar';
+
+  @override
+  String get uploadCompleted => 'Subida completada';
+
+  @override
+  String uploadFailed(Object error) {
+    return 'Error al subir: $error';
+  }
+
+  @override
+  String pausedProgress(Object done, Object total) {
+    return 'En pausa: $done / $total';
+  }
+
+  @override
+  String pausedAmount(Object done) {
+    return 'En pausa: $done';
+  }
+
+  @override
+  String get paused => 'En pausa';
+
+  @override
+  String get clearHistory => 'Vaciar historial';
+
+  @override
+  String get clearHistoryConfirm =>
+      '¿Borrar todos los registros terminados, incluidos los fallidos y cancelados? Las tareas en curso no se borrarán.';
+
+  @override
+  String get emptyAction => 'Vaciar';
+
+  @override
+  String get emptyFolder => 'Aquí no hay nada';
+
+  @override
+  String get emptyFolderHint => 'Sube tu primer archivo para empezar';
+
+  @override
+  String get uploadFiles => 'Subir archivos';
+
+  @override
+  String get quickActions => 'Acciones rápidas';
+
+  @override
+  String get newFolder => 'Nueva carpeta';
+
+  @override
+  String get newFile => 'Nuevo archivo';
+
+  @override
+  String get remoteDownload => 'Descarga remota';
+
+  @override
+  String get myFiles => 'Mis archivos';
+
+  @override
+  String get pleaseRetry => 'reintenta';
+
+  @override
+  String loadMoreFailed(Object error) {
+    return 'No se pudieron cargar más: $error';
+  }
+
+  @override
+  String folderWithTime(Object time) {
+    return 'Carpeta · $time';
+  }
+
+  @override
+  String get compressToZip => 'Comprimir en ZIP';
+
+  @override
+  String get extract => 'Extraer';
+
+  @override
+  String extractConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '¿Extraer los $count archivos comprimidos seleccionados en la carpeta elegida?',
+      one: '¿Extraer el archivo comprimido seleccionado en la carpeta elegida?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get extractTo => 'Extraer en';
+
+  @override
+  String get extractHere => 'Extraer aquí';
+
+  @override
+  String extractTask(Object name) {
+    return 'Extraer $name';
+  }
+
+  @override
+  String get extractStarted =>
+      'Extracción iniciada en segundo plano; te avisaremos al terminar';
+
+  @override
+  String get downloadAsZip => 'Descargar como ZIP';
+
+  @override
+  String downloadAsZipConfirm(Object name) {
+    return '¿Comprimir «$name» en ZIP y descargarlo automáticamente?';
+  }
+
+  @override
+  String get zipDownloadStarted =>
+      'Compresión iniciada; la descarga empezará al terminar';
+
+  @override
+  String get zipFailedRetry => 'No se pudo comprimir; inténtalo más tarde';
+
+  @override
+  String downloadStartedZip(Object name) {
+    return 'Descargando $name.zip';
+  }
+
+  @override
+  String zipDownloadFailed(Object error) {
+    return 'No se pudo descargar el ZIP: $error';
+  }
+
+  @override
+  String get compressTo => 'Comprimir en';
+
+  @override
+  String get compressHere => 'Comprimir aquí';
+
+  @override
+  String get zipName => 'Nombre del ZIP';
+
+  @override
+  String compressTask(Object name) {
+    return 'Comprimir $name';
+  }
+
+  @override
+  String compressFailed(Object error) {
+    return 'No se pudo iniciar la compresión: $error';
+  }
+
+  @override
+  String get compressStarted =>
+      'Compresión iniciada en segundo plano; te avisaremos al terminar';
+
+  @override
+  String get folderName => 'Nombre de la carpeta';
+
+  @override
+  String createFolderFailed(Object error) {
+    return 'No se pudo crear la carpeta: $error';
+  }
+
+  @override
+  String uploadsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subidas añadidas',
+      one: '1 subida añadida',
+    );
+    return '$_temp0. Mira el progreso en «Transferencias»';
+  }
+
+  @override
+  String get fileNameHint => 'Nombre del archivo (p. ej. notas.txt)';
+
+  @override
+  String get defaultFileName => 'Nuevo archivo.txt';
+
+  @override
+  String createFileFailed(Object error) {
+    return 'No se pudo crear el archivo: $error';
+  }
+
+  @override
+  String itemCreated(Object name) {
+    return '«$name» creado';
+  }
+
+  @override
+  String get searchFiles => 'Buscar archivos';
+
+  @override
+  String get searchPrompt => 'Escribe para buscar archivos';
+
+  @override
+  String get searchPromptHint => 'Busca en todos los archivos de este servidor';
+
+  @override
+  String get recentSearches => 'Búsquedas recientes';
+
+  @override
+  String get noSearchResults => 'No se encontraron archivos';
+
+  @override
+  String get noSearchResultsHint => 'Prueba con otra palabra';
+
+  @override
+  String linkCopied(Object url) {
+    return 'Enlace copiado: $url';
+  }
+
+  @override
+  String get deleteShare => 'Eliminar enlace';
+
+  @override
+  String deleteShareConfirm(Object name) {
+    return '¿Eliminar el enlace compartido de «$name»?';
+  }
+
+  @override
+  String get shareDeleted => 'Enlace eliminado';
+
+  @override
+  String get shareExpired => 'Caducado';
+
+  @override
+  String get shareNoExpiry => 'Sin caducidad';
+
+  @override
+  String shareExpiresOn(Object year, Object month, Object day) {
+    return 'Hasta $day/$month/$year';
+  }
+
+  @override
+  String downloadsRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Quedan $count descargas',
+      one: 'Queda 1 descarga',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String downloadsMade(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas',
+      one: '1 descarga',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get editShare => 'Editar enlace';
+
+  @override
+  String get accessPasswordReadOnly =>
+      'La contraseña de acceso no se puede cambiar';
+
+  @override
+  String get expiry => 'Caducidad';
+
+  @override
+  String get expiryNever => 'Nunca';
+
+  @override
+  String get expiryOneDay => '1 día';
+
+  @override
+  String get expirySevenDays => '7 días';
+
+  @override
+  String get expiryThirtyDays => '30 días';
+
+  @override
+  String get expireAfterDownloads => 'Caducar tras las descargas';
+
+  @override
+  String get downloadLimit => 'Descargas permitidas';
+
+  @override
+  String get downloadLimitHint => 'Caduca al alcanzar el límite';
+
+  @override
+  String loadShareFailed(Object error) {
+    return 'No se pudieron obtener los datos del enlace: $error';
+  }
+
+  @override
+  String get shareUnavailable =>
+      'El enlace caducó o el archivo ya no está disponible; elimínalo y crea otro';
+
+  @override
+  String get shareSourceMissing =>
+      'No se pudo editar: no se encontró el archivo de origen';
+
+  @override
+  String get shareUpdated => 'Enlace actualizado';
+
+  @override
+  String editFailed(Object error) {
+    return 'No se pudo editar: $error';
+  }
+
+  @override
+  String get allShares => 'Todos los enlaces';
+
+  @override
+  String get sortByTime => 'Por fecha';
+
+  @override
+  String get sortByViews => 'Por visitas';
+
+  @override
+  String get sortByExpired => 'Por caducidad';
+
+  @override
+  String get noShares => 'No hay enlaces compartidos';
+
+  @override
+  String get noSharesHint =>
+      'Mantén pulsado un archivo en «Archivos» para compartirlo';
+
+  @override
+  String visitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count visitas',
+      one: '1 visita',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyLink => 'Copiar enlace';
+
+  @override
+  String restoreFailed(Object error) {
+    return 'No se pudo restaurar: $error';
+  }
+
+  @override
+  String itemRestored(Object name) {
+    return '«$name» restaurado';
+  }
+
+  @override
+  String get deleteForever => 'Eliminar para siempre';
+
+  @override
+  String deleteForeverConfirm(Object name) {
+    return '¿Eliminar «$name» para siempre? Esta acción no se puede deshacer';
+  }
+
+  @override
+  String itemDeletedForever(Object name) {
+    return '«$name» eliminado para siempre';
+  }
+
+  @override
+  String get emptyTrash => 'Vaciar papelera';
+
+  @override
+  String emptyTrashConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '¿Eliminar para siempre los $count elementos de la papelera?',
+      one: '¿Eliminar para siempre el único elemento de la papelera?',
+    );
+    return '$_temp0 Esta acción no se puede deshacer';
+  }
+
+  @override
+  String get trashEmptied => 'Papelera vaciada';
+
+  @override
+  String get trash => 'Papelera';
+
+  @override
+  String get sortByDeleted => 'Por fecha de eliminación';
+
+  @override
+  String get trashIsEmpty => 'La papelera está vacía';
+
+  @override
+  String get trashIsEmptyHint =>
+      'Los archivos eliminados llegan aquí y se borran a los 30 días';
+
+  @override
+  String get logIn => 'Iniciar sesión';
+
+  @override
+  String get serverAddress => 'Dirección del servidor';
+
+  @override
+  String get email => 'Correo';
+
+  @override
+  String get emailHint => 'Correo electrónico';
+
+  @override
+  String get password => 'Contraseña';
+
+  @override
+  String get passwordHint => 'Tu contraseña';
+
+  @override
+  String get manageAccounts => 'Administrar cuentas';
+
+  @override
+  String get emailRequired => 'Escribe tu correo';
+
+  @override
+  String get passwordRequired => 'Escribe tu contraseña';
+
+  @override
+  String get twoFactorTitle => 'Verificación en dos pasos';
+
+  @override
+  String get twoFactorHint => 'Código de 6 dígitos';
+
+  @override
+  String get twoFactorWrongCode => 'Código incorrecto, inténtalo de nuevo';
+
+  @override
+  String get wrongCredentials => 'Correo o contraseña incorrectos';
+
+  @override
+  String get invalidInput => 'Datos no válidos';
+
+  @override
+  String requestFailedStatus(Object status) {
+    return 'La solicitud falló ($status)';
+  }
+
+  @override
+  String get connectTimeout => 'Se agotó el tiempo de conexión; revisa tu red';
+
+  @override
+  String get responseTimeout =>
+      'El servidor tardó demasiado; inténtalo más tarde';
+
+  @override
+  String get connectionFailedCheckServer =>
+      'Sin conexión; revisa la dirección del servidor y tu red';
+
+  @override
+  String get networkRequestFailed => 'Falló la solicitud de red; reintenta';
+
+  @override
+  String operationFailed(Object error) {
+    return 'La operación falló: $error';
+  }
+
+  @override
+  String get serverConfigError => 'La configuración del servidor no es válida';
+
+  @override
+  String get accountManagement => 'Administrar cuentas';
+
+  @override
+  String get noAccounts => 'Todavía no hay cuentas vinculadas';
+
+  @override
+  String get noAccountsHint => 'Toca + arriba a la derecha para añadir una';
+
+  @override
+  String get deleteAccount => 'Eliminar cuenta';
+
+  @override
+  String deleteAccountConfirm(Object name) {
+    return '¿Quitar de este dispositivo la sesión guardada de «$name»?\nPara volver a entrar tendrás que escribir la contraseña.';
+  }
+
+  @override
+  String get accountDeleted => 'Cuenta eliminada';
+
+  @override
+  String get accountMissingCredentials =>
+      'Faltan los datos de acceso de esta cuenta; vuelve a iniciar sesión';
+
+  @override
+  String get fingerprintSwitchPrompt =>
+      'Verifica tu huella para cambiar de cuenta';
+
+  @override
+  String trashSongsConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '¿Mover las $count canciones seleccionadas a la papelera?',
+      one: '¿Mover la canción seleccionada a la papelera?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos eliminados',
+      one: '1 elemento eliminado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nothingPlaying => 'No hay nada en reproducción';
+
+  @override
+  String get nothingPlayingHint =>
+      'Elige una canción en «Archivos» para empezar';
+
+  @override
+  String get musicPlayer => 'Reproductor de música';
+
+  @override
+  String get retry => 'Reintentar';
+
+  @override
+  String get repeatAll => 'Repetir lista';
+
+  @override
+  String get repeatOne => 'Repetir canción';
+
+  @override
+  String get playInOrder => 'En orden';
+
+  @override
+  String get playlist => 'Lista de reproducción';
+
+  @override
+  String get longPressMultiSelect => 'Mantén pulsado para elegir varias';
+
+  @override
+  String get saved => 'Guardado';
+
+  @override
+  String saveFailed(Object error) {
+    return 'No se pudo guardar: $error';
+  }
+
+  @override
+  String downloadStarted(Object name) {
+    return 'Descargando $name';
+  }
+
+  @override
+  String shareLinkCopied(Object url) {
+    return 'Enlace compartido copiado: $url';
+  }
+
+  @override
+  String trashItemConfirm(Object name) {
+    return '¿Mover «$name» a la papelera?';
+  }
+
+  @override
+  String get fontSize => 'Letra';
+
+  @override
+  String get lineSpacing => 'Interlineado';
+
+  @override
+  String get spacingCompact => 'Compacto';
+
+  @override
+  String get spacingNormal => 'Normal';
+
+  @override
+  String get spacingWide => 'Amplio';
+
+  @override
+  String get renamed => 'Renombrado';
+
+  @override
+  String get enterNewName => 'Escribe el nombre nuevo';
+
+  @override
+  String get previewUnsupported =>
+      'No hay vista previa para este tipo de archivo; descárgalo para verlo';
+
+  @override
+  String get textLoadFailed => 'No se pudo cargar el texto';
+
+  @override
+  String get enterContent => 'Escribe aquí…';
+
+  @override
+  String get edit => 'Editar';
+
+  @override
+  String get moveTo => 'Mover a';
+
+  @override
+  String get moveHere => 'Mover aquí';
+
+  @override
+  String get noSubfolders => 'Esta carpeta no tiene subcarpetas';
+
+  @override
+  String get copyTo => 'Copiar a';
+
+  @override
+  String get parentFolder => 'Subir un nivel';
+
+  @override
+  String get copyHere => 'Copiar aquí';
+
+  @override
+  String get loadFailedPullToRetry =>
+      'No se pudo cargar; desliza hacia abajo para reintentar';
+
+  @override
+  String get cancelDownload => 'Cancelar descarga';
+
+  @override
+  String cancelRemoteDownloadConfirm(Object name) {
+    return '¿Cancelar la descarga remota de «$name»?';
+  }
+
+  @override
+  String itemCancelled(Object name) {
+    return '«$name» cancelado';
+  }
+
+  @override
+  String get tryAgainLater => 'inténtalo más tarde';
+
+  @override
+  String cancelFailed(Object error) {
+    return 'No se pudo cancelar: $error';
+  }
+
+  @override
+  String get noRemoteDownloads => 'No hay descargas remotas';
+
+  @override
+  String get noRemoteDownloadsHint =>
+      'Toca el icono de arriba a la derecha y pega un enlace para descargarlo en tu nube';
+
+  @override
+  String get inProgress => 'En curso';
+
+  @override
+  String completedSize(Object size) {
+    return 'Completado · $size';
+  }
+
+  @override
+  String failedReason(Object reason) {
+    return 'Error: $reason';
+  }
+
+  @override
+  String get downloadTo => 'Descargar en';
+
+  @override
+  String get chooseThisFolder => 'Elegir esta carpeta';
+
+  @override
+  String get enterAtLeastOneLink => 'Escribe al menos un enlace';
+
+  @override
+  String remoteDownloadsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas remotas añadidas',
+      one: '1 descarga remota añadida',
+    );
+    return '$_temp0. Te avisaremos al terminar';
+  }
+
+  @override
+  String get remoteDownloadStarted =>
+      'Descarga remota iniciada en segundo plano; te avisaremos al terminar';
+
+  @override
+  String remoteDownloadName(Object name) {
+    return 'Descarga remota «$name»';
+  }
+
+  @override
+  String createFailed(Object error) {
+    return 'No se pudo crear: $error';
+  }
+
+  @override
+  String get newRemoteDownload => 'Nueva descarga remota';
+
+  @override
+  String get remoteDownloadDescription =>
+      'El servidor descarga los enlaces en tu nube; admite http, magnet, BT, etc.';
+
+  @override
+  String get downloadLinks => 'Enlaces de descarga';
+
+  @override
+  String get downloadLinksHint => 'Escribe los enlaces, uno por línea';
+
+  @override
+  String get change => 'Cambiar';
+
+  @override
+  String get create => 'Crear';
+
+  @override
+  String get createShare => 'Compartir enlace';
+
+  @override
+  String get accessPassword => 'Contraseña de acceso';
+
+  @override
+  String get accessPasswordHint => 'Vacía para que sea público';
+
+  @override
+  String get playbackFailed =>
+      'No se pudo reproducir; revisa tu red y reintenta';
+
+  @override
+  String get audioLoadFailed =>
+      'No se pudo cargar el audio; revisa tu red y reintenta';
+
+  @override
+  String get notLoggedIn => 'No has iniciado sesión';
+
+  @override
+  String get refreshTokenMissing => 'Falta el token de renovación de la sesión';
+
+  @override
+  String get refreshTokenFailed => 'No se pudo renovar la sesión';
+
+  @override
+  String downloadInterruptedProgress(Object size) {
+    return 'Descarga interrumpida ($size MB descargados; puedes reanudarla)';
+  }
+
+  @override
+  String get downloadInterrupted => 'Descarga interrumpida';
+
+  @override
+  String get allFilesPermissionNeeded =>
+      'Activa «Acceso a todos los archivos» para guardar en /storage/emulated/0/cloudreve';
+
+  @override
+  String get cannotCreateAppFolder =>
+      'No se pudo crear la carpeta de descargas /storage/emulated/0/cloudreve';
+
+  @override
+  String itemDownloadFailed(Object name, Object error) {
+    return 'Error al descargar «$name»: $error';
+  }
+
+  @override
+  String get cannotCreateDownloadFolder =>
+      'No se pudo crear la carpeta de descargas';
+
+  @override
+  String get networkError => 'Error de red';
+
+  @override
+  String get saveFileFailed => 'No se pudo guardar el archivo';
+
+  @override
+  String get saveToSystemFolderFailed =>
+      'No se pudo guardar en la carpeta de descargas del sistema';
+
+  @override
+  String get sessionExpired => 'La sesión caducó; vuelve a iniciar sesión';
+
+  @override
+  String get networkTimeout => 'Se agotó el tiempo de espera';
+
+  @override
+  String get certificateFailed => 'Falló la verificación del certificado';
+
+  @override
+  String get invalidServerResponse => 'Respuesta no válida del servidor';
+
+  @override
+  String get connectionFailed => 'No se pudo conectar';
+
+  @override
+  String get fileAlreadyExists =>
+      'Ya existe un archivo con ese nombre en el destino';
+
+  @override
+  String alreadyLatestVersion(Object version) {
+    return 'Ya tienes la última versión (v$version)';
+  }
+
+  @override
+  String get checkUpdatesFailed =>
+      'No se pudieron buscar actualizaciones; inténtalo más tarde';
+
+  @override
+  String newVersionFound(Object version) {
+    return 'Nueva versión v$version';
+  }
+
+  @override
+  String currentVersion(Object version) {
+    return 'Versión actual v$version';
+  }
+
+  @override
+  String get remindLater => 'Más tarde';
+
+  @override
+  String get updateNow => 'Actualizar';
+
+  @override
+  String uploadInterruptedProgress(Object size) {
+    return 'Subida interrumpida ($size MB subidos; puedes reanudarla)';
+  }
+
+  @override
+  String get uploadInterrupted => 'Subida interrumpida';
+
+  @override
+  String uploadErrorProgress(Object error, Object sent, Object total) {
+    return '$error ($sent/$total MB subidos; puedes reanudarla)';
+  }
+
+  @override
+  String itemUploadFailed(Object name, Object error) {
+    return 'Error al subir «$name»: $error';
+  }
+
+  @override
+  String get backgroundTask => 'Tarea en segundo plano';
+
+  @override
+  String taskCompleted(Object name) {
+    return '$name: completado';
+  }
+
+  @override
+  String taskStatusUnknown(Object name) {
+    return '$name: estado desconocido; compruébalo más tarde';
+  }
+
+  @override
+  String taskFailed(Object name) {
+    return '$name: error';
+  }
+
+  @override
+  String copyFailed(Object error) {
+    return 'No se pudo copiar: $error';
+  }
+
+  @override
+  String moveFailed(Object error) {
+    return 'No se pudo mover: $error';
+  }
+
+  @override
+  String itemsCopied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos copiados',
+      one: '1 elemento copiado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos movidos',
+      one: '1 elemento movido',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tabDownloads => 'Descargas';
+
+  @override
+  String get tabUploads => 'Subidas';
+}

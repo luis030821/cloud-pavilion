@@ -11,6 +11,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'ErrorText.dart';
 import 'SpUtils.dart';
 import 'UploadForegroundService.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 后台上传任务管理器（全局单例）
 /// 上传在后台执行，不阻塞页面；任务增删 / 状态变化时通知监听者，
@@ -143,10 +144,10 @@ class UploadManager extends ChangeNotifier {
             t.status = UploadStatus.failed;
             final mb = (t.resumeDisplayedBytes / 1024 / 1024)
                 .toStringAsFixed(1);
-            t.error = '上传中断（已传 $mb MB，可重试继续）';
+            t.error = l10n.uploadInterruptedProgress(mb);
           } else {
             t.status = UploadStatus.failed;
-            t.error = '上传已中断';
+            t.error = l10n.uploadInterrupted;
             t.clearResumeContext();
           }
         }
@@ -395,10 +396,10 @@ class UploadManager extends ChangeNotifier {
         // 会话本身有服务端 TTL，过期后 canResume 会自然失效并从头开始。
         _sessions.remove(task);
       } else {
-        await _handleFailure(task, e, errorText(e, '网络错误'));
+        await _handleFailure(task, e, errorText(e, l10n.networkError));
       }
     } catch (e) {
-      await _handleFailure(task, e, errorText(e, '未知错误'));
+      await _handleFailure(task, e, errorText(e, l10n.unknownError));
     } finally {
       _tokens.remove(task);
       _speed.remove(task);
@@ -590,10 +591,10 @@ class UploadManager extends ChangeNotifier {
     if (canResume && sentBytes > 0) {
       final sentMb = (sentBytes / 1024 / 1024).toStringAsFixed(1);
       final totalMb = (task.size / 1024 / 1024).toStringAsFixed(1);
-      task.error = '$message（已传 $sentMb/$totalMb MB，可重试继续）';
+      task.error = l10n.uploadErrorProgress(message, sentMb, totalMb);
     }
     await _persist();
-    SmartDialog.showToast('上传「${task.name}」失败：${task.error}');
+    SmartDialog.showToast(l10n.itemUploadFailed(task.name, task.error ?? l10n.unknownError));
   }
 
   /// 是否为「会话已失效」类错误（服务端业务码 40011 / 40012）

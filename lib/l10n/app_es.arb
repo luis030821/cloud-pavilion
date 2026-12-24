@@ -1,0 +1,972 @@
+{
+  "@@locale": "es",
+  "languageName": "Español",
+  "language": "Idioma",
+  "languageDescription": "Elige el idioma de la app",
+  "uploadSessionFailed": "No se pudo crear la sesión de subida",
+  "requestFailed": "La solicitud falló",
+  "used": "Usado",
+  "storageSpace": "Almacenamiento",
+  "usedSpace": "Espacio usado",
+  "totalCapacity": "Capacidad total",
+  "freeSpace": "Espacio libre",
+  "updatedAt": "Actualizado: {time}",
+  "@updatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "cancel": "Cancelar",
+  "ok": "Aceptar",
+  "sortBy": "Ordenar por",
+  "switchToAscending": "Cambiar a orden ascendente",
+  "switchToDescending": "Cambiar a orden descendente",
+  "loadDetailsFailed": "No se pudieron obtener los detalles",
+  "type": "Tipo",
+  "folder": "Carpeta",
+  "fileOfType": "Archivo {ext}",
+  "@fileOfType": {
+    "placeholders": {
+      "ext": {
+        "type": "Object"
+      }
+    }
+  },
+  "file": "Archivo",
+  "size": "Tamaño",
+  "createdTime": "Creado",
+  "modifiedTime": "Modificado",
+  "path": "Ruta",
+  "shareStatus": "Uso compartido",
+  "shared": "Compartido",
+  "notShared": "No compartido",
+  "uploadedBy": "Subido por",
+  "storagePolicy": "Política de almacenamiento",
+  "requestFailedCode": "La solicitud falló (código: {code})",
+  "@requestFailedCode": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "sessionExpiredToast": "La sesión caducó; vuelve a iniciar sesión",
+  "systemError": "Error del sistema",
+  "musicPlayback": "Reproducción de música",
+  "appName": "CloudPavilion",
+  "remoteDownloadTask": "Tarea de descarga remota",
+  "statusQueued": "En cola",
+  "statusDownloading": "Descargando",
+  "statusTransferring": "Transfiriendo",
+  "statusSeeding": "Compartiendo (seeding)",
+  "statusProcessing": "Procesando",
+  "statusCompleted": "Completado",
+  "statusFailed": "Error",
+  "statusCancelled": "Cancelado",
+  "statusUnknown": "Estado desconocido",
+  "unknownError": "Error desconocido",
+  "download": "Descargar",
+  "share": "Compartir",
+  "delete": "Eliminar",
+  "more": "Más",
+  "moreActions": "Más acciones",
+  "rename": "Renombrar",
+  "moveOrCopy": "Mover / Copiar",
+  "details": "Detalles",
+  "detailsSingleOnly": "Selecciona un solo archivo para ver sus detalles",
+  "folderDownloadUnsupported": "Todavía no se pueden descargar carpetas",
+  "downloadsAddedPartial": "{count, plural, =1{1 descarga añadida} other{{count} descargas añadidas}}, {failed} con error ({error})",
+  "@downloadsAddedPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadsAdded": "{count, plural, =1{1 descarga añadida} other{{count} descargas añadidas}}",
+  "@downloadsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteSelected": "Eliminar selección",
+  "trashItemsConfirm": "{count, plural, =1{¿Mover el elemento seleccionado a la papelera?} other{¿Mover los {count} elementos seleccionados a la papelera?}}",
+  "@trashItemsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileInUse": "Archivo en uso",
+  "fileInUseMessage": "Algunos archivos están en uso y no se pueden eliminar. Si eres el propietario, puedes forzar el desbloqueo y reintentar.",
+  "deleteFailed": "No se pudo eliminar: {error}",
+  "@deleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "fileCount": "{count, plural, =1{1 archivo} other{{count} archivos}}",
+  "@fileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharesCreatedPartial": "{count, plural, =1{1 enlace creado} other{{count} enlaces creados}}, {failed} con error ({error}). Se copió el primero",
+  "@sharesCreatedPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "sharesCreated": "{count, plural, =1{Enlace creado y copiado} other{{count} enlaces creados. Se copió el primero}}",
+  "@sharesCreated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createShareFailed": "No se pudo compartir: {error}",
+  "@createShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "copy": "Copiar",
+  "move": "Mover",
+  "renameSingleOnly": "Selecciona un solo archivo para renombrarlo",
+  "newName": "Nombre nuevo",
+  "renameFailed": "No se pudo renombrar: {error}",
+  "@renameFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "moveIntoSelfError": "No puedes mover un elemento dentro de sí mismo ni de sus subcarpetas",
+  "sameFolderError": "La carpeta de destino es la misma que la de origen",
+  "passwordTooShort": "La contraseña nueva debe tener al menos 6 caracteres",
+  "passwordMismatch": "Las contraseñas nuevas no coinciden",
+  "passwordChanged": "Contraseña cambiada; vuelve a iniciar sesión",
+  "passwordChangeFailed": "No se pudo cambiar la contraseña: {error}",
+  "@passwordChangeFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "privacySecurity": "Privacidad y seguridad",
+  "passwordSection": "Contraseña",
+  "currentPassword": "Contraseña actual",
+  "newPasswordHint": "Contraseña nueva (mínimo 6 caracteres)",
+  "confirmNewPassword": "Confirma la contraseña nueva",
+  "saving": "Guardando…",
+  "saveNewPassword": "Guardar contraseña",
+  "fingerprintProtection": "Protección con huella",
+  "fingerprintForSwitch": "Pedir huella al cambiar de cuenta",
+  "fingerprintDescription": "Si lo activas, tendrás que verificar tu huella para cambiar de cuenta en «Administrar cuentas». Así nadie más podrá entrar en las cuentas guardadas en este dispositivo",
+  "noCacheToClear": "No hay caché que borrar",
+  "clearCache": "Borrar caché",
+  "clearCacheConfirm": "Se borrarán {size} de caché (miniaturas, música guardada, etc.). Se volverá a cargar cuando haga falta. ¿Continuar?",
+  "@clearCacheConfirm": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "clear": "Borrar",
+  "cacheCleared": "Caché borrada: {size}",
+  "@cacheCleared": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "myAccount": "Mi cuenta",
+  "supportQrMessage": "Si te gusta la app, puedes apoyarla escaneando el código",
+  "thanksForSupport": "Gracias por tu apoyo",
+  "noNickname": "Sin apodo",
+  "appearance": "Apariencia",
+  "myShares": "Mis enlaces",
+  "moreSettings": "Más ajustes",
+  "projectPage": "Página del proyecto",
+  "downloadPath": "Carpeta de descargas",
+  "checkUpdates": "Buscar actualizaciones",
+  "supportDeveloper": "Apoyar al desarrollador",
+  "appearanceDescription": "Elige el modo de visualización",
+  "themeLight": "Claro",
+  "themeDark": "Oscuro",
+  "followSystem": "Según el sistema",
+  "downloadPathDescription": "Elige dónde guardar los archivos descargados",
+  "systemDownloadFolder": "Descargas del sistema",
+  "systemDownloadFolderDescription": "Guarda los archivos en la carpeta Download del sistema",
+  "appFolder": "Carpeta de la app",
+  "appFolderDescription": "Crea la carpeta cloudreve en la raíz del teléfono para guardar las descargas",
+  "permissionRequired": "Permiso necesario",
+  "allFilesPermissionMessage": "Para guardar en /storage/emulated/0/cloudreve hay que activar el permiso «Acceso a todos los archivos». ¿Ir a los ajustes?",
+  "grantPermission": "Dar permiso",
+  "logOut": "Cerrar sesión",
+  "logOutConfirm": "¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas",
+  "avatarFallback": "C",
+  "tabFiles": "Archivos",
+  "tabCategories": "Categorías",
+  "tabTransfers": "Transferencias",
+  "tabAccount": "Cuenta",
+  "images": "Imágenes",
+  "videos": "Vídeos",
+  "music": "Música",
+  "documents": "Docs",
+  "categoriesSubtitle": "Filtra rápido por tipo de archivo",
+  "pullToRetry": "desliza hacia abajo para reintentar",
+  "loadFailed": "No se pudo cargar: {error}",
+  "@loadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "loadMoreFailedRetry": "No se pudieron cargar más; reintenta",
+  "selectedCount": "{count, plural, =1{1 seleccionado} other{{count} seleccionados}}",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectAll": "Todo",
+  "noFiles": "No hay archivos",
+  "noFilesInCategory": "Todavía no hay archivos en esta categoría",
+  "allFiles": "Todos los archivos",
+  "sortDefault": "Predeterminado",
+  "sortByName": "Por nombre",
+  "sortBySize": "Por tamaño",
+  "sortByModified": "Por fecha de modificación",
+  "parallelUploads": "Subidas simultáneas",
+  "parallelUploadsDescription": "Tareas de subida a la vez (1~20); un valor mayor acelera la cola",
+  "parallelUploadsValue": "{count}",
+  "@parallelUploadsValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "save": "Guardar",
+  "transfersSubtitle": "Tus descargas y subidas",
+  "noDownloads": "No hay descargas",
+  "noDownloadsHint": "Elige archivos en «Archivos» para empezar a descargar",
+  "noUploads": "No hay subidas",
+  "noUploadsHint": "Toca subir en «Archivos» para empezar",
+  "downloadFailed": "Error al descargar: {error}",
+  "@downloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "pause": "Pausar",
+  "resume": "Reanudar",
+  "uploadCompleted": "Subida completada",
+  "uploadFailed": "Error al subir: {error}",
+  "@uploadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "pausedProgress": "En pausa: {done} / {total}",
+  "@pausedProgress": {
+    "placeholders": {
+      "done": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "pausedAmount": "En pausa: {done}",
+  "@pausedAmount": {
+    "placeholders": {
+      "done": {
+        "type": "Object"
+      }
+    }
+  },
+  "paused": "En pausa",
+  "clearHistory": "Vaciar historial",
+  "clearHistoryConfirm": "¿Borrar todos los registros terminados, incluidos los fallidos y cancelados? Las tareas en curso no se borrarán.",
+  "emptyAction": "Vaciar",
+  "emptyFolder": "Aquí no hay nada",
+  "emptyFolderHint": "Sube tu primer archivo para empezar",
+  "uploadFiles": "Subir archivos",
+  "quickActions": "Acciones rápidas",
+  "newFolder": "Nueva carpeta",
+  "newFile": "Nuevo archivo",
+  "remoteDownload": "Descarga remota",
+  "myFiles": "Mis archivos",
+  "pleaseRetry": "reintenta",
+  "loadMoreFailed": "No se pudieron cargar más: {error}",
+  "@loadMoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "folderWithTime": "Carpeta · {time}",
+  "@folderWithTime": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "compressToZip": "Comprimir en ZIP",
+  "extract": "Extraer",
+  "extractConfirm": "{count, plural, =1{¿Extraer el archivo comprimido seleccionado en la carpeta elegida?} other{¿Extraer los {count} archivos comprimidos seleccionados en la carpeta elegida?}}",
+  "@extractConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "extractTo": "Extraer en",
+  "extractHere": "Extraer aquí",
+  "extractTask": "Extraer {name}",
+  "@extractTask": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "extractStarted": "Extracción iniciada en segundo plano; te avisaremos al terminar",
+  "downloadAsZip": "Descargar como ZIP",
+  "downloadAsZipConfirm": "¿Comprimir «{name}» en ZIP y descargarlo automáticamente?",
+  "@downloadAsZipConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "zipDownloadStarted": "Compresión iniciada; la descarga empezará al terminar",
+  "zipFailedRetry": "No se pudo comprimir; inténtalo más tarde",
+  "downloadStartedZip": "Descargando {name}.zip",
+  "@downloadStartedZip": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "zipDownloadFailed": "No se pudo descargar el ZIP: {error}",
+  "@zipDownloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "compressTo": "Comprimir en",
+  "compressHere": "Comprimir aquí",
+  "zipName": "Nombre del ZIP",
+  "compressTask": "Comprimir {name}",
+  "@compressTask": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "compressFailed": "No se pudo iniciar la compresión: {error}",
+  "@compressFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "compressStarted": "Compresión iniciada en segundo plano; te avisaremos al terminar",
+  "folderName": "Nombre de la carpeta",
+  "createFolderFailed": "No se pudo crear la carpeta: {error}",
+  "@createFolderFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "uploadsAdded": "{count, plural, =1{1 subida añadida} other{{count} subidas añadidas}}. Mira el progreso en «Transferencias»",
+  "@uploadsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileNameHint": "Nombre del archivo (p. ej. notas.txt)",
+  "defaultFileName": "Nuevo archivo.txt",
+  "createFileFailed": "No se pudo crear el archivo: {error}",
+  "@createFileFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemCreated": "«{name}» creado",
+  "@itemCreated": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "searchFiles": "Buscar archivos",
+  "searchPrompt": "Escribe para buscar archivos",
+  "searchPromptHint": "Busca en todos los archivos de este servidor",
+  "recentSearches": "Búsquedas recientes",
+  "noSearchResults": "No se encontraron archivos",
+  "noSearchResultsHint": "Prueba con otra palabra",
+  "linkCopied": "Enlace copiado: {url}",
+  "@linkCopied": {
+    "placeholders": {
+      "url": {
+        "type": "Object"
+      }
+    }
+  },
+  "deleteShare": "Eliminar enlace",
+  "deleteShareConfirm": "¿Eliminar el enlace compartido de «{name}»?",
+  "@deleteShareConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "shareDeleted": "Enlace eliminado",
+  "shareExpired": "Caducado",
+  "shareNoExpiry": "Sin caducidad",
+  "shareExpiresOn": "Hasta {day}/{month}/{year}",
+  "@shareExpiresOn": {
+    "placeholders": {
+      "year": {
+        "type": "Object"
+      },
+      "month": {
+        "type": "Object"
+      },
+      "day": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadsRemaining": "{count, plural, =1{Queda 1 descarga} other{Quedan {count} descargas}}",
+  "@downloadsRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsMade": "{count, plural, =1{1 descarga} other{{count} descargas}}",
+  "@downloadsMade": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editShare": "Editar enlace",
+  "accessPasswordReadOnly": "La contraseña de acceso no se puede cambiar",
+  "expiry": "Caducidad",
+  "expiryNever": "Nunca",
+  "expiryOneDay": "1 día",
+  "expirySevenDays": "7 días",
+  "expiryThirtyDays": "30 días",
+  "expireAfterDownloads": "Caducar tras las descargas",
+  "downloadLimit": "Descargas permitidas",
+  "downloadLimitHint": "Caduca al alcanzar el límite",
+  "loadShareFailed": "No se pudieron obtener los datos del enlace: {error}",
+  "@loadShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "shareUnavailable": "El enlace caducó o el archivo ya no está disponible; elimínalo y crea otro",
+  "shareSourceMissing": "No se pudo editar: no se encontró el archivo de origen",
+  "shareUpdated": "Enlace actualizado",
+  "editFailed": "No se pudo editar: {error}",
+  "@editFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "allShares": "Todos los enlaces",
+  "sortByTime": "Por fecha",
+  "sortByViews": "Por visitas",
+  "sortByExpired": "Por caducidad",
+  "noShares": "No hay enlaces compartidos",
+  "noSharesHint": "Mantén pulsado un archivo en «Archivos» para compartirlo",
+  "visitCount": "{count, plural, =1{1 visita} other{{count} visitas}}",
+  "@visitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "copyLink": "Copiar enlace",
+  "restoreFailed": "No se pudo restaurar: {error}",
+  "@restoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemRestored": "«{name}» restaurado",
+  "@itemRestored": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "deleteForever": "Eliminar para siempre",
+  "deleteForeverConfirm": "¿Eliminar «{name}» para siempre? Esta acción no se puede deshacer",
+  "@deleteForeverConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemDeletedForever": "«{name}» eliminado para siempre",
+  "@itemDeletedForever": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "emptyTrash": "Vaciar papelera",
+  "emptyTrashConfirm": "{count, plural, =1{¿Eliminar para siempre el único elemento de la papelera?} other{¿Eliminar para siempre los {count} elementos de la papelera?}} Esta acción no se puede deshacer",
+  "@emptyTrashConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashEmptied": "Papelera vaciada",
+  "trash": "Papelera",
+  "sortByDeleted": "Por fecha de eliminación",
+  "trashIsEmpty": "La papelera está vacía",
+  "trashIsEmptyHint": "Los archivos eliminados llegan aquí y se borran a los 30 días",
+  "logIn": "Iniciar sesión",
+  "serverAddress": "Dirección del servidor",
+  "email": "Correo",
+  "emailHint": "Correo electrónico",
+  "password": "Contraseña",
+  "passwordHint": "Tu contraseña",
+  "manageAccounts": "Administrar cuentas",
+  "emailRequired": "Escribe tu correo",
+  "passwordRequired": "Escribe tu contraseña",
+  "twoFactorTitle": "Verificación en dos pasos",
+  "twoFactorHint": "Código de 6 dígitos",
+  "twoFactorWrongCode": "Código incorrecto, inténtalo de nuevo",
+  "wrongCredentials": "Correo o contraseña incorrectos",
+  "invalidInput": "Datos no válidos",
+  "requestFailedStatus": "La solicitud falló ({status})",
+  "@requestFailedStatus": {
+    "placeholders": {
+      "status": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectTimeout": "Se agotó el tiempo de conexión; revisa tu red",
+  "responseTimeout": "El servidor tardó demasiado; inténtalo más tarde",
+  "connectionFailedCheckServer": "Sin conexión; revisa la dirección del servidor y tu red",
+  "networkRequestFailed": "Falló la solicitud de red; reintenta",
+  "operationFailed": "La operación falló: {error}",
+  "@operationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "serverConfigError": "La configuración del servidor no es válida",
+  "accountManagement": "Administrar cuentas",
+  "noAccounts": "Todavía no hay cuentas vinculadas",
+  "noAccountsHint": "Toca + arriba a la derecha para añadir una",
+  "deleteAccount": "Eliminar cuenta",
+  "deleteAccountConfirm": "¿Quitar de este dispositivo la sesión guardada de «{name}»?\nPara volver a entrar tendrás que escribir la contraseña.",
+  "@deleteAccountConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "accountDeleted": "Cuenta eliminada",
+  "accountMissingCredentials": "Faltan los datos de acceso de esta cuenta; vuelve a iniciar sesión",
+  "fingerprintSwitchPrompt": "Verifica tu huella para cambiar de cuenta",
+  "trashSongsConfirm": "{count, plural, =1{¿Mover la canción seleccionada a la papelera?} other{¿Mover las {count} canciones seleccionadas a la papelera?}}",
+  "@trashSongsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsDeleted": "{count, plural, =1{1 elemento eliminado} other{{count} elementos eliminados}}",
+  "@itemsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nothingPlaying": "No hay nada en reproducción",
+  "nothingPlayingHint": "Elige una canción en «Archivos» para empezar",
+  "musicPlayer": "Reproductor de música",
+  "retry": "Reintentar",
+  "repeatAll": "Repetir lista",
+  "repeatOne": "Repetir canción",
+  "playInOrder": "En orden",
+  "playlist": "Lista de reproducción",
+  "longPressMultiSelect": "Mantén pulsado para elegir varias",
+  "saved": "Guardado",
+  "saveFailed": "No se pudo guardar: {error}",
+  "@saveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadStarted": "Descargando {name}",
+  "@downloadStarted": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "shareLinkCopied": "Enlace compartido copiado: {url}",
+  "@shareLinkCopied": {
+    "placeholders": {
+      "url": {
+        "type": "Object"
+      }
+    }
+  },
+  "trashItemConfirm": "¿Mover «{name}» a la papelera?",
+  "@trashItemConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "fontSize": "Letra",
+  "lineSpacing": "Interlineado",
+  "spacingCompact": "Compacto",
+  "spacingNormal": "Normal",
+  "spacingWide": "Amplio",
+  "renamed": "Renombrado",
+  "enterNewName": "Escribe el nombre nuevo",
+  "previewUnsupported": "No hay vista previa para este tipo de archivo; descárgalo para verlo",
+  "textLoadFailed": "No se pudo cargar el texto",
+  "enterContent": "Escribe aquí…",
+  "edit": "Editar",
+  "moveTo": "Mover a",
+  "moveHere": "Mover aquí",
+  "noSubfolders": "Esta carpeta no tiene subcarpetas",
+  "copyTo": "Copiar a",
+  "parentFolder": "Subir un nivel",
+  "copyHere": "Copiar aquí",
+  "loadFailedPullToRetry": "No se pudo cargar; desliza hacia abajo para reintentar",
+  "cancelDownload": "Cancelar descarga",
+  "cancelRemoteDownloadConfirm": "¿Cancelar la descarga remota de «{name}»?",
+  "@cancelRemoteDownloadConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemCancelled": "«{name}» cancelado",
+  "@itemCancelled": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "tryAgainLater": "inténtalo más tarde",
+  "cancelFailed": "No se pudo cancelar: {error}",
+  "@cancelFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "noRemoteDownloads": "No hay descargas remotas",
+  "noRemoteDownloadsHint": "Toca el icono de arriba a la derecha y pega un enlace para descargarlo en tu nube",
+  "inProgress": "En curso",
+  "completedSize": "Completado · {size}",
+  "@completedSize": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "failedReason": "Error: {reason}",
+  "@failedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadTo": "Descargar en",
+  "chooseThisFolder": "Elegir esta carpeta",
+  "enterAtLeastOneLink": "Escribe al menos un enlace",
+  "remoteDownloadsAdded": "{count, plural, =1{1 descarga remota añadida} other{{count} descargas remotas añadidas}}. Te avisaremos al terminar",
+  "@remoteDownloadsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "remoteDownloadStarted": "Descarga remota iniciada en segundo plano; te avisaremos al terminar",
+  "remoteDownloadName": "Descarga remota «{name}»",
+  "@remoteDownloadName": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "createFailed": "No se pudo crear: {error}",
+  "@createFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "newRemoteDownload": "Nueva descarga remota",
+  "remoteDownloadDescription": "El servidor descarga los enlaces en tu nube; admite http, magnet, BT, etc.",
+  "downloadLinks": "Enlaces de descarga",
+  "downloadLinksHint": "Escribe los enlaces, uno por línea",
+  "change": "Cambiar",
+  "create": "Crear",
+  "createShare": "Compartir enlace",
+  "accessPassword": "Contraseña de acceso",
+  "accessPasswordHint": "Vacía para que sea público",
+  "playbackFailed": "No se pudo reproducir; revisa tu red y reintenta",
+  "audioLoadFailed": "No se pudo cargar el audio; revisa tu red y reintenta",
+  "notLoggedIn": "No has iniciado sesión",
+  "refreshTokenMissing": "Falta el token de renovación de la sesión",
+  "refreshTokenFailed": "No se pudo renovar la sesión",
+  "downloadInterruptedProgress": "Descarga interrumpida ({size} MB descargados; puedes reanudarla)",
+  "@downloadInterruptedProgress": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadInterrupted": "Descarga interrumpida",
+  "allFilesPermissionNeeded": "Activa «Acceso a todos los archivos» para guardar en /storage/emulated/0/cloudreve",
+  "cannotCreateAppFolder": "No se pudo crear la carpeta de descargas /storage/emulated/0/cloudreve",
+  "itemDownloadFailed": "Error al descargar «{name}»: {error}",
+  "@itemDownloadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "cannotCreateDownloadFolder": "No se pudo crear la carpeta de descargas",
+  "networkError": "Error de red",
+  "saveFileFailed": "No se pudo guardar el archivo",
+  "saveToSystemFolderFailed": "No se pudo guardar en la carpeta de descargas del sistema",
+  "sessionExpired": "La sesión caducó; vuelve a iniciar sesión",
+  "networkTimeout": "Se agotó el tiempo de espera",
+  "certificateFailed": "Falló la verificación del certificado",
+  "invalidServerResponse": "Respuesta no válida del servidor",
+  "connectionFailed": "No se pudo conectar",
+  "fileAlreadyExists": "Ya existe un archivo con ese nombre en el destino",
+  "alreadyLatestVersion": "Ya tienes la última versión (v{version})",
+  "@alreadyLatestVersion": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "checkUpdatesFailed": "No se pudieron buscar actualizaciones; inténtalo más tarde",
+  "newVersionFound": "Nueva versión v{version}",
+  "@newVersionFound": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "currentVersion": "Versión actual v{version}",
+  "@currentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "remindLater": "Más tarde",
+  "updateNow": "Actualizar",
+  "uploadInterruptedProgress": "Subida interrumpida ({size} MB subidos; puedes reanudarla)",
+  "@uploadInterruptedProgress": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "uploadInterrupted": "Subida interrumpida",
+  "uploadErrorProgress": "{error} ({sent}/{total} MB subidos; puedes reanudarla)",
+  "@uploadErrorProgress": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      },
+      "sent": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemUploadFailed": "Error al subir «{name}»: {error}",
+  "@itemUploadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "backgroundTask": "Tarea en segundo plano",
+  "taskCompleted": "{name}: completado",
+  "@taskCompleted": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "taskStatusUnknown": "{name}: estado desconocido; compruébalo más tarde",
+  "@taskStatusUnknown": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "taskFailed": "{name}: error",
+  "@taskFailed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "copyFailed": "No se pudo copiar: {error}",
+  "@copyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "moveFailed": "No se pudo mover: {error}",
+  "@moveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "itemsCopied": "{count, plural, =1{1 elemento copiado} other{{count} elementos copiados}}",
+  "@itemsCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsMoved": "{count, plural, =1{1 elemento movido} other{{count} elementos movidos}}",
+  "@itemsMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabDownloads": "Descargas",
+  "tabUploads": "Subidas"
+}

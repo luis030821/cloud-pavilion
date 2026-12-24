@@ -1,3 +1,4 @@
+import 'package:cloudpavilion/l10n/l10n.dart';
 /// 离线下载任务模型（服务器端 remote_download 任务）
 ///
 /// 数据来自 /api/v4/workflow 列表与创建接口返回的 TaskResponse：
@@ -82,34 +83,34 @@ class RemoteDownloadTaskModel {
       final seg = Uri.decodeComponent(idx < 0 ? raw : raw.substring(idx + 1));
       if (seg.isNotEmpty && seg != raw) return seg;
     }
-    return '离线下载任务';
+    return l10n.remoteDownloadTask;
   }
 
   /// 状态文案
   String get statusText {
     switch (status) {
       case 'queued':
-        return '排队中';
+        return l10n.statusQueued;
       case 'processing':
       case 'suspending':
         switch (phase) {
           case 'monitor':
-            return '下载中';
+            return l10n.statusDownloading;
           case 'transfer':
-            return '传输中';
+            return l10n.statusTransferring;
           case 'seeding':
-            return '做种中';
+            return l10n.statusSeeding;
           default:
-            return '处理中';
+            return l10n.statusProcessing;
         }
       case 'completed':
-        return '已完成';
+        return l10n.statusCompleted;
       case 'error':
-        return '失败';
+        return l10n.statusFailed;
       case 'canceled':
-        return '已取消';
+        return l10n.statusCancelled;
       default:
-        return '未知状态';
+        return l10n.statusUnknown;
     }
   }
 
@@ -118,7 +119,7 @@ class RemoteDownloadTaskModel {
     final m = (errorMessage ?? '').isNotEmpty
         ? errorMessage!
         : (error ?? '');
-    return m.isEmpty ? '未知错误' : m;
+    return m.isEmpty ? l10n.unknownError : m;
   }
 
   static int _intOf(dynamic v) {

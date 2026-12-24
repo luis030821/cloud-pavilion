@@ -9,6 +9,7 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 全局音频播放服务（单例）
 ///
@@ -197,7 +198,7 @@ class AudioPlayerService extends ChangeNotifier {
       await _player.seek(Duration.zero, index: index);
       if (!_player.playing) await _player.play();
     } catch (e) {
-      error = '播放失败，请检查网络后重试';
+      error = l10n.playbackFailed;
       notifyListeners();
     }
   }
@@ -343,7 +344,7 @@ class AudioPlayerService extends ChangeNotifier {
       _prefetchNextCover();
       _evictCacheIfNeeded();
     } catch (e) {
-      error = '音频加载失败，请检查网络后重试';
+      error = l10n.audioLoadFailed;
     } finally {
       loading = false;
       notifyListeners();

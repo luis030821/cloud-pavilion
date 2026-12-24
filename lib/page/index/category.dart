@@ -11,6 +11,7 @@ import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import '../../util/SpUtils.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 分类页：按文件类型快速筛选（图片 / 视频 / 音乐 / 文档）
 class CategoryPage extends StatefulWidget {
@@ -22,25 +23,25 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage>
     with AutomaticKeepAliveClientMixin {
-  static const List<_CategoryItem> _items = [
+  static List<_CategoryItem> get _items => [
     _CategoryItem(
         cat: 'image',
-        title: '图片',
+        title: l10n.images,
         desc: 'png · jpg · webp · gif',
         type: FileType.IMAGE),
     _CategoryItem(
         cat: 'video',
-        title: '视频',
+        title: l10n.videos,
         desc: 'mp4 · mkv · mov',
         type: FileType.VIDEO),
     _CategoryItem(
         cat: 'audio',
-        title: '音乐',
+        title: l10n.music,
         desc: 'mp3 · wav · flac',
         type: FileType.AUDIO),
     _CategoryItem(
         cat: 'document',
-        title: '文档',
+        title: l10n.documents,
         desc: 'pdf · doc · txt · md',
         type: FileType.DOC),
   ];
@@ -89,8 +90,8 @@ class _CategoryPageState extends State<CategoryPage>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: PageHeader(
-              title: '分类',
-              subtitle: '按文件类型快速筛选',
+              title: l10n.tabCategories,
+              subtitle: l10n.categoriesSubtitle,
               actions: [
                 // 视图切换：当前为网格时显示列表图标，反之显示网格图标（与存储页一致）
                 IconTile(
@@ -357,7 +358,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
       // 会误以为分类下确实没内容
       if (showLoading) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('加载失败：${errorText(e, '请下拉刷新重试')}'));
+            .showSnackBar(appSnack(l10n.loadFailed(errorText(e, l10n.pullToRetry))));
       }
     }
   }
@@ -385,7 +386,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('加载更多失败，请重试'));
+            .showSnackBar(appSnack(l10n.loadMoreFailedRetry));
       }
     } finally {
       _loadingMore = false;
@@ -445,7 +446,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                         icon: Icons.close,
                         onTap: exitSelection,
                       ),
-                      title: '已选 ${selected.length} 项',
+                      title: l10n.selectedCount(selected.length),
                       actions: [
                         TextButton(
                           onPressed: () => selectAll(_items),
@@ -454,7 +455,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                             textStyle: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w600),
                           ),
-                          child: const Text('全选'),
+                          child: Text(l10n.selectAll),
                         ),
                       ],
                     )
@@ -480,10 +481,10 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _items.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.folder_off_outlined,
-                        title: '暂无文件',
-                        subtitle: '当前分类下还没有文件',
+                        title: l10n.noFiles,
+                        subtitle: l10n.noFilesInCategory,
                       )
                     : RefreshIndicator(
                         onRefresh: () =>
@@ -498,14 +499,14 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                                 padding: EdgeInsets.fromLTRB(
                                     pagePad, 16, pagePad, 6),
                                 child: SectionHeader(
-                                  title: '全部文件',
+                                  title: l10n.allFiles,
                                   count: '${_items.length}',
                                   trailing: SortChip(
-                                    options: const [
-                                      SortOption('', '默认排序'),
-                                      SortOption('name', '按名称'),
-                                      SortOption('size', '按大小'),
-                                      SortOption('updated_at', '按修改时间'),
+                                    options: [
+                                      SortOption('', l10n.sortDefault),
+                                      SortOption('name', l10n.sortByName),
+                                      SortOption('size', l10n.sortBySize),
+                                      SortOption('updated_at', l10n.sortByModified),
                                     ],
                                     value: _orderBy,
                                     direction: _orderDirection,

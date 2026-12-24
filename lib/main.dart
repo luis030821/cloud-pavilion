@@ -18,6 +18,8 @@ import 'package:cloudpavilion/page/login/login.dart';
 import 'package:cloudpavilion/page/login/users.dart';
 import 'package:cloudpavilion/handler/AppExceptionHandle.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/l10n/generated/app_localizations.dart';
 
 void main() {
   // 首次 ensureInitialized 须与应用根 Widget 的 runApp 处于同一 zone，
@@ -27,13 +29,15 @@ void main() {
 
 /// 异步启动流程：初始化各插件/本地状态后返回要 runApp 的根 Widget。
 Future<Widget> bootstrap() async {
+  // 先恢复界面语言：后续初始化（如通知渠道名）会用到文案
+  await LocaleController.load();
   // 音频后台播放：注册系统媒体通知栏（Android 前台服务 / iOS 后台音频），
   // 通知栏按钮由 ReveAudioHandler 自定义（仅上一曲/播放暂停/下一曲）
   ReveAudioHandler.instance = (await AudioService.init(
     builder: () => ReveAudioHandler(),
     config: AudioServiceConfig(
       androidNotificationChannelId: 'com.cloudpavilion.app.audio',
-      androidNotificationChannelName: '音乐播放',
+      androidNotificationChannelName: l10n.musicPlayback,
       androidNotificationOngoing: true,
     ),
   )) as ReveAudioHandler;
@@ -78,7 +82,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // 否则未捕获异常会被 AppExceptionHandle 兜底成「系统错误」toast）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemChrome.setApplicationSwitcherDescription(
-              const ApplicationSwitcherDescription(label: '云阁'))
+              ApplicationSwitcherDescription(label: l10n.appName))
           .catchError((Object _) {
         // 平台错误忽略，不影响使用
       });
@@ -89,11 +93,25 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       if (mounted) setState(() {});
     });
     ThemeController.mode.addListener(_onThemeChanged);
+    LocaleController.messages.addListener(_onLanguageChanged);
   }
 
   void _onThemeChanged() {
     if (mounted) setState(() => _mode = ThemeController.mode.value);
   }
+
+  /// 文案取自全局 l10n，不经 InheritedWidget，故需主动重建整棵树（保留页面状态）
+  void _onLanguageChanged() {
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    if (mounted) rebuild(context as Element);
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => LocaleController.refresh();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -107,6 +125,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ThemeController.mode.removeListener(_onThemeChanged);
+    LocaleController.messages.removeListener(_onLanguageChanged);
     super.dispose();
   }
 
@@ -116,10 +135,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       toastBuilder: (String msg) => CustomToast(msg),
     );
     return MaterialApp(
-      title: '云阁',
+      title: l10n.appName,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _mode,
+      locale: Locale(l10n.localeName),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       initialRoute: widget.isLogin ? "/" : "/home",
       routes: {
         // 根路由走登录态守卫：未登录时强制显示登录页

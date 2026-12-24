@@ -11,6 +11,7 @@ import 'ErrorText.dart';
 import 'AppCache.dart';
 import 'SpUtils.dart';
 import 'DownloadForegroundService.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 本地下载任务管理器（全局单例）
 /// 任务增删 / 状态变化时通知监听者；进度高频回调时进行节流通知
@@ -131,9 +132,9 @@ class DownloadManager extends ChangeNotifier {
               t.progress = t.downloaded / t.totalSize;
             }
             final mb = (t.downloaded / 1024 / 1024).toStringAsFixed(1);
-            t.error = '下载中断（已下载 $mb MB，可继续）';
+            t.error = l10n.downloadInterruptedProgress(mb);
           } else {
-            t.error = '下载已中断';
+            t.error = l10n.downloadInterrupted;
           }
         }
         tasks.add(t);
@@ -211,9 +212,9 @@ class DownloadManager extends ChangeNotifier {
     }
     if (res != null && res['needPermission'] == true) {
       throw _StoragePermissionException(
-          '需要开启「所有文件访问」权限才能保存到 /storage/emulated/0/cloudreve');
+          l10n.allFilesPermissionNeeded);
     }
-    throw Exception('无法创建下载目录 /storage/emulated/0/cloudreve');
+    throw Exception(l10n.cannotCreateAppFolder);
   }
 
   /// 系统下载目录模式的临时下载目录（完成后转入系统 Download）
@@ -329,10 +330,10 @@ class DownloadManager extends ChangeNotifier {
       _tokens.remove(task);
       if (e is _StoragePermissionException) {
         _downloadsChannel.invokeMethod('openAllFilesAccess');
-        SmartDialog.showToast('下载「${task.name}」失败：${e.message}');
+        SmartDialog.showToast(l10n.itemDownloadFailed(task.name, e.message));
       } else {
         SmartDialog.showToast(
-            '下载「${task.name}」失败：${errorText(e, '无法创建下载目录')}');
+            l10n.itemDownloadFailed(task.name, errorText(e, l10n.cannotCreateDownloadFolder)));
       }
       _notifyImmediate();
       return;
@@ -374,14 +375,14 @@ class DownloadManager extends ChangeNotifier {
         task.status = DownloadStatus.paused;
       } else {
         task.status = DownloadStatus.failed;
-        task.error = errorText(e, '网络错误');
-        SmartDialog.showToast('下载「${task.name}」失败：${task.error}');
+        task.error = errorText(e, l10n.networkError);
+        SmartDialog.showToast(l10n.itemDownloadFailed(task.name, task.error ?? l10n.unknownError));
       }
       _notifyImmediate();
     } catch (e) {
       task.status = DownloadStatus.failed;
-      task.error = errorText(e, '保存文件失败');
-      SmartDialog.showToast('下载「${task.name}」失败：${task.error}');
+      task.error = errorText(e, l10n.saveFileFailed);
+      SmartDialog.showToast(l10n.itemDownloadFailed(task.name, task.error ?? l10n.unknownError));
       // 转入系统下载目录失败：清理临时文件
       if (systemDownloads) {
         final tmp = File(workingPath);
@@ -467,7 +468,7 @@ class DownloadManager extends ChangeNotifier {
       {'fileName': name, 'sourcePath': tempPath},
     );
     if (path == null || path.isEmpty) {
-      throw Exception('保存到系统下载目录失败');
+      throw Exception(l10n.saveToSystemFolderFailed);
     }
     return path;
   }

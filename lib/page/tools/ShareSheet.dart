@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 分享参数（有效期 / 访问密码 / 下载后自动过期）
 class ShareParams {
@@ -23,7 +24,7 @@ Future<ShareParams?> showShareDialog(BuildContext context, String fileName) {
       return StatefulBuilder(
         builder: (ctx, setState) => AppDialogCard(
           header: Text(
-            '创建分享',
+            l10n.createShare,
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -64,27 +65,27 @@ Future<ShareParams?> showShareDialog(BuildContext context, String fileName) {
                 const SizedBox(height: 14),
                 DropdownButtonFormField<int?>(
                   initialValue: null,
-                  decoration: appFieldDecoration('有效期', hint: '永久有效'),
-                  items: const [
-                    DropdownMenuItem<int?>(value: null, child: Text('永久')),
-                    DropdownMenuItem<int?>(value: 86400, child: Text('1 天')),
+                  decoration: appFieldDecoration(l10n.expiry, hint: l10n.shareNoExpiry),
+                  items: [
+                    DropdownMenuItem<int?>(value: null, child: Text(l10n.expiryNever)),
+                    DropdownMenuItem<int?>(value: 86400, child: Text(l10n.expiryOneDay)),
                     DropdownMenuItem<int?>(
-                        value: 604800, child: Text('7 天')),
+                        value: 604800, child: Text(l10n.expirySevenDays)),
                     DropdownMenuItem<int?>(
-                        value: 2592000, child: Text('30 天')),
+                        value: 2592000, child: Text(l10n.expiryThirtyDays)),
                   ],
                   onChanged: (v) => setState(() => expireSeconds = v),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: passwordController,
-                  decoration: appFieldDecoration('访问密码', hint: '留空为公开分享'),
+                  decoration: appFieldDecoration(l10n.accessPassword, hint: l10n.accessPasswordHint),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: Text('下载后自动过期',
+                      child: Text(l10n.expireAfterDownloads,
                           style: TextStyle(
                               fontSize: 14, color: AppColors.ink)),
                     ),
@@ -100,7 +101,7 @@ Future<ShareParams?> showShareDialog(BuildContext context, String fileName) {
                   TextField(
                     controller: remainController,
                     keyboardType: TextInputType.number,
-                    decoration: appFieldDecoration('下载次数', hint: '达到次数后失效'),
+                    decoration: appFieldDecoration(l10n.downloadLimit, hint: l10n.downloadLimitHint),
                   ),
                 ],
               ],
@@ -108,11 +109,11 @@ Future<ShareParams?> showShareDialog(BuildContext context, String fileName) {
           ),
           actions: [
             AppDialogButton(
-              label: '取消',
+              label: l10n.cancel,
               onPressed: () => Navigator.pop(ctx),
             ),
             AppDialogButton(
-              label: '创建',
+              label: l10n.create,
               primary: true,
               onPressed: () => Navigator.pop(
                 ctx,

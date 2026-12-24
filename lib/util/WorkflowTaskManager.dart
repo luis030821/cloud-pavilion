@@ -7,6 +7,7 @@ import 'package:cloudpavilion/api/WorkflowApi.dart';
 import 'package:cloudpavilion/page/tools/customToast.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 服务器端后台任务跟踪器（压缩 / 解压等，全局单例）
 ///
@@ -147,12 +148,12 @@ class WorkflowTaskManager extends ChangeNotifier {
     _persist();
     // 列表缓存失效：压缩包 / 解压结果出现后重新拉取
     FileApi.invalidateListCache();
-    final label = desc.isEmpty ? '后台任务' : desc;
+    final label = desc.isEmpty ? l10n.backgroundTask : desc;
     final msg = ok
-        ? '$label 已完成'
+        ? l10n.taskCompleted(label)
         : unknown
-            ? '$label 状态未知，请稍后查看'
-            : '$label 失败';
+            ? l10n.taskStatusUnknown(label)
+            : l10n.taskFailed(label);
     // 成功浅绿 / 失败浅红 / 状态未知浅黄
     final type = ok
         ? ToastType.success

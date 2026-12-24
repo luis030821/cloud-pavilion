@@ -99,6 +99,10 @@ class DownloadForegroundService : Service() {
         stopSelf()
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase.withAppLocale())
+    }
+
     override fun onDestroy() {
         wakeLock?.let { if (it.isHeld) it.release() }
         running = false
@@ -110,7 +114,7 @@ class DownloadForegroundService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "下载进度",
+            getString(R.string.download_channel),
             NotificationManager.IMPORTANCE_LOW
         ).apply { setShowBadge(false) }
         manager.createNotificationChannel(channel)
@@ -131,11 +135,11 @@ class DownloadForegroundService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (file.isEmpty()) "$count 个任务下载中"
-            else "$count 个任务 · ${percent}% · $file"
+        val text = if (file.isEmpty()) getString(R.string.download_running, count)
+            else getString(R.string.transfer_progress, count, percent, file)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("云阁 · 正在下载")
+            .setContentTitle(getString(R.string.download_title))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

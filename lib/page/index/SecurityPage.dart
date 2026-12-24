@@ -10,6 +10,7 @@ import 'package:cloudpavilion/util/AuthState.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 隐私和安全页
 /// - 密码管理：重设密码
@@ -65,11 +66,11 @@ class _SecurityPageState extends State<SecurityPage> {
   /// 重设密码
   Future<void> _changePassword() async {
     if (_newPwd.text.length < 6) {
-      _toast('新密码至少 6 位');
+      _toast(l10n.passwordTooShort);
       return;
     }
     if (_newPwd.text != _confirmPwd.text) {
-      _toast('两次输入的新密码不一致');
+      _toast(l10n.passwordMismatch);
       return;
     }
     setState(() => _changingPwd = true);
@@ -105,11 +106,11 @@ class _SecurityPageState extends State<SecurityPage> {
       _currentPwd.clear();
       _newPwd.clear();
       _confirmPwd.clear();
-      _toast('密码修改成功，请重新登录');
+      _toast(l10n.passwordChanged);
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
     } catch (e) {
       final msg = e.toString().replaceAll('Exception: ', '');
-      _toast('密码修改失败：$msg');
+      _toast(l10n.passwordChangeFailed(msg));
     } finally {
       if (mounted) setState(() => _changingPwd = false);
     }
@@ -126,7 +127,7 @@ class _SecurityPageState extends State<SecurityPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: PageHeader(
-              title: '隐私和安全',
+              title: l10n.privacySecurity,
               secondary: true,
               leading: IconTile(
                 icon: Icons.arrow_back_ios_new,
@@ -156,7 +157,7 @@ class _SecurityPageState extends State<SecurityPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('密码管理',
+        Text(l10n.passwordSection,
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -166,17 +167,17 @@ class _SecurityPageState extends State<SecurityPage> {
           children: [
             _PasswordField(
               controller: _currentPwd,
-              hint: '当前密码',
+              hint: l10n.currentPassword,
               icon: Icons.lock_outline,
             ),
             _PasswordField(
               controller: _newPwd,
-              hint: '新密码（至少 6 位）',
+              hint: l10n.newPasswordHint,
               icon: Icons.password_rounded,
             ),
             _PasswordField(
               controller: _confirmPwd,
-              hint: '确认新密码',
+              hint: l10n.confirmNewPassword,
               icon: Icons.verified_user_outlined,
             ),
             // 按钮区与输入区用分隔线隔开，留白更舒适
@@ -188,7 +189,7 @@ class _SecurityPageState extends State<SecurityPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: PillButton(
-                  label: _changingPwd ? '保存中…' : '保存新密码',
+                  label: _changingPwd ? l10n.saving : l10n.saveNewPassword,
                   onPressed: _changingPwd ? null : _changePassword,
                 ),
               ),
@@ -204,7 +205,7 @@ class _SecurityPageState extends State<SecurityPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('指纹保护',
+        Text(l10n.fingerprintProtection,
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -232,7 +233,7 @@ class _SecurityPageState extends State<SecurityPage> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text('账户切换需指纹验证',
+                    child: Text(l10n.fingerprintForSwitch,
                         style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w500,
@@ -253,7 +254,7 @@ class _SecurityPageState extends State<SecurityPage> {
           ],
         ),
         const SizedBox(height: 8),
-        Text('开启后，在「账户管理」中切换账号需先通过指纹验证，防止他人直接代登本机已保存的账号',
+        Text(l10n.fingerprintDescription,
             style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
       ],
     );

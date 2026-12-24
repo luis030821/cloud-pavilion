@@ -6,6 +6,7 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/unlockDelete.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 回收站管理页
 class TrashPage extends StatefulWidget {
@@ -95,19 +96,19 @@ class _TrashPageState extends State<TrashPage> {
       // 网络 / 业务失败：明确提示，避免「已恢复」但实际未恢复
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('恢复失败：${errorText(e, '未知错误')}'));
+          .showSnackBar(appSnack(l10n.restoreFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _load(showLoading: false, useCache: false);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已恢复「${obj.name}」'));
+        .showSnackBar(appSnack(l10n.itemRestored(obj.name)));
   }
 
   /// 彻底删除
   Future<void> _deleteForever(FileItemModel obj) async {
-    final confirmed = await _confirm('彻底删除',
-        '确定永久删除「${obj.name}」吗？此操作不可恢复');
+    final confirmed = await _confirm(l10n.deleteForever,
+        l10n.deleteForeverConfirm(obj.name));
     if (confirmed != true) return;
     if (!mounted) return;
     final ok = await deleteWithUnlock(context, [obj.path], skipSoftDelete: true);
@@ -115,14 +116,14 @@ class _TrashPageState extends State<TrashPage> {
     _load(showLoading: false, useCache: false);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack('已永久删除「${obj.name}」'));
+        .showSnackBar(appSnack(l10n.itemDeletedForever(obj.name)));
   }
 
   /// 一键清空
   Future<void> _emptyTrash() async {
     if (_items.isEmpty) return;
-    final confirmed = await _confirm('清空回收站',
-        '确定永久删除回收站中的全部 ${_items.length} 项吗？此操作不可恢复');
+    final confirmed = await _confirm(l10n.emptyTrash,
+        l10n.emptyTrashConfirm(_items.length));
     if (confirmed != true) return;
     if (!mounted) return;
     final ok = await deleteWithUnlock(
@@ -131,7 +132,7 @@ class _TrashPageState extends State<TrashPage> {
     if (!ok || !mounted) return;
     _load(showLoading: false, useCache: false);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(appSnack('已清空回收站'));
+    ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.trashEmptied));
   }
 
   Future<bool?> _confirm(String title, String content) {
@@ -154,7 +155,7 @@ class _TrashPageState extends State<TrashPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: PageHeader(
-              title: '回收站',
+              title: l10n.trash,
               secondary: true,
               leading: IconTile(
                 icon: Icons.arrow_back_ios_new,
@@ -168,7 +169,7 @@ class _TrashPageState extends State<TrashPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Text(
-                      '清空',
+                      l10n.emptyAction,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -187,14 +188,14 @@ class _TrashPageState extends State<TrashPage> {
             Padding(
               padding: EdgeInsets.fromLTRB(pagePad, 0, pagePad, 6),
               child: SectionHeader(
-                title: '全部文件',
+                title: l10n.allFiles,
                 count: '${_items.length}',
                 trailing: SortChip(
-                  options: const [
-                    SortOption('', '默认排序'),
-                    SortOption('name', '按名称'),
-                    SortOption('size', '按大小'),
-                    SortOption('updated_at', '按删除时间'),
+                  options: [
+                    SortOption('', l10n.sortDefault),
+                    SortOption('name', l10n.sortByName),
+                    SortOption('size', l10n.sortBySize),
+                    SortOption('updated_at', l10n.sortByDeleted),
                   ],
                   value: _orderBy,
                   direction: _orderDirection,
@@ -214,10 +215,10 @@ class _TrashPageState extends State<TrashPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _items.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.delete_outline,
-                        title: '回收站为空',
-                        subtitle: '删除的文件会先进入这里，30 天后自动清除',
+                        title: l10n.trashIsEmpty,
+                        subtitle: l10n.trashIsEmptyHint,
                       )
                     : RefreshIndicator(
                         onRefresh: _load,

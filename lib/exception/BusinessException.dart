@@ -1,3 +1,4 @@
+import 'package:cloudpavilion/l10n/l10n.dart';
 /// 响应业务码非 0 的统一异常（`DioUtil.request` 校验业务码时抛出）。
 /// 携带服务端 code / msg / data，便于调用方按业务码分支处理（如锁冲突 40073）。
 class BusinessException implements Exception {
@@ -7,7 +8,7 @@ class BusinessException implements Exception {
   BusinessException(this.code, this.message, this.data);
 
   @override
-  String toString() => message ?? '请求失败 (code: $code)';
+  String toString() => message ?? l10n.requestFailedCode(code);
 
   /// 解析响应 body：非 0 业务码（[checkCode] 开启时）返回对应异常，否则返回 null。
   /// 纯函数，便于单元测试统一业务码校验逻辑。

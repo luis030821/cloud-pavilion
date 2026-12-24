@@ -10,6 +10,7 @@ import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 离线下载页：查看服务器后台离线下载任务（进行中 + 已完成）
 ///
@@ -68,7 +69,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
       setState(() => _loading = false);
       if (first) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack('加载失败，请下拉刷新重试'));
+            .showSnackBar(appSnack(l10n.loadFailedPullToRetry));
       }
     }
     _schedulePoll();
@@ -96,9 +97,9 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
   Future<void> _cancel(RemoteDownloadTaskModel task) async {
     final ok = await showAppConfirm(
       context: context,
-      title: '取消下载',
-      content: '确定取消「${task.displayName}」的离线下载吗？',
-      confirmText: '取消下载',
+      title: l10n.cancelDownload,
+      content: l10n.cancelRemoteDownloadConfirm(task.displayName),
+      confirmText: l10n.cancelDownload,
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -106,11 +107,11 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
       await WorkflowApi.cancelRemoteDownload(task.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('已取消「${task.displayName}」'));
+          .showSnackBar(appSnack(l10n.itemCancelled(task.displayName)));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('取消失败：${errorText(e, '请稍后重试')}'));
+          .showSnackBar(appSnack(l10n.cancelFailed(errorText(e, l10n.tryAgainLater))));
     }
     _load();
   }
@@ -132,7 +133,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
                 compact: true,
                 onTap: () => Navigator.pop(context),
               ),
-              title: '离线下载',
+              title: l10n.remoteDownload,
               secondary: true,
               actions: [
                 IconTile(icon: Icons.add_link, onTap: _create),
@@ -159,12 +160,12 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
           : _active.isEmpty && _finished.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
+                  children: [
                     SizedBox(height: 60),
                     EmptyState(
                       icon: Icons.download_for_offline_outlined,
-                      title: '暂无离线下载任务',
-                      subtitle: '点击右上角「新建」按钮，粘贴链接即可下载到云盘',
+                      title: l10n.noRemoteDownloads,
+                      subtitle: l10n.noRemoteDownloadsHint,
                     ),
                   ],
                 )
@@ -174,7 +175,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
                   children: [
                     if (_active.isNotEmpty) ...[
                       SectionHeader(
-                        title: '进行中',
+                        title: l10n.inProgress,
                         count: '${_active.length}',
                       ),
                       const SizedBox(height: 2),
@@ -185,7 +186,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
                       const SizedBox(height: 14),
                     if (_finished.isNotEmpty) ...[
                       SectionHeader(
-                        title: '已完成',
+                        title: l10n.statusCompleted,
                         count: '${_finished.length}',
                       ),
                       const SizedBox(height: 2),
@@ -336,10 +337,10 @@ class _FinishedRow extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   canceled
-                      ? '已取消'
+                      ? l10n.statusCancelled
                       : ok
-                          ? '已完成 · ${formatBytes(task.total)}'
-                          : '失败：${task.failReason}',
+                          ? l10n.completedSize(formatBytes(task.total))
+                          : l10n.failedReason(task.failReason),
                   style: TextStyle(fontSize: 12, color: color),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -401,7 +402,7 @@ Future<bool> showCreateRemoteDownloadDialog(
 
 /// 离线下载 URI → 可读路径（根目录显示「我的存储」）
 String _friendlyPath(String uri) {
-  if (uri == FileApi.myRootUri) return '我的存储';
+  if (uri == FileApi.myRootUri) return l10n.myFiles;
   const prefix = '${FileApi.myRootUri}/';
   final sub = uri.startsWith(prefix) ? uri.substring(prefix.length) : uri;
   return sub.split('/').map(Uri.decodeComponent).join(' / ');
@@ -441,8 +442,8 @@ class _CreateRemoteDownloadDialogState
       context,
       startUri: _dst,
       allowCopy: false,
-      title: '下载到',
-      confirmLabel: '选择此目录',
+      title: l10n.downloadTo,
+      confirmLabel: l10n.chooseThisFolder,
     );
     if (pick != null && mounted) setState(() => _dst = pick.uri);
   }
@@ -455,7 +456,7 @@ class _CreateRemoteDownloadDialogState
         .toList();
     if (urls.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('请输入至少一个下载链接'));
+          .showSnackBar(appSnack(l10n.enterAtLeastOneLink));
       return;
     }
     setState(() => _creating = true);
@@ -466,8 +467,8 @@ class _CreateRemoteDownloadDialogState
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
       messenger.showSnackBar(appSnack(urls.length > 1
-          ? '已添加 ${urls.length} 个离线下载任务，后台处理中，完成后将通知你'
-          : '已创建离线下载任务，后台处理中，完成后将通知你'));
+          ? l10n.remoteDownloadsAdded(urls.length)
+          : l10n.remoteDownloadStarted));
       // 跟踪任务：完成 / 失败时全局 toast 通知（带任务名，便于区分）
       for (final t in tasks) {
         final m = t is Map ? t : const <String, dynamic>{};
@@ -476,7 +477,7 @@ class _CreateRemoteDownloadDialogState
           final name = RemoteDownloadTaskModel.fromJson(
             Map<String, dynamic>.from(m),
           ).displayName;
-          WorkflowTaskManager.instance.track(id, '离线下载「$name」');
+          WorkflowTaskManager.instance.track(id, l10n.remoteDownloadName(name));
         }
       }
       // 新文件出现在目标目录，失效列表缓存
@@ -485,7 +486,7 @@ class _CreateRemoteDownloadDialogState
       if (!mounted) return;
       setState(() => _creating = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack('创建失败：${errorText(e, '请稍后重试')}'));
+          .showSnackBar(appSnack(l10n.createFailed(errorText(e, l10n.tryAgainLater))));
     }
   }
 
@@ -496,7 +497,7 @@ class _CreateRemoteDownloadDialogState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '新建离线下载',
+            l10n.newRemoteDownload,
             style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -504,7 +505,7 @@ class _CreateRemoteDownloadDialogState
           ),
           const SizedBox(height: 5),
           Text(
-            '服务器后台下载链接到云盘，支持 http / 磁力 / BT 等',
+            l10n.remoteDownloadDescription,
             style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
           ),
         ],
@@ -518,8 +519,8 @@ class _CreateRemoteDownloadDialogState
             maxLines: 4,
             minLines: 3,
             decoration: appFieldDecoration(
-              '下载链接',
-              hint: '输入下载链接，每行一个',
+              l10n.downloadLinks,
+              hint: l10n.downloadLinksHint,
             ),
           ),
           const SizedBox(height: 12),
@@ -549,7 +550,7 @@ class _CreateRemoteDownloadDialogState
                     ),
                   ),
                   Text(
-                    '更换',
+                    l10n.change,
                     style: TextStyle(
                         fontSize: 12.5,
                         color: AppColors.primary,
@@ -563,11 +564,11 @@ class _CreateRemoteDownloadDialogState
       ),
       actions: [
         AppDialogButton(
-          label: '取消',
+          label: l10n.cancel,
           onPressed: () => Navigator.pop(context),
         ),
         AppDialogButton(
-          label: '创建',
+          label: l10n.create,
           primary: true,
           onPressed: _creating ? null : _submit,
         ),

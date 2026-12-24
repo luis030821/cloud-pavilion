@@ -1,0 +1,7 @@
+# 新增语言：在 lib/l10n 下添加 app_<语言代码>.arb（含 languageName），其余自动生成。
+arb-dir: lib/l10n
+template-arb-file: app_es.arb
+output-dir: lib/l10n/generated
+output-localization-file: app_localizations.dart
+preferred-supported-locales: [es]
+nullable-getter: false

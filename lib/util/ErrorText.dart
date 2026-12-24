@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:cloudpavilion/exception/BusinessException.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 将异常转为简短的中文错误文本，用于上传 / 下载失败与全局异常提示。
 ///
@@ -9,14 +10,14 @@ String errorText(Object e, String fallback) {
   if (e is BusinessException) {
     // 非 0 业务码：服务端 msg 优先，缺失时用 code 兜底
     final m = e.message?.trim() ?? '';
-    return m.isEmpty ? '请求失败 (code: ${e.code})' : _localizeServerMsg(m);
+    return m.isEmpty ? l10n.requestFailedCode(e.code) : _localizeServerMsg(m);
   }
   if (e is DioException) {
     final resp = e.response;
     if (resp != null) {
       // 业务码 401 由拦截器转成 DioException 抛出，提示语面向用户更准确
       final body = resp.data;
-      if (body is Map && body['code'] == 401) return '登录已过期，请重新登录';
+      if (body is Map && body['code'] == 401) return l10n.sessionExpired;
       if (body is Map &&
           body['msg'] != null &&
           body['msg'].toString().isNotEmpty) {
@@ -25,24 +26,24 @@ String errorText(Object e, String fallback) {
       if (body is String && body.isNotEmpty) {
         return _localizeServerMsg(body);
       }
-      return '请求失败 (${resp.statusCode})';
+      return l10n.requestFailedStatus('${resp.statusCode}');
     }
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:
-        return '网络超时';
+        return l10n.networkTimeout;
       case DioExceptionType.badCertificate:
-        return '证书校验失败';
+        return l10n.certificateFailed;
       case DioExceptionType.badResponse:
-        return '服务器响应异常';
+        return l10n.invalidServerResponse;
       case DioExceptionType.connectionError:
-        return '网络连接失败';
+        return l10n.connectionFailed;
       case DioExceptionType.cancel:
-        return '已取消';
+        return l10n.statusCancelled;
       case DioExceptionType.unknown:
-        return '网络错误';
+        return l10n.networkError;
     }
   }
   if (e is FormatException) {
@@ -73,7 +74,7 @@ String _localizeServerMsg(String m) {
       lower.contains('name existed') ||
       lower.contains('already exist') ||
       lower.contains('duplicate')) {
-    return '目标位置已存在同名文件';
+    return l10n.fileAlreadyExists;
   }
   return m;
 }

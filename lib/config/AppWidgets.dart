@@ -10,6 +10,7 @@ import '../enums/FileType.dart';
 import '../model/FileItemModel.dart';
 import '../util/ErrorText.dart';
 import 'AppTheme.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 页面水平留白
 const double pagePad = 18;
@@ -620,7 +621,7 @@ class _CapacityCardState extends State<CapacityCard>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '已使用',
+                      l10n.used,
                       style: TextStyle(fontSize: 10, color: AppColors.ink3),
                     ),
                   ],
@@ -636,20 +637,20 @@ class _CapacityCardState extends State<CapacityCard>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  '存储空间',
+                  l10n.storageSpace,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink,
                   ),
                 ),
-                _StatRow(label: '已用空间', value: formatBytes(widget.usedBytes)),
-                _StatRow(label: '总容量', value: formatBytes(widget.totalBytes)),
-                _StatRow(label: '剩余空间', value: formatBytes(remaining)),
+                _StatRow(label: l10n.usedSpace, value: formatBytes(widget.usedBytes)),
+                _StatRow(label: l10n.totalCapacity, value: formatBytes(widget.totalBytes)),
+                _StatRow(label: l10n.freeSpace, value: formatBytes(remaining)),
                 if (updatedAt.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '更新于 $updatedAt',
+                    l10n.updatedAt(updatedAt),
                     style: TextStyle(fontSize: 10.5, color: AppColors.ink3),
                   ),
                 ],
@@ -915,8 +916,8 @@ Future<bool> showAppConfirm({
   required BuildContext context,
   required String title,
   required String content,
-  String cancelText = '取消',
-  String confirmText = '确定',
+  String? cancelText,
+  String? confirmText,
   bool danger = false,
 }) async {
   final ok = await showDialog<bool>(
@@ -940,11 +941,11 @@ Future<bool> showAppConfirm({
       ),
       actions: [
         AppDialogButton(
-          label: cancelText,
+          label: cancelText ?? l10n.cancel,
           onPressed: () => Navigator.pop(ctx, false),
         ),
         AppDialogButton(
-          label: confirmText,
+          label: confirmText ?? l10n.ok,
           primary: true,
           danger: danger,
           onPressed: () => Navigator.pop(ctx, true),
@@ -967,7 +968,8 @@ Future<String?> showAppInput({
   String? hint,
   String? initial,
   bool autofocus = true,
-  String confirmText = '确定',
+  String? confirmText,
+  TextInputType? keyboardType,
 }) {
   return showDialog<String>(
     context: context,
@@ -977,7 +979,8 @@ Future<String?> showAppInput({
       hint: hint,
       initial: initial,
       autofocus: autofocus,
-      confirmText: confirmText,
+      confirmText: confirmText ?? l10n.ok,
+      keyboardType: keyboardType,
     ),
   );
 }
@@ -990,14 +993,16 @@ class _AppInputDialog extends StatefulWidget {
   final String? initial;
   final bool autofocus;
   final String confirmText;
+  final TextInputType? keyboardType;
 
-  const _AppInputDialog({
+  _AppInputDialog({
     required this.title,
     this.label = '',
     this.hint,
     this.initial,
     this.autofocus = true,
-    this.confirmText = '确定',
+    required this.confirmText,
+    this.keyboardType,
   });
 
   @override
@@ -1037,12 +1042,13 @@ class _AppInputDialogState extends State<_AppInputDialog> {
       content: TextField(
         controller: _controller,
         autofocus: widget.autofocus,
+        keyboardType: widget.keyboardType,
         decoration: appFieldDecoration(widget.label, hint: widget.hint),
         onSubmitted: (_) => _submit(),
       ),
       actions: [
         AppDialogButton(
-          label: '取消',
+          label: l10n.cancel,
           onPressed: () => Navigator.pop(context),
         ),
         AppDialogButton(
@@ -1352,7 +1358,7 @@ class SortChip extends StatelessWidget {
                 const SizedBox(height: 12),
                 const SheetHandle(),
                 const SizedBox(height: 16),
-                Text('排序方式',
+                Text(l10n.sortBy,
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -1375,7 +1381,7 @@ class SortChip extends StatelessWidget {
                 if (enableDirection && value.isNotEmpty)
                   ListTile(
                     title: Text(
-                        direction == 'desc' ? '切换为升序' : '切换为降序',
+                        direction == 'desc' ? l10n.switchToAscending : l10n.switchToDescending,
                         style: const TextStyle(fontSize: 14)),
                     trailing: Text(
                         direction == 'desc' ? '↓' : '↑',
@@ -1582,7 +1588,7 @@ class _FileDetailSheetState extends State<_FileDetailSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = errorText(e, '获取详情失败');
+        _error = errorText(e, l10n.loadDetailsFailed);
         _loading = false;
       });
     }
@@ -1663,12 +1669,12 @@ class _FileDetailSheetState extends State<_FileDetailSheet> {
         ? widget.name.split('.').last.toUpperCase()
         : '';
     final rows = <(String, String)>[
-      ('类型', isDir ? '文件夹' : (ext.isNotEmpty ? '$ext 文件' : '文件')),
-      ('大小', formatBytes((info['size'] ?? 0) as int)),
-      ('创建时间', _formatTime(info['created_at'])),
-      ('修改时间', _formatTime(info['updated_at'])),
-      ('路径', info['path']?.toString() ?? widget.uri),
-      ('共享状态', info['shared'] == true ? '已分享' : '未分享'),
+      (l10n.type, isDir ? l10n.folder : (ext.isNotEmpty ? l10n.fileOfType(ext) : l10n.file)),
+      (l10n.size, formatBytes((info['size'] ?? 0) as int)),
+      (l10n.createdTime, _formatTime(info['created_at'])),
+      (l10n.modifiedTime, _formatTime(info['updated_at'])),
+      (l10n.path, info['path']?.toString() ?? widget.uri),
+      (l10n.shareStatus, info['shared'] == true ? l10n.shared : l10n.notShared),
     ];
     // 扩展信息：上传者 / 存储策略（若有）
     final extInfo = info['extended_info'];
@@ -1679,13 +1685,13 @@ class _FileDetailSheetState extends State<_FileDetailSheet> {
         if (first is Map) {
           final cb = first['created_by'];
           if (cb is Map && cb['nickname'] != null) {
-            rows.add(('上传者', cb['nickname'].toString()));
+            rows.add((l10n.uploadedBy, cb['nickname'].toString()));
           }
         }
       }
       final sp = extInfo['storage_policy'];
       if (sp is Map && sp['name'] != null) {
-        rows.add(('存储策略', sp['name'].toString()));
+        rows.add((l10n.storagePolicy, sp['name'].toString()));
       }
     }
     return Column(

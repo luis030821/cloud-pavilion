@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
+import 'dart:ui' show Locale;
+import 'package:cloudpavilion/l10n/generated/app_localizations.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/model/UploadTaskModel.dart';
@@ -11,6 +14,12 @@ import 'package:cloudpavilion/util/ErrorText.dart';
 /// 覆盖上传/下载任务持久化恢复（restore）与删除/上传/下载失败提示链路，
 /// 防止「静默成功」「恢复后状态异常」等回归。
 void main() {
+  // 断言基于中文文案
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    LocaleController.messages.value =
+        lookupAppLocalizations(const Locale('zh'));
+  });
   group('ErrorText 失败提示中文化', () {
     test('服务端 msg「Object existed」映射为「目标位置已存在同名文件」', () {
       final opts = RequestOptions(path: '/api/v4/file/upload');

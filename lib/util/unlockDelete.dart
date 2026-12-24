@@ -4,6 +4,7 @@ import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/exception/LockConflictException.dart';
 import 'ErrorText.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 删除并处理「文件被占用」锁冲突（前缀 Storage 页 `batchDelete` 的解锁逻辑）。
 ///
@@ -24,8 +25,8 @@ Future<bool> deleteWithUnlock(
     if (!context.mounted) return false;
     final unlock = await showAppConfirm(
       context: context,
-      title: '文件被占用',
-      content: '部分文件正在被使用，无法删除。如果你是文件所有者，可以强制解锁后重试。',
+      title: l10n.fileInUse,
+      content: l10n.fileInUseMessage,
     );
     if (unlock != true || !context.mounted) return false;
     try {
@@ -44,5 +45,5 @@ Future<bool> deleteWithUnlock(
 
 /// 删除失败统一提示（网络错误 / 服务端业务失败；全局 toast 不依赖 context）
 void _showDeleteError(Object e) {
-  SmartDialog.showToast('删除失败：${errorText(e, '未知错误')}');
+  SmartDialog.showToast(l10n.deleteFailed(errorText(e, l10n.unknownError)));
 }

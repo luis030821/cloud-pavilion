@@ -12,6 +12,7 @@ import 'package:flutter_smart_dialog/src/smart_dialog.dart';
 import '../exception/DebugReportException.dart';
 import 'package:dio/dio.dart';
 import '../util/SpUtils.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 //全局异常的捕捉
 class AppExceptionHandle {
@@ -51,15 +52,15 @@ class AppExceptionHandle {
       SpUtils.setBool('isLogin', false);
       AuthState.isLoggedIn.value = false;
       TokenAutoRefresh.instance.stop();
-      SmartDialog.showToast("登录已过期,请重新登录");
+      SmartDialog.showToast(l10n.sessionExpiredToast);
     } else if (error is DioException) {
       // 统一走 errorText：与各页面局部提示使用同一套文案与中文化规则
-      SmartDialog.showToast(errorText(error, '请求失败'));
+      SmartDialog.showToast(errorText(error, l10n.requestFailed));
     } else if (error is BusinessException) {
-      SmartDialog.showToast(errorText(error, '请求失败'));
+      SmartDialog.showToast(errorText(error, l10n.requestFailed));
     } else {
       // 未知异常：不向用户抛技术细节，但仍打印栈便于排查
-      SmartDialog.showToast(errorText(error, '系统错误'));
+      SmartDialog.showToast(errorText(error, l10n.systemError));
       debugPrint(stack.toString());
     }
   }

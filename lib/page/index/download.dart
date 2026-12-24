@@ -6,6 +6,7 @@ import 'package:cloudpavilion/model/UploadTaskModel.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 传输页（本地下载 + 后台上传任务）
 class Download extends StatefulWidget {
@@ -49,7 +50,7 @@ class _DownloadState extends State<Download>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '并行上传数量',
+                l10n.parallelUploads,
                 style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -57,7 +58,7 @@ class _DownloadState extends State<Download>
               ),
               const SizedBox(height: 5),
               Text(
-                '同时上传的任务数（1~20），调大可加快队列进度',
+                l10n.parallelUploadsDescription,
                 style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
               ),
             ],
@@ -66,7 +67,7 @@ class _DownloadState extends State<Download>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '$value 个',
+                l10n.parallelUploadsValue(value),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
@@ -88,11 +89,11 @@ class _DownloadState extends State<Download>
           ),
           actions: [
             AppDialogButton(
-              label: '取消',
+              label: l10n.cancel,
               onPressed: () => Navigator.pop(ctx),
             ),
             AppDialogButton(
-              label: '保存',
+              label: l10n.save,
               primary: true,
               onPressed: () {
                 UploadManager.instance.setMaxConcurrent(value);
@@ -116,8 +117,8 @@ class _DownloadState extends State<Download>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: PageHeader(
-              title: '传输',
-              subtitle: '下载与上传任务一览',
+              title: l10n.tabTransfers,
+              subtitle: l10n.transfersSubtitle,
               actions: [
                 // 并行上传数量设置（像网页版一样可自定义并发）
                 IconTile(
@@ -153,7 +154,7 @@ class _DownloadState extends State<Download>
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: pagePad),
                 child: _Segmented(
-                  labels: const ['下载', '上传'],
+                  labels: [l10n.tabDownloads, l10n.tabUploads],
                   counts: ['$activeD', '$activeU'],
                   index: _tabController.index,
                   onChanged: (i) => _tabController.index = i,
@@ -209,12 +210,12 @@ class _DownloadTabState extends State<_DownloadTab>
               // 空列表也可下拉刷新：用可滚动容器承载空状态
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
+                  children: [
                     SizedBox(height: 150),
                     EmptyState(
                       icon: Icons.download_for_offline_outlined,
-                      title: '暂无下载任务',
-                      subtitle: '从「存储」页选择文件即可开始下载',
+                      title: l10n.noDownloads,
+                      subtitle: l10n.noDownloadsHint,
                     ),
                   ],
                 )
@@ -233,7 +234,7 @@ class _DownloadTabState extends State<_DownloadTab>
                     if (tasks
                         .any((t) => t.status != DownloadStatus.downloading)) ...[
                       SectionHeader(
-                        title: '已完成',
+                        title: l10n.statusCompleted,
                         count:
                             '${tasks.where((t) => t.status != DownloadStatus.downloading).length}',
                         trailing: _ClearButton(
@@ -285,12 +286,12 @@ class _UploadTabState extends State<_UploadTab>
               // 空列表也可下拉刷新：用可滚动容器承载空状态
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
+                  children: [
                     SizedBox(height: 150),
                     EmptyState(
                       icon: Icons.file_upload_outlined,
-                      title: '暂无上传任务',
-                      subtitle: '从「存储」页点击上传即可开始',
+                      title: l10n.noUploads,
+                      subtitle: l10n.noUploadsHint,
                     ),
                   ],
                 )
@@ -309,7 +310,7 @@ class _UploadTabState extends State<_UploadTab>
                     if (tasks.any(
                         (t) => t.status != UploadStatus.uploading)) ...[
                       SectionHeader(
-                        title: '已完成',
+                        title: l10n.statusCompleted,
                         count:
                             '${tasks.where((t) => t.status != UploadStatus.uploading).length}',
                         trailing: _ClearButton(
@@ -403,7 +404,7 @@ class _DownloadRow extends StatelessWidget {
                         : task.status == DownloadStatus.paused
                             ? _pausedLabel(
                                 task.downloaded, task.totalSize)
-                            : '下载失败：${task.error ?? '未知错误'}',
+                            : l10n.downloadFailed(task.error ?? l10n.unknownError),
                     style: TextStyle(
                       fontSize: 12,
                       // 暂停不是错误：用中性灰，只有真正失败才用红色
@@ -434,7 +435,7 @@ class _DownloadRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 _TaskActionButton(
                   icon: Icons.pause,
-                  label: '暂停',
+                  label: l10n.pause,
                   onTap: () => DownloadManager.instance.cancel(task),
                 ),
               ],
@@ -447,14 +448,14 @@ class _DownloadRow extends StatelessWidget {
               children: [
                 _TaskActionButton(
                   icon: Icons.play_arrow,
-                  label: '继续',
+                  label: l10n.resume,
                   primary: true,
                   onTap: () => DownloadManager.instance.retry(task),
                 ),
                 const SizedBox(width: 6),
                 _TaskActionButton(
                   icon: Icons.delete_outline,
-                  label: '删除',
+                  label: l10n.delete,
                   onTap: () => DownloadManager.instance.remove(task),
                 ),
               ],
@@ -551,11 +552,11 @@ class _UploadRow extends StatelessWidget {
                 ] else
                   Text(
                     ok
-                        ? '上传完成'
+                        ? l10n.uploadCompleted
                         : task.status == UploadStatus.paused
                             ? _pausedLabel(
                                 task.transferredBytes, task.size)
-                            : '上传失败：${task.error ?? '未知错误'}',
+                            : l10n.uploadFailed(task.error ?? l10n.unknownError),
                     style: TextStyle(
                       fontSize: 12,
                       // 暂停不是错误：用中性灰，只有真正失败才用红色
@@ -586,7 +587,7 @@ class _UploadRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 _TaskActionButton(
                   icon: Icons.pause,
-                  label: '暂停',
+                  label: l10n.pause,
                   onTap: () => UploadManager.instance.cancel(task),
                 ),
               ],
@@ -599,14 +600,14 @@ class _UploadRow extends StatelessWidget {
               children: [
                 _TaskActionButton(
                   icon: Icons.play_arrow,
-                  label: '继续',
+                  label: l10n.resume,
                   primary: true,
                   onTap: () => UploadManager.instance.retry(task),
                 ),
                 const SizedBox(width: 6),
                 _TaskActionButton(
                   icon: Icons.delete_outline,
-                  label: '删除',
+                  label: l10n.delete,
                   onTap: () => UploadManager.instance.remove(task),
                 ),
               ],
@@ -621,11 +622,11 @@ class _UploadRow extends StatelessWidget {
 /// 例：「已暂停 12.3 MB / 109.0 MB」
 String _pausedLabel(int transferred, int total) {
   if (total > 0) {
-    return '已暂停 ${formatBytes(transferred)} / ${formatBytes(total)}';
+    return l10n.pausedProgress(formatBytes(transferred), formatBytes(total));
   }
   return transferred > 0
-      ? '已暂停 ${formatBytes(transferred)}'
-      : '已暂停';
+      ? l10n.pausedAmount(formatBytes(transferred))
+      : l10n.paused;
 }
 
 /// 任务操作按钮（暂停 / 继续 / 删除）
@@ -686,9 +687,9 @@ class _ClearButton extends StatelessWidget {
       onTap: () async {
         final ok = await showAppConfirm(
           context: context,
-          title: '清空记录',
-          content: '确定清空所有已完成（含失败/取消）的记录吗？进行中的任务不会被清除。',
-          confirmText: '清空',
+          title: l10n.clearHistory,
+          content: l10n.clearHistoryConfirm,
+          confirmText: l10n.emptyAction,
           danger: true,
         );
         if (ok) onTap();
@@ -702,7 +703,7 @@ class _ClearButton extends StatelessWidget {
             Icon(Icons.delete_sweep_outlined, size: 15, color: AppColors.ink3),
             const SizedBox(width: 4),
             Text(
-              '清空',
+              l10n.emptyAction,
               style: TextStyle(fontSize: 12, color: AppColors.ink3),
             ),
           ],
