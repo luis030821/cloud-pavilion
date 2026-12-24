@@ -157,12 +157,15 @@ class _TrashPageState extends State<TrashPage> {
             child: PageHeader(
               title: l10n.trash,
               secondary: true,
-              leading: IconTile(
-                icon: Icons.arrow_back_ios_new,
-                filled: false,
-                compact: true,
-                onTap: () => Navigator.pop(context),
-              ),
+              // 宽屏由侧边栏直接打开时没有上一页
+              leading: !Navigator.canPop(context)
+                  ? null
+                  : IconTile(
+                      icon: Icons.arrow_back_ios_new,
+                      filled: false,
+                      compact: true,
+                      onTap: () => Navigator.pop(context),
+                    ),
               actions: [
                 GestureDetector(
                   onTap: _items.isEmpty ? null : _emptyTrash,

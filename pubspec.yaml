@@ -42,6 +42,11 @@ dependencies:
   # 后台播放 + 系统媒体通知栏（锁屏/退出后持续播放，通知栏暂停/切歌）
   just_audio: ^0.9.0
   audio_service: ^0.18.0
+  # Linux / Windows 的视频与音频播放后端（libmpv；Linux 需安装系统包 mpv）
+  video_player_media_kit: ^2.0.0
+  just_audio_media_kit: ^2.1.0
+  media_kit_libs_linux: ^1.2.1
+  media_kit_libs_windows_video: ^1.0.11
   # 缩略图/封面磁盘缓存（与通知栏封面共用同一缓存实例）
   flutter_cache_manager: ^3.4.2
   local_auth: ^3.0.2
@@ -59,7 +64,7 @@ dependencies:
   # 打开外链（项目地址等）
   url_launcher: ^6.0.10
   # 读取当前应用版本号（更新检查用）
-  package_info_plus: ^7.0.0
+  package_info_plus: ^8.0.2
   # 网络类型监听（WiFi / 移动数据，用于省流策略）
   connectivity_plus: ^6.0.0
 dev_dependencies:

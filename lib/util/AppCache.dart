@@ -39,14 +39,33 @@ class AppCache {
   static bool _samePath(String a, String b) =>
       a.replaceAll('\\', '/') == b.replaceAll('\\', '/');
 
-  /// 需要清理的目录：应用缓存目录 + 下载转存临时目录（documents/CloudReve/.tmp）
-  static Future<List<Directory>> _cacheDirs() async {
-    final tmp = await getTemporaryDirectory();
+  static bool get _isDesktop =>
+      Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+
+  /// 下载中转目录（未完成的下载存放于此，可断点续传）
+  static Future<Directory> downloadTempDir() async {
+    final sep = Platform.pathSeparator;
+    // 桌面端不在用户的「文档」里留下隐藏文件夹
+    if (_isDesktop) {
+      final support = await getApplicationSupportDirectory();
+      return Directory('${support.path}${sep}downloads');
+    }
     final docs = await getApplicationDocumentsDirectory();
+    return Directory('${docs.path}${sep}CloudReve$sep.tmp');
+  }
+
+  /// 需要清理的目录：应用缓存目录 + 下载中转目录
+  @visibleForTesting
+  static Future<List<Directory>> cacheDirs() async {
+    final tmp = await getTemporaryDirectory();
     return [
-      tmp,
-      Directory('${docs.path}${Platform.pathSeparator}CloudReve'
-          '${Platform.pathSeparator}.tmp'),
+      // 桌面端的临时目录由整个系统共用（/tmp、%TEMP%），
+      // 只能清理其中属于本应用的图片缓存，绝不能清理整个目录
+      _isDesktop
+          ? Directory('${tmp.path}${Platform.pathSeparator}'
+              '${DefaultCacheManager.key}')
+          : tmp,
+      await downloadTempDir(),
     ];
   }
 
@@ -61,7 +80,7 @@ class AppCache {
   /// 统计所有缓存文件的总字节数
   static Future<int> totalCacheSize() async {
     var total = 0;
-    for (final dir in await _cacheDirs()) {
+    for (final dir in await cacheDirs()) {
       await for (final f in _walkFiles(dir)) {
         try {
           total += f.lengthSync();
@@ -74,7 +93,7 @@ class AppCache {
   /// 一键清空所有缓存，返回清理的字节数
   static Future<int> clearAllCache() async {
     var freed = 0;
-    for (final dir in await _cacheDirs()) {
+    for (final dir in await cacheDirs()) {
       await for (final f in _walkFiles(dir)) {
         try {
           freed += f.lengthSync();
@@ -93,7 +112,7 @@ class AppCache {
   static Future<void> evictIfOverflow(
       {int limitBytes = evictLimitBytes}) async {
     final files = <File>[];
-    for (final dir in await _cacheDirs()) {
+    for (final dir in await cacheDirs()) {
       await for (final f in _walkFiles(dir)) {
         files.add(f);
       }

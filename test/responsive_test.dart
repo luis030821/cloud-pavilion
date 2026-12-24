@@ -1,0 +1,214 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/config/FileTable.dart';
+import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/page/index/SideBar.dart';
+import 'package:cloudpavilion/page/index/bottomBar.dart';
+import 'package:cloudpavilion/util/AppCache.dart';
+import 'package:cloudpavilion/util/DownloadManager.dart';
+import 'package:cloudpavilion/util/ReveAudioHandler.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const names = ['Fotos', 'a.txt', 'b.pdf', 'c.zip', 'd.docx'];
+
+/// 本地假服务器：根目录返回 [names]，子目录返回一个文件
+Future<HttpServer> fakeServer() async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((req) async {
+    final uri = req.uri.queryParameters['uri'] ?? '';
+    Map<String, Object> file(String name, int i) => {
+          'type': name == 'Fotos' ? 1 : 0,
+          'id': name,
+          'name': name,
+          'size': 1000 * i,
+          'path': 'cloudreve://my/$name',
+          'updated_at': '2026-12-0${i + 1}T10:00:00Z',
+        };
+    final Object data = switch (req.uri.path) {
+      '/api/v4/user/capacity' => {'used': 12 << 30, 'total': 50 << 30},
+      '/api/v4/file/info' => file('a.txt', 1),
+      '/api/v4/file' => {
+          'files': uri.contains('Fotos')
+              ? [file('dentro.txt', 1)]
+              : [for (final (i, n) in names.indexed) file(n, i)],
+        },
+      _ => {},
+    };
+    await req.drain<void>();
+    req.response.headers.contentType = ContentType.json;
+    req.response.write(jsonEncode({'code': 0, 'data': data}));
+    await req.response.close();
+  });
+  return server;
+}
+
+Future<void> settle(WidgetTester t, [int rounds = 12]) async {
+  for (var i = 0; i < rounds; i++) {
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 15)));
+    await t.pump(const Duration(milliseconds: 60));
+  }
+}
+
+Future<void> openApp(WidgetTester t, double width,
+    {double height = 800, ThemeData? theme}) async {
+  FlutterSecureStorage.setMockInitialValues({});
+  HttpOverrides.global = null;
+  FileApi.invalidateListCache();
+  ReveAudioHandler.instance = ReveAudioHandler();
+  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/connectivity_status'),
+      (_) async => null);
+  late HttpServer server;
+  await t.runAsync(() async => server = await fakeServer());
+  SharedPreferences.setMockInitialValues({
+    'CurrentBaseUrl': 'http://127.0.0.1:${server.port}',
+    'userInfo': '{"id":"1","nickname":"Ana","email":"a@b.co"}',
+  });
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(width, height);
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+      theme: theme, debugShowCheckedModeBanner: false, home: Bottom()));
+  await settle(t);
+}
+
+Future<void> closeApp(WidgetTester t) async {
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(minutes: 1));
+}
+
+List<String> selectedRows(WidgetTester t) => t
+    .widgetList<FileTableRow>(find.byType(FileTableRow))
+    .where((r) => r.selected)
+    .map((r) => r.file.name)
+    .toList();
+
+Finder row(String name) =>
+    find.descendant(of: find.byType(FileTableRow), matching: find.text(name));
+
+void main() {
+  final linux = TargetPlatformVariant.only(TargetPlatform.linux);
+
+  testWidgets('手机保持底部导航与悬浮按钮，平板 / 桌面使用侧边栏', (t) async {
+    await openApp(t, 400);
+    expect(find.byType(SideBar), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byType(FileTableRow), findsNothing);
+    for (final (width, bar) in [(800.0, 72.0), (1280.0, 220.0), (1920.0, 220.0)]) {
+      t.view.physicalSize = Size(width, 800);
+      await settle(t);
+      expect(t.getSize(find.byType(SideBar)).width, bar);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(FileTableRow), findsNWidgets(names.length));
+    }
+    await closeApp(t);
+  });
+
+  testWidgets('触屏平板：单击直接打开文件夹', (t) async {
+    await openApp(t, 800);
+    await t.tap(row('Fotos'));
+    await settle(t);
+    expect(row('dentro.txt'), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('桌面：单击选中、Ctrl / Shift 多选、Ctrl+A、Esc、双击打开', (t) async {
+    await openApp(t, 1280);
+    await t.tap(row('a.txt'));
+    await settle(t, 6);
+    expect(selectedRows(t), ['a.txt']);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.tap(row('c.zip'));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(t, 2);
+    expect(selectedRows(t), ['a.txt', 'c.zip']);
+
+    await t.tap(row('a.txt'));
+    await settle(t, 6);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.tap(row('d.docx'));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await settle(t, 2);
+    expect(selectedRows(t), ['a.txt', 'b.pdf', 'c.zip', 'd.docx']);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(t, 2);
+    expect(selectedRows(t), names);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(t, 2);
+    expect(selectedRows(t), isEmpty);
+
+    await t.tap(row('Fotos'));
+    await t.pump(const Duration(milliseconds: 40));
+    await t.tap(row('Fotos'));
+    await settle(t);
+    expect(row('dentro.txt'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await settle(t);
+    expect(row('a.txt'), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
+  testWidgets('桌面：右键菜单作用于该文件，F2 重命名，详情面板显示', (t) async {
+    await openApp(t, 1280);
+    await t.tap(row('b.pdf'), buttons: kSecondaryButton);
+    await settle(t, 6);
+    expect(find.text(l10n.compressToZip), findsOneWidget);
+    expect(selectedRows(t), ['b.pdf']);
+    expect(find.byType(FileDetails), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(t);
+    expect(find.text(l10n.compressToZip), findsNothing);
+    expect(selectedRows(t), ['b.pdf']);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(t, 6);
+    expect(find.widgetWithText(TextField, 'b.pdf'), findsOneWidget);
+    // 输入框内按 Delete 不得触发删除文件
+    await t.sendKeyEvent(LogicalKeyboardKey.delete);
+    await settle(t, 3);
+    expect(find.byType(Dialog), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
+  test('桌面下载：同名自动编号，不覆盖，也不写到目录之外', () async {
+    final tmp = await Directory.systemTemp.createTemp('dl');
+    addTearDown(() => tmp.delete(recursive: true));
+    final dir = Directory('${tmp.path}/Descargas');
+    Future<String> save(String name, String text) async {
+      final f = File('${tmp.path}/src')..writeAsStringSync(text);
+      final dest = await moveIntoDirectory(f, dir, name);
+      expect(f.existsSync(), isFalse);
+      return dest.substring(dir.path.length + 1);
+    }
+
+    expect(await save('a.txt', '1'), 'a.txt');
+    expect(await save('a.txt', '2'), 'a (1).txt');
+    expect(File('${dir.path}/a.txt').readAsStringSync(), '1');
+    expect(await save('../x', '3'), '.._x');
+  });
+
+  test('桌面清理缓存绝不包含系统共用的临时目录', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (c) async => c.method == 'getTemporaryDirectory' ? '/tmp' : '/data');
+    final dirs = (await AppCache.cacheDirs()).map((d) => d.path);
+    expect(dirs, isNot(contains('/tmp')));
+    expect(dirs, contains('/data/downloads'));
+  }, skip: !(Platform.isLinux || Platform.isMacOS));
+}

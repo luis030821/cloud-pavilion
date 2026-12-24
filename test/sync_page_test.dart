@@ -12,6 +12,9 @@ void main() {
 
   testWidgets('「电脑」页：前两层不提供新建按钮，存储页不受影响', (t) async {
     ReveAudioHandler.instance = ReveAudioHandler();
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(400, 800);
+    addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(home: Bottom()));
     await t.pump();
     expect(find.byType(FloatingActionButton), findsOneWidget);

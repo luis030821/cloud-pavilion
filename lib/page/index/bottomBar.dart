@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/page/index/account.dart';
 import 'package:cloudpavilion/page/index/category.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/index.dart';
+import 'package:cloudpavilion/page/index/shares.dart';
+import 'package:cloudpavilion/page/index/SideBar.dart';
+import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:cloudpavilion/util/UpdateChecker.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -18,6 +22,7 @@ class Bottom extends StatefulWidget {
 class _BottomState extends State<Bottom> {
   // 页面控制器
   PageController _pageController = PageController();
+  final _navigator = GlobalKey<NavigatorState>();
   var _selectedIndex = 0;
   // 多选模式下隐藏底部导航，避免双层底栏
   bool _hideNav = false;
@@ -33,21 +38,53 @@ class _BottomState extends State<Bottom> {
 
   @override
   Widget build(BuildContext context) {
-    // 订阅主题：深浅色切换时重建底部导航与各 Tab
+    // 订阅主题：深浅色切换时重建导航与各 Tab
     Theme.of(context);
+    final compact = isCompact(context);
+    final tabs = <SideBarItem>[
+      (icon: Icons.cloud_outlined, label: l10n.tabFiles, page: 0),
+      (icon: Icons.computer_outlined, label: l10n.tabComputer, page: 1),
+      (icon: Icons.category_outlined, label: l10n.tabCategories, page: 2),
+      (icon: Icons.import_export, label: l10n.tabTransfers, page: 3),
+      (icon: Icons.account_circle_outlined, label: l10n.tabAccount, page: 4),
+    ];
+    if (compact && _selectedIndex >= tabs.length) {
+      // 窗口缩窄到手机布局：侧边栏独有的页面不再可用，回到首页
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedIndex >= tabs.length) _switch(0);
+      });
+    }
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: _onPageChanged,
+      backgroundColor: AppColors.bg,
+      body: Row(
         children: [
-          Index(onSelectionChanged: _onSelectionChanged),
-          Index(onSelectionChanged: _onSelectionChanged, computer: true),
-          const CategoryPage(),
-          Download(),
-          Account(replayTick: _accountTick),
+          if (!compact)
+            SideBar(
+              items: [
+                ...tabs.take(4),
+                (icon: Icons.link, label: l10n.myShares, page: 5),
+                (icon: Icons.delete_outline, label: l10n.trash, page: 6),
+                tabs.last,
+              ],
+              selected: _selectedIndex,
+              onSelect: _switch,
+            ),
+          // 固定 key：窗口跨越断点时保留各页面状态
+          Expanded(
+            key: const ValueKey('content'),
+            // 内层导航：宽屏的二级页面在侧边栏右侧打开
+            child: NavigatorPopHandler(
+              onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+              child: Navigator(
+                key: _navigator,
+                onDidRemovePage: (_) {},
+                pages: [MaterialPage(child: _buildPages(compact))],
+              ),
+            ),
+          ),
         ],
       ),
-      bottomNavigationBar: _hideNav
+      bottomNavigationBar: !compact || (_hideNav && !isDesktopOS)
           ? null
           : Container(
               decoration: BoxDecoration(
@@ -66,41 +103,43 @@ class _BottomState extends State<Bottom> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      _NavItem(
-                        icon: Icons.cloud_outlined,
-                        label: l10n.tabFiles,
-                        active: _selectedIndex == 0,
-                        onTap: () => _switch(0),
-                      ),
-                      _NavItem(
-                        icon: Icons.computer_outlined,
-                        label: l10n.tabComputer,
-                        active: _selectedIndex == 1,
-                        onTap: () => _switch(1),
-                      ),
-                      _NavItem(
-                        icon: Icons.category_outlined,
-                        label: l10n.tabCategories,
-                        active: _selectedIndex == 2,
-                        onTap: () => _switch(2),
-                      ),
-                      _NavItem(
-                        icon: Icons.import_export,
-                        label: l10n.tabTransfers,
-                        active: _selectedIndex == 3,
-                        onTap: () => _switch(3),
-                      ),
-                      _NavItem(
-                        icon: Icons.account_circle_outlined,
-                        label: l10n.tabAccount,
-                        active: _selectedIndex == 4,
-                        onTap: () => _switch(4),
-                      ),
+                      for (final t in tabs)
+                        _NavItem(
+                          icon: t.icon,
+                          label: t.label,
+                          active: _selectedIndex == t.page,
+                          onTap: () => _switch(t.page),
+                        ),
                     ],
                   ),
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildPages(bool compact) {
+    return PageView(
+      controller: _pageController,
+      // 宽屏由侧边栏切换，不做横向滑动
+      physics: compact ? null : const NeverScrollableScrollPhysics(),
+      onPageChanged: _onPageChanged,
+      children: [
+        Index(
+            onSelectionChanged: _onSelectionChanged,
+            active: _selectedIndex == 0),
+        Index(
+            onSelectionChanged: _onSelectionChanged,
+            computer: true,
+            active: _selectedIndex == 1),
+        const PageWidth(child: CategoryPage()),
+        PageWidth(maxWidth: 900, child: Download()),
+        PageWidth(maxWidth: 720, child: Account(replayTick: _accountTick)),
+        if (!compact) ...const [
+          PageWidth(child: SharesPage()),
+          PageWidth(child: TrashPage()),
+        ],
+      ],
     );
   }
 
@@ -118,6 +157,8 @@ class _BottomState extends State<Bottom> {
   }
 
   void _switch(int index) {
+    // 关闭右侧已打开的二级页面
+    _navigator.currentState?.popUntil((route) => route.isFirst);
     setState(() => _selectedIndex = index);
     // 直接跳转到目标页，跳过中间页面遍历，避免逐页滑动卡顿
     _pageController.jumpToPage(index);

@@ -1521,4 +1521,33 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncConflictTag => 'conflicto';
+
+  @override
+  String get open => 'Abrir';
+
+  @override
+  String get newItem => 'Nuevo';
+
+  @override
+  String get refresh => 'Actualizar';
+
+  @override
+  String get changeView => 'Cambiar vista';
+
+  @override
+  String get columnName => 'Nombre';
+
+  @override
+  String get detailsHint => 'Selecciona un archivo para ver sus detalles';
+
+  @override
+  String storageUsage(String used, String total) {
+    return '$used de $total';
+  }
+
+  @override
+  String get previousFile => 'Anterior';
+
+  @override
+  String get nextFile => 'Siguiente';
 }

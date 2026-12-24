@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/ThemeController.dart';
 import 'package:cloudpavilion/page/index/bottomBar.dart';
@@ -19,6 +20,8 @@ import 'package:cloudpavilion/page/login/login.dart';
 import 'package:cloudpavilion/page/login/users.dart';
 import 'package:cloudpavilion/handler/AppExceptionHandle.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/l10n/generated/app_localizations.dart';
 
@@ -32,6 +35,14 @@ void main() {
 Future<Widget> bootstrap() async {
   // 先恢复界面语言：后续初始化（如通知渠道名）会用到文案
   await LocaleController.load();
+  // Linux / Windows：video_player 与 just_audio 没有自带实现，改由 libmpv 播放。
+  // 须早于任何播放器创建；Linux 未安装 mpv 时仅无法播放，不影响启动
+  try {
+    VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
+    JustAudioMediaKit.ensureInitialized();
+  } catch (e) {
+    debugPrint('libmpv: $e');
+  }
   // 音频后台播放：注册系统媒体通知栏（Android 前台服务 / iOS 后台音频），
   // 通知栏按钮由 ReveAudioHandler 自定义（仅上一曲/播放暂停/下一曲）
   ReveAudioHandler.instance = (await AudioService.init(
@@ -149,9 +160,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       routes: {
         // 根路由走登录态守卫：未登录时强制显示登录页
         "/": (context) => const AuthGate(),
-        "/login": (context) => Login(),
-        "/home": (context) => Login(),
-        "/users": (context) => Users(),
+        "/login": (context) => PageWidth(maxWidth: 460, child: Login()),
+        "/home": (context) => PageWidth(maxWidth: 460, child: Login()),
+        "/users": (context) => PageWidth(maxWidth: 560, child: Users()),
       },
       navigatorObservers: [FlutterSmartDialog.observer],
       // 同步深浅色标志到静态调色板
@@ -187,7 +198,9 @@ class AuthGate extends StatelessWidget {
     return AnimatedBuilder(
       animation: AuthState.isLoggedIn,
       builder: (context, _) {
-        return AuthState.isLoggedIn.value ? Bottom() : Login();
+        return AuthState.isLoggedIn.value
+            ? Bottom()
+            : PageWidth(maxWidth: 460, child: Login());
       },
     );
   }

@@ -1368,4 +1368,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncConflictTag => '冲突';
+
+  @override
+  String get open => '打开';
+
+  @override
+  String get newItem => '新建';
+
+  @override
+  String get refresh => '刷新';
+
+  @override
+  String get changeView => '切换视图';
+
+  @override
+  String get columnName => '名称';
+
+  @override
+  String get detailsHint => '选择一个文件以查看详情';
+
+  @override
+  String storageUsage(String used, String total) {
+    return '$used / $total';
+  }
+
+  @override
+  String get previousFile => '上一个';
+
+  @override
+  String get nextFile => '下一个';
 }

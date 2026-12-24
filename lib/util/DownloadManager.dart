@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
@@ -148,15 +149,13 @@ class DownloadManager extends ChangeNotifier {
     await _clearTempLeftovers();
   }
 
-  /// 清理下载临时目录（files/CloudReve/.tmp）中的**无主**残留文件。
+  /// 清理下载中转目录中的**无主**残留文件。
   ///
   /// 有任务在跟踪的部分文件必须保留，否则断点续传失效：
   /// 只删除那些路径没有出现在任何任务 savePath 中的文件。
   Future<void> _clearTempLeftovers() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final folder = Directory('${dir.path}${Platform.pathSeparator}CloudReve'
-          '${Platform.pathSeparator}.tmp');
+      final folder = await AppCache.downloadTempDir();
       if (!await folder.exists()) return;
       // 所有任务仍在使用的路径（含已完成，避免误删尚未转存的文件）
       final inUse = tasks.map((t) => _norm(t.savePath)).toSet();
@@ -219,9 +218,7 @@ class DownloadManager extends ChangeNotifier {
 
   /// 系统下载目录模式的临时下载目录（完成后转入系统 Download）
   Future<String> _tempPath(String name) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory(
-        '${dir.path}${Platform.pathSeparator}CloudReve${Platform.pathSeparator}.tmp');
+    final folder = await AppCache.downloadTempDir();
     if (!await folder.exists()) {
       await folder.create(recursive: true);
     }
@@ -234,7 +231,8 @@ class DownloadManager extends ChangeNotifier {
   /// 缺失时列表回退为类型图标。
   Future<void> startDownload(String name, String url,
       {String sourceUri = ''}) async {
-    final systemDownloads =
+    // 桌面端没有「应用专属目录」，始终保存到用户的下载文件夹
+    final systemDownloads = isDesktopOS ||
         await SpUtils.getString('downloadDirMode', 'system') == 'system';
     final task = DownloadTaskModel(
       name: name,
@@ -463,6 +461,11 @@ class DownloadManager extends ChangeNotifier {
 
   /// 调用原生将临时文件保存到系统公共 Download 目录
   Future<String> _moveToSystemDownloads(String name, String tempPath) async {
+    if (isDesktopOS) {
+      final dir = await getDownloadsDirectory();
+      if (dir == null) throw Exception(l10n.saveToSystemFolderFailed);
+      return moveIntoDirectory(File(tempPath), dir, name);
+    }
     final path = await _downloadsChannel.invokeMethod<String>(
       'saveToDownloads',
       {'fileName': name, 'sourcePath': tempPath},
@@ -472,6 +475,29 @@ class DownloadManager extends ChangeNotifier {
     }
     return path;
   }
+}
+
+/// 将 [source] 移入 [dir] 并命名为 [name]，同名时自动编号，不覆盖已有文件
+Future<String> moveIntoDirectory(
+    File source, Directory dir, String name) async {
+  await dir.create(recursive: true);
+  // 文件名来自服务端：去除路径分隔符，避免写到目录之外
+  final safe = name.replaceAll(RegExp(r'[/\\]'), '_');
+  final dot = safe.lastIndexOf('.');
+  final cut = dot > 0 ? dot : safe.length;
+  var dest = '${dir.path}${Platform.pathSeparator}$safe';
+  for (var i = 1; await FileSystemEntity.type(dest) != FileSystemEntityType.notFound; i++) {
+    dest = '${dir.path}${Platform.pathSeparator}'
+        '${safe.substring(0, cut)} ($i)${safe.substring(cut)}';
+  }
+  try {
+    await source.rename(dest);
+  } on FileSystemException {
+    // 跨磁盘无法直接移动：复制后删除
+    await source.copy(dest);
+    await source.delete();
+  }
+  return dest;
 }
 
 /// 应用专属目录权限不足异常

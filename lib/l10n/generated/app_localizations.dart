@@ -2473,6 +2473,60 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'conflicto'**
   String get syncConflictTag;
+
+  /// No description provided for @open.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir'**
+  String get open;
+
+  /// No description provided for @newItem.
+  ///
+  /// In es, this message translates to:
+  /// **'Nuevo'**
+  String get newItem;
+
+  /// No description provided for @refresh.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualizar'**
+  String get refresh;
+
+  /// No description provided for @changeView.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar vista'**
+  String get changeView;
+
+  /// No description provided for @columnName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre'**
+  String get columnName;
+
+  /// No description provided for @detailsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona un archivo para ver sus detalles'**
+  String get detailsHint;
+
+  /// No description provided for @storageUsage.
+  ///
+  /// In es, this message translates to:
+  /// **'{used} de {total}'**
+  String storageUsage(String used, String total);
+
+  /// No description provided for @previousFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Anterior'**
+  String get previousFile;
+
+  /// No description provided for @nextFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Siguiente'**
+  String get nextFile;
 }
 
 class _AppLocalizationsDelegate

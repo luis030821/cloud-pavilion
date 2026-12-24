@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -255,22 +256,20 @@ class _SearchPageState extends State<SearchPage> {
             if (FileType.isAudio(obj.type, obj.name)) {
               // 音频：以全站音频库为播放列表，定位到当前歌曲开始播放
               AudioPlayerService.instance.playFromLibrary(obj);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AudioPlayerPage()),
-              );
+              openPage(context, const AudioPlayerPage(),
+                  maxWidth: 560, fullWindow: true);
               return;
             }
-            Navigator.push(
+            openPage(
               context,
-              MaterialPageRoute(
-                builder: (_) => PreviewPage(
-                  fileUri: obj.path,
-                  fileName: obj.name,
-                  siblings: _results,
-                  initialIndex: index,
-                ),
+              PreviewPage(
+                fileUri: obj.path,
+                fileName: obj.name,
+                siblings: _results,
+                initialIndex: index,
               ),
+              maxWidth: double.infinity,
+              fullWindow: true,
             );
           },
         );

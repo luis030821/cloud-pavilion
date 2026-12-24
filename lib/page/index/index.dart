@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart' hide FileType;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/WorkflowApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/config/FileTable.dart';
 import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
@@ -38,7 +40,15 @@ class Index extends StatefulWidget {
   /// 「电脑」模式：只浏览各电脑的同步文件夹（Computer 目录）
   final bool computer;
 
-  Index({super.key, this.onSelectionChanged, this.computer = false});
+  /// 是否为当前显示的标签页：页面常驻内存，后台时不响应返回键与快捷键
+  final bool active;
+
+  Index({
+    super.key,
+    this.onSelectionChanged,
+    this.computer = false,
+    this.active = true,
+  });
 
   @override
   State<Index> createState() => _IndexState();
@@ -60,10 +70,7 @@ class _IndexState extends State<Index>
   /// 放在这里的文件不会同步到电脑，因此不提供新建与上传
   bool get _canCreate => !widget.computer || _folderStack.length >= 2;
 
-  void _openSyncFolders() => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const SyncFoldersPage()),
-      );
+  void _openSyncFolders() => openPage(context, const SyncFoldersPage());
   // 视图与排序
   bool _isGridView = false;
   // 画廊模式（纯缩略图墙，全局共用）
@@ -107,6 +114,41 @@ class _IndexState extends State<Index>
   /// 批量操作完成后的列表刷新
   @override
   void afterAction() => _refresh();
+
+  @override
+  List<FileItemModel> get visibleItems => currentList;
+
+  @override
+  void openItem(FileItemModel obj) => _openFile(obj);
+
+  @override
+  void didUpdateWidget(covariant Index oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) pageFocus.requestFocus();
+  }
+
+  @override
+  List<MenuAction> fileActions() {
+    final items = selected.toList();
+    final actions = super.fileActions();
+    // 压缩 / 解压置于「删除」之前
+    actions.insertAll(actions.length - 1, [
+      (
+        icon: Icons.archive_outlined,
+        label: l10n.compressToZip,
+        onTap: _batchCompress,
+        danger: false
+      ),
+      if (items.any((e) => _isArchiveFile(e.name)))
+        (
+          icon: Icons.unarchive_outlined,
+          label: l10n.extract,
+          onTap: _batchExtract,
+          danger: false
+        ),
+    ]);
+    return actions;
+  }
 
   // 控件被创建的时候，会执行 initState
   @override
@@ -159,26 +201,50 @@ class _IndexState extends State<Index>
     super.build(context);
     // 订阅主题：深浅色切换时重建页面与文件图标配色
     Theme.of(context);
+    final wide = useToolbar(context);
     return PopScope(
-      canPop: !selectionMode && _folderStack.isEmpty,
+      canPop: !widget.active || (!selectionMode && _folderStack.isEmpty),
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || !widget.active) return;
         if (selectionMode) {
           // 多选模式下返回键优先退出多选
           setSelectionMode(false);
         } else if (_folderStack.isNotEmpty) {
           // 子目录内按系统返回键 → 返回上级
-          _goUp();
+          goUp();
         }
       },
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: Column(
+      body: buildFileArea(
+        active: widget.active,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
             child: _buildHeader(),
           ),
+          if (wide && currentList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pagePad),
+              child: Column(
+                children: [
+                  buildToolbar(idle: Center(child: _buildSectionHeader())),
+                  if (_currentView == _View.list)
+                    FileTableHeader(
+                      orderBy: _orderBy,
+                      direction: _orderDirection,
+                      onSort: (field, direction) {
+                        setState(() {
+                          _orderBy = field;
+                          _orderDirection = direction;
+                        });
+                        _refresh();
+                      },
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
@@ -187,38 +253,12 @@ class _IndexState extends State<Index>
                 child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  if (currentList.isNotEmpty)
+                  if (currentList.isNotEmpty && !wide)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(pagePad,
                             _folderStack.isEmpty ? 20 : 0, pagePad, 6),
-                        child: SectionHeader(
-                          title: l10n.allFiles,
-                          // 分页后 currentList 只是已加载部分：有总数时显示
-                          // 「已加载/总数」，让用户知道下方还可继续加载
-                          count: _totalItems > currentList.length
-                              ? '${currentList.length}/$_totalItems'
-                              : '${currentList.length}',
-                          trailing: SortChip(
-                            options: [
-                              SortOption('', l10n.sortDefault),
-                              SortOption('name', l10n.sortByName),
-                              SortOption('size', l10n.sortBySize),
-                              SortOption('updated_at', l10n.sortByModified),
-                            ],
-                            value: _orderBy,
-                            direction: _orderDirection,
-                            onChanged: _setOrder,
-                            onToggleDirection: () {
-                              setState(() {
-                                _orderDirection = _orderDirection == 'desc'
-                                    ? 'asc'
-                                    : 'desc';
-                              });
-                              _refresh();
-                            },
-                          ),
-                        ),
+                        child: _buildSectionHeader(),
                       ),
                     ),
                   if (currentList.isEmpty)
@@ -248,13 +288,7 @@ class _IndexState extends State<Index>
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
                       sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 4,
-                          crossAxisSpacing: 4,
-                          childAspectRatio: 1,
-                        ),
+                        gridDelegate: fileGridDelegate(context, gallery: true),
                         delegate: SliverChildBuilderDelegate(
                           (context, index) =>
                               _buildGalleryItem(currentList[index]),
@@ -267,13 +301,7 @@ class _IndexState extends State<Index>
                       padding: EdgeInsets.fromLTRB(
                           pagePad, 6, pagePad, 16),
                       sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 0.82,
-                        ),
+                        gridDelegate: fileGridDelegate(context),
                         delegate: SliverChildBuilderDelegate(
                           _buildGridItem,
                           childCount: currentList.length,
@@ -286,7 +314,9 @@ class _IndexState extends State<Index>
                           pagePad, 6, pagePad, 16),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
-                          _buildListItem,
+                          (context, index) => wide
+                              ? buildTableRow(currentList[index])
+                              : _buildListItem(context, index),
                           childCount: currentList.length,
                         ),
                       ),
@@ -312,7 +342,8 @@ class _IndexState extends State<Index>
           ),
         ],
       ),
-      floatingActionButton: selectionMode || !_canCreate
+      ),
+      floatingActionButton: wide || selectionMode || !_canCreate
           ? null
           : FloatingActionButton(
               onPressed: _showQuickMenu,
@@ -323,13 +354,44 @@ class _IndexState extends State<Index>
                   borderRadius: BorderRadius.circular(18)),
               child: const Icon(Icons.add, size: 26),
             ),
-      bottomNavigationBar: selectionMode ? buildActionBar() : null,
+      bottomNavigationBar:
+          selectionMode && !wide ? buildActionBar() : null,
       ),
     );
   }
 
+  /// 列表标题 + 数量 + 排序
+  Widget _buildSectionHeader() => SectionHeader(
+      title: l10n.allFiles,
+      // 分页后 currentList 只是已加载部分：有总数时显示
+      // 「已加载/总数」，让用户知道下方还可继续加载
+      count: _totalItems > currentList.length
+          ? '${currentList.length}/$_totalItems'
+          : '${currentList.length}',
+      trailing: SortChip(
+        options: [
+          SortOption('', l10n.sortDefault),
+          SortOption('name', l10n.sortByName),
+          SortOption('size', l10n.sortBySize),
+          SortOption('updated_at', l10n.sortByModified),
+        ],
+        value: _orderBy,
+        direction: _orderDirection,
+        onChanged: _setOrder,
+        onToggleDirection: () {
+          setState(() {
+            _orderDirection = _orderDirection == 'desc'
+                ? 'asc'
+                : 'desc';
+          });
+          _refresh();
+        },
+      ),
+    );
+
   /// 自定义头部
   Widget _buildHeader() {
+    if (useToolbar(context)) return _buildWideHeader();
     if (selectionMode) {
       return PageHeader(
         leading: IconTile(
@@ -376,7 +438,7 @@ class _IndexState extends State<Index>
                   icon: Icons.arrow_back_ios_new,
                   filled: false,
                   compact: true,
-                  onTap: _goUp,
+                  onTap: goUp,
                 ),
               const Spacer(),
               if (widget.computer && SyncManager.supported)
@@ -393,11 +455,7 @@ class _IndexState extends State<Index>
                   return _headerAction(
                     IconTile(
                       icon: Icons.music_note,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const AudioPlayerPage()),
-                      ),
+                      onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
                       child: Icon(Icons.music_note,
                           size: 22, color: AppColors.primary),
                     ),
@@ -407,10 +465,7 @@ class _IndexState extends State<Index>
               _headerAction(
                 IconTile(
                   icon: Icons.search,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SearchPage()),
-                  ),
+                  onTap: () => openPage(context, const SearchPage()),
                 ),
               ),
               // 视图切换：三态循环（列表→网格→画廊）
@@ -424,10 +479,7 @@ class _IndexState extends State<Index>
               _headerAction(
                 IconTile(
                   icon: Icons.delete_outline,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TrashPage()),
-                  ),
+                  onTap: () => openPage(context, const TrashPage()),
                 ),
               ),
             ],
@@ -440,6 +492,109 @@ class _IndexState extends State<Index>
     );
   }
 
+  /// 宽屏头部：面包屑 + 搜索 + 视图 / 刷新 / 新建，单行排列
+  Widget _buildWideHeader() {
+    Widget button(IconData icon, String tip, VoidCallback onTap) => IconButton(
+        tooltip: tip,
+        icon: Icon(icon, size: 21, color: AppColors.ink2),
+        onPressed: onTap);
+    void search() => openPage(context, const SearchPage());
+    return Padding(
+      padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 12, bottom: 4),
+      child: Row(
+        children: [
+          if (_folderStack.isNotEmpty)
+            button(Icons.arrow_upward, l10n.parentFolder, goUp),
+          Expanded(child: _buildBreadcrumb()),
+          const SizedBox(width: 12),
+          if (isExpanded(context))
+            Material(
+              color: AppColors.surface,
+              shape: StadiumBorder(side: BorderSide(color: AppColors.line)),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: search,
+                child: SizedBox(
+                  width: 200,
+                  height: 36,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      Icon(Icons.search, size: 18, color: AppColors.ink3),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(l10n.searchFiles,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13, color: AppColors.ink3)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            button(Icons.search, l10n.searchFiles, search),
+          ListenableBuilder(
+            listenable: AudioPlayerService.instance,
+            builder: (context, _) => AudioPlayerService.instance.isActive
+                ? button(
+                    Icons.music_note,
+                    l10n.musicPlayback,
+                    () => openPage(context, const AudioPlayerPage(),
+                        maxWidth: 560, fullWindow: true))
+                : const SizedBox.shrink(),
+          ),
+          if (widget.computer && SyncManager.supported)
+            button(Icons.sync, l10n.syncFolders, _openSyncFolders),
+          button(Icons.refresh, l10n.refresh, _refresh),
+          button(_viewIcon, l10n.changeView, _cycleView),
+          if (hasDetailsPanel(context)) buildDetailsToggle(),
+          if (_canCreate) ...[
+            const SizedBox(width: 8),
+            Builder(
+              builder: (ctx) => FilledButton.icon(
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(l10n.newItem),
+                onPressed: () =>
+                    showActionMenu(context, menuAnchor(ctx), _createActions()),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 新建 / 上传操作（宽屏「新建」菜单与手机快捷菜单共用）
+  List<MenuAction> _createActions() => [
+        (
+          icon: Icons.file_upload_outlined,
+          label: l10n.uploadFiles,
+          onTap: onUpload,
+          danger: false
+        ),
+        (
+          icon: Icons.create_new_folder_outlined,
+          label: l10n.newFolder,
+          onTap: onCreateFolder,
+          danger: false
+        ),
+        (
+          icon: Icons.note_add_outlined,
+          label: l10n.newFile,
+          onTap: onCreateFile,
+          danger: false
+        ),
+        (
+          icon: Icons.cloud_download_outlined,
+          label: l10n.remoteDownload,
+          onTap: _offlineDownload,
+          danger: false
+        ),
+      ];
+
   /// 头部操作项（与 PageHeader 一致的行间距）
   Widget _headerAction(Widget child) {
     return Padding(padding: const EdgeInsets.only(left: 6), child: child);
@@ -447,12 +602,8 @@ class _IndexState extends State<Index>
 
   /// 悬浮按钮快捷菜单
   void _showQuickMenu() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),
@@ -471,46 +622,28 @@ class _IndexState extends State<Index>
                     color: AppColors.ink3),
               ),
               const SizedBox(height: 12),
-              _QuickAction(
-                icon: Icons.file_upload_outlined,
-                color: AppColors.primary,
-                bg: AppColors.primarySoft,
-                label: l10n.uploadFiles,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onUpload();
-                },
-              ),
-              _QuickAction(
-                icon: Icons.create_new_folder_outlined,
-                color: FileType.IMAGE.fg,
-                bg: FileType.IMAGE.bg,
-                label: l10n.newFolder,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onCreateFolder();
-                },
-              ),
-              _QuickAction(
-                icon: Icons.note_add_outlined,
-                color: FileType.AUDIO.fg,
-                bg: FileType.AUDIO.bg,
-                label: l10n.newFile,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onCreateFile();
-                },
-              ),
-              _QuickAction(
-                icon: Icons.cloud_download_outlined,
-                color: FileType.DOC.fg,
-                bg: FileType.DOC.bg,
-                label: l10n.remoteDownload,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _offlineDownload();
-                },
-              ),
+              for (final (action, color) in [
+                for (final (i, a) in _createActions().indexed)
+                  (
+                    a,
+                    [
+                      (AppColors.primary, AppColors.primarySoft),
+                      (FileType.IMAGE.fg, FileType.IMAGE.bg),
+                      (FileType.AUDIO.fg, FileType.AUDIO.bg),
+                      (FileType.DOC.fg, FileType.DOC.bg),
+                    ][i]
+                  ),
+              ])
+                _QuickAction(
+                  icon: action.icon,
+                  color: color.$1,
+                  bg: color.$2,
+                  label: action.label,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    action.onTap();
+                  },
+                ),
             ],
           ),
         ),
@@ -574,8 +707,10 @@ class _IndexState extends State<Index>
   }
 
   /// 返回上级目录
-  void _goUp() {
+  @override
+  void goUp() {
     if (_folderStack.isEmpty) return;
+    exitSelection();
     final parent = _folderStack.length > 1
         ? _folderStack[_folderStack.length - 2]
         : null;
@@ -610,16 +745,13 @@ class _IndexState extends State<Index>
     for (var i = 0; i < _folderStack.length; i++) {
       final isLast = i == _folderStack.length - 1;
       segments.add(Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text('›',
-            style: TextStyle(
-                fontSize: 16,
-                height: 1,
-                color: AppColors.ink3.withValues(alpha: 0.7))),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Icon(Icons.chevron_right, size: 18, color: AppColors.ink3),
       ));
       segments.add(_BreadcrumbSegment(
         label: _folderStack[i].name,
         active: isLast,
+        pill: isLast,
         onTap: isLast ? null : () => _jumpToLevel(i + 1),
       ));
     }
@@ -633,6 +765,7 @@ class _IndexState extends State<Index>
   void _jumpToLevel(int index) {
     if (index < 0 || index > _folderStack.length) return;
     if (index == _folderStack.length) return;
+    exitSelection();
     final target = index == 0 ? null : _folderStack[index - 1];
     _folderStack.removeRange(index, _folderStack.length);
     final menu = target == null ? _rootUri : target.path;
@@ -697,6 +830,7 @@ class _IndexState extends State<Index>
         _nextToken = page.nextToken;
         _totalItems = page.totalItems;
       });
+      reselect(currentList);
     } catch (e) {
       _showLoadError(e);
     }
@@ -837,21 +971,9 @@ class _IndexState extends State<Index>
     final obj = currentList[index];
     final isSelected = selectionMode && selected.contains(obj);
     return ItemEnter(
-      child: GestureDetector(
-        onLongPressStart: (details) {
-          if (!selectionMode) {
-            setSelectionMode(true);
-          }
-          toggleSelect(obj);
-        },
-        onTap: () {
-          if (selectionMode) {
-            toggleSelect(obj);
-          } else {
-            _openFile(obj);
-          }
-        },
-        child: Container(
+      child: itemGestures(
+          obj,
+          Container(
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
@@ -893,21 +1015,9 @@ class _IndexState extends State<Index>
     return LayoutBuilder(
       builder: (context, constraints) {
         final tile = constraints.maxWidth;
-        return GestureDetector(
-          onLongPressStart: (details) {
-            if (!selectionMode) {
-              setSelectionMode(true);
-            }
-            toggleSelect(obj);
-          },
-          onTap: () {
-            if (selectionMode) {
-              toggleSelect(obj);
-            } else {
-              _openFile(obj);
-            }
-          },
-          child: Stack(
+        return itemGestures(
+          obj,
+          Stack(
             fit: StackFit.expand,
             children: [
               ColoredBox(
@@ -971,10 +1081,7 @@ class _IndexState extends State<Index>
     if (FileType.isAudio(obj.type, obj.name)) {
       // 音频：以全站音频库为播放列表，定位到当前歌曲开始播放
       AudioPlayerService.instance.playFromLibrary(obj);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const AudioPlayerPage()),
-      );
+      openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true);
       return;
     }
     _openPreview(obj);
@@ -982,16 +1089,16 @@ class _IndexState extends State<Index>
 
   /// 打开文件预览（传入同目录列表以支持左右滑动切换；删除后返回刷新）
   Future<void> _openPreview(FileItemModel obj) async {
-    final refreshed = await Navigator.push<bool>(
+    final refreshed = await openPage<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => PreviewPage(
-          fileUri: obj.path,
-          fileName: obj.name,
-          siblings: currentList,
-          initialIndex: currentList.indexOf(obj),
-        ),
+      PreviewPage(
+        fileUri: obj.path,
+        fileName: obj.name,
+        siblings: currentList,
+        initialIndex: currentList.indexOf(obj),
       ),
+      maxWidth: double.infinity,
+      fullWindow: true,
     );
     if (refreshed == true && mounted) _refresh();
   }
@@ -1006,12 +1113,8 @@ class _IndexState extends State<Index>
   /// 低频操作弹窗：压缩 / 解压
   void showMoreActions() {
     final hasArchive = selected.any((e) => _isArchiveFile(e.name));
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),
@@ -1320,11 +1423,15 @@ class _IndexState extends State<Index>
 class _BreadcrumbSegment extends StatelessWidget {
   final String label;
   final bool active;
+
+  /// 当前文件夹：浅色胶囊背景
+  final bool pill;
   final VoidCallback? onTap;
 
   const _BreadcrumbSegment({
     required this.label,
     this.active = false,
+    this.pill = false,
     this.onTap,
   });
 
@@ -1332,11 +1439,12 @@ class _BreadcrumbSegment extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        // 所有段（含选中态胶囊）水平内边距一律归零，保证面包屑与
-        // 标题、「全部文件」等统计行保持同一左对齐边距，全页面无错位
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        decoration: active
+      child: MouseRegion(
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: Container(
+        // 仅胶囊带水平内边距；首段不用胶囊，与标题、「全部文件」保持左对齐
+        padding: EdgeInsets.symmetric(vertical: 5, horizontal: pill ? 12 : 0),
+        decoration: pill
             ? BoxDecoration(
                 color: AppColors.primarySoft.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(999),
@@ -1350,6 +1458,7 @@ class _BreadcrumbSegment extends StatelessWidget {
             color: active ? AppColors.primary : AppColors.ink2,
           ),
         ),
+      ),
       ),
     );
   }

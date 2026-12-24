@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/UserApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -134,7 +135,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                     IconTile(
                       icon: Icons.switch_account_outlined,
                       onTap: () =>
-                          Navigator.push(context, SlideUpPageRoute(Users())),
+                          Navigator.of(context, rootNavigator: true)
+                              .push(SlideUpPageRoute(Users())),
                     ),
                     IconTile(
                       icon: Icons.logout,
@@ -313,10 +315,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
               iconColor: AppColors.primary,
               iconBg: AppColors.primarySoft,
               label: l10n.privacySecurity,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SecurityPage()),
-              ),
+              onTap: () => openPage(context, const SecurityPage(), maxWidth: 720),
             ),
             SettingRow(
               icon: Icons.tune,
@@ -337,10 +336,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
               iconColor: AppColors.primary,
               iconBg: AppColors.primarySoft,
               label: l10n.myShares,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SharesPage()),
-              ),
+              onTap: () => openPage(context, const SharesPage()),
             ),
           ],
         ),
@@ -371,6 +367,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   label: l10n.projectPage,
                   onTap: () => launchUrl(_url),
                 ),
+                // 桌面端固定保存到用户的下载文件夹
+                if (!isDesktopOS)
                 SettingRow(
                   icon: Icons.download_outlined,
                   iconColor: FileType.IMAGE.fg,
@@ -440,12 +438,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
 
   /// 外观偏好：主题模式切换
   void _showAppearanceSheet() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),
@@ -506,12 +500,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
 
   /// 界面语言切换：选项取自已生成的语言列表，新增 arb 后自动出现
   void _showLanguageSheet() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(pagePad),
@@ -564,12 +554,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
 
   /// 下载路径选择弹窗
   void _showDownloadPathSheet() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),
@@ -674,8 +660,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
     AuthState.isLoggedIn.value = false;
     // 跳转路由（登出流程含多个 await，页面可能已销毁）
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(
-        context, "/home", (route) => false);
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil("/home", (route) => false);
   }
 
   /// 保持页面状态

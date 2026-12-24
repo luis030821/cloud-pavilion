@@ -107,7 +107,8 @@ class _SecurityPageState extends State<SecurityPage> {
       _newPwd.clear();
       _confirmPwd.clear();
       _toast(l10n.passwordChanged);
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil('/home', (route) => false);
     } catch (e) {
       final msg = e.toString().replaceAll('Exception: ', '');
       _toast(l10n.passwordChangeFailed(msg));

@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +44,9 @@ class CustomToast extends StatelessWidget {
             margin: EdgeInsets.only(bottom: 30),
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             constraints:
-                BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.82),
+                BoxConstraints(
+                    maxWidth: math.min(
+                        480, MediaQuery.sizeOf(context).width * 0.82)),
             decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(100),

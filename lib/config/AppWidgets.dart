@@ -10,6 +10,7 @@ import '../enums/FileType.dart';
 import '../model/FileItemModel.dart';
 import '../util/ErrorText.dart';
 import 'AppTheme.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 页面水平留白
@@ -19,7 +20,14 @@ const double pagePad = 18;
 SnackBar appSnack(String message) => SnackBar(
       content: Text(message),
       duration: const Duration(milliseconds: 2500),
+      // 宽屏上不拉满整行
+      width: _windowWidth >= 600 ? 420 : null,
     );
+
+double get _windowWidth {
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  return view.physicalSize.width / view.devicePixelRatio;
+}
 
 /// 统一的圆角输入框装饰（表单 / 弹窗共用）
 /// 字号与配色与全局设计令牌一致，保证各弹窗输入控件样式统一
@@ -148,7 +156,9 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: MouseRegion(
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: Container(
         width: compact ? 32 : 40,
         height: 40,
         alignment: compact ? Alignment.centerLeft : null,
@@ -169,6 +179,7 @@ class IconTile extends StatelessWidget {
         child: child ??
             Icon(icon, size: compact ? 20 : 22, color: AppColors.ink),
       ),
+      ),
     );
   }
 }
@@ -179,6 +190,8 @@ class SheetHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 桌面端以对话框展示，无需拖拽条
+    if (isExpanded(context)) return const SizedBox.shrink();
     return Center(
       child: Container(
         width: 36,
@@ -830,6 +843,7 @@ class AppDialogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 440),
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
@@ -1345,12 +1359,29 @@ class SortChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        showModalBottomSheet(
+        if (useToolbar(context)) {
+          showActionMenu(context, menuAnchor(context), [
+            for (final o in options)
+              (
+                icon: o.value == value ? Icons.check : Icons.sort,
+                label: o.label,
+                onTap: () => onChanged(o.value),
+                danger: false
+              ),
+            if (enableDirection && value.isNotEmpty)
+              (
+                icon: Icons.swap_vert,
+                label: direction == 'desc'
+                    ? l10n.switchToAscending
+                    : l10n.switchToDescending,
+                onTap: () => onToggleDirection?.call(),
+                danger: false
+              ),
+          ]);
+          return;
+        }
+        showAppSheet(
           context: context,
-          backgroundColor: AppColors.surface,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
           builder: (sheetCtx) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1544,29 +1575,29 @@ class SettingRow extends StatelessWidget {
 /// 文件详情底部弹窗（数据来自 /file/info，extended 模式）
 Future<void> showFileDetailSheet(
     BuildContext context, String uri, String name) {
-  return showModalBottomSheet(
+  return showAppSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => _FileDetailSheet(uri: uri, name: name),
+    builder: (_) => FileDetails(uri: uri, name: name),
   );
 }
 
 /// 文件详情内容
-class _FileDetailSheet extends StatefulWidget {
+class FileDetails extends StatefulWidget {
   final String uri;
   final String name;
 
-  const _FileDetailSheet({required this.uri, required this.name});
+  /// 提供时在顶部显示缩略图（桌面端右侧面板）
+  final FileItemModel? file;
+
+  const FileDetails(
+      {super.key, required this.uri, required this.name, this.file});
 
   @override
-  State<_FileDetailSheet> createState() => _FileDetailSheetState();
+  State<FileDetails> createState() => _FileDetailsState();
 }
 
-class _FileDetailSheetState extends State<_FileDetailSheet> {
+class _FileDetailsState extends State<FileDetails> {
   Map<String, dynamic>? _info;
   bool _loading = true;
   String? _error;
@@ -1600,7 +1631,9 @@ class _FileDetailSheetState extends State<_FileDetailSheet> {
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.75,
+          maxHeight: widget.file != null
+              ? double.infinity
+              : MediaQuery.of(context).size.height * 0.75,
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(pagePad, 12, pagePad, 24),
@@ -1608,7 +1641,10 @@ class _FileDetailSheetState extends State<_FileDetailSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Center(child: SheetHandle()),
+              if (widget.file != null)
+                Center(child: GridThumb(file: widget.file!, size: 180))
+              else
+                const Center(child: SheetHandle()),
               const SizedBox(height: 16),
               Row(
                 children: [

@@ -307,7 +307,8 @@ class _UsersState extends State<Users> {
     await SpUtils.setBool('isLogin', false);
     AuthState.isLoggedIn.value = false;
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil("/home", (route) => false);
   }
 
   /// 切换账号：将该账号的 token 写入当前上下文并回到主页
@@ -362,7 +363,8 @@ class _UsersState extends State<Users> {
     // 切换账号后启动 token 定时自动刷新
     TokenAutoRefresh.instance.start();
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, "/", (route) => false);
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil("/", (route) => false);
   }
 }
 

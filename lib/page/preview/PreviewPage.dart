@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/ShareApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -237,12 +238,8 @@ class _PreviewPageState extends State<PreviewPage> {
 
   /// 阅读设置弹窗：字号 / 行距
   void _showReaderSettings() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: Padding(
@@ -325,12 +322,8 @@ class _PreviewPageState extends State<PreviewPage> {
 
   /// 更多弹窗：重命名 / 详情
   void _showMore() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),
@@ -414,7 +407,23 @@ class _PreviewPageState extends State<PreviewPage> {
     Theme.of(context);
     // 顶栏 / 操作栏作为浮层叠加在内容之上（沉浸时滑出），
     // 内容区始终占满屏幕，避免收起控制栏时图片发生位移
-    return Scaffold(
+    return CallbackShortcuts(
+      // 编辑文本时方向键属于输入框
+      bindings: _editing
+          ? const {}
+          : {
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                  _step(-1),
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                  _step(1),
+              const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
+              const SingleActivator(LogicalKeyboardKey.delete): _deleteCurrent,
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  Navigator.pop(context, _changed),
+            },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       backgroundColor: AppColors.bg,
       body: Stack(
         children: [
@@ -434,12 +443,39 @@ class _PreviewPageState extends State<PreviewPage> {
                       )
                     : _buildPage(_current)),
           ),
+          if (!_editing && _hasSiblings && useToolbar(context)) ...[
+            if (_index > 0) _buildStepButton(-1),
+            if (_index < _items.length - 1) _buildStepButton(1),
+          ],
           if (!_editing) _buildTopBar(),
           _buildBottomControlGroup(),
         ],
       ),
+    ),
+      ),
     );
   }
+
+  /// 切换到相邻文件
+  void _step(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= _items.length) return;
+    _pageController.animateToPage(next,
+        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+  }
+
+  /// 宽屏两侧的上一个 / 下一个按钮（鼠标无法横向滑动）
+  Widget _buildStepButton(int delta) => Align(
+        alignment: delta < 0 ? Alignment.centerLeft : Alignment.centerRight,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: IconButton.filledTonal(
+            tooltip: delta < 0 ? l10n.previousFile : l10n.nextFile,
+            icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right),
+            onPressed: () => _step(delta),
+          ),
+        ),
+      );
 
   /// 顶部浮层：返回 + 文件名 + 详情（沉浸时滑出屏幕）
   Widget _buildTopBar() {
@@ -686,7 +722,9 @@ class _PreviewPageState extends State<PreviewPage> {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        return SingleChildScrollView(
+        return PageWidth(
+          maxWidth: 860,
+          child: SingleChildScrollView(
           // 上下加大留白，避免文字贴边 / 底部大段空白
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 48),
           child: SelectableText(
@@ -696,6 +734,7 @@ class _PreviewPageState extends State<PreviewPage> {
               fontSize: _fontSize,
               height: _lineHeight,
             ),
+          ),
           ),
         );
       },
@@ -748,7 +787,10 @@ class _PreviewPageState extends State<PreviewPage> {
                 if (_isVideo && _videoController != null) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: _buildVideoControls(_videoController!),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: _buildVideoControls(_videoController!),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -830,7 +872,13 @@ class _PreviewPageState extends State<PreviewPage> {
       color: AppColors.surface,
       child: SafeArea(
         top: false,
-        child: SizedBox(height: 62, child: bar),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: SizedBox(height: 62, child: bar),
+          ),
+        ),
       ),
     );
   }

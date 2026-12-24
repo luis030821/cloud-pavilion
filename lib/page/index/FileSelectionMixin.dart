@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/ShareApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -7,12 +9,26 @@ import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/exception/LockConflictException.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
+import 'package:cloudpavilion/config/FileTable.dart';
+import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/ShareSheet.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+
+/// 右侧详情面板是否展开（全局共用，持久化）
+final ValueNotifier<bool> detailsPanelOpen = _loadDetailsPanel();
+
+ValueNotifier<bool> _loadDetailsPanel() {
+  final notifier = ValueNotifier(true);
+  SpUtils.getBool('detailsPanel', true).then((v) => notifier.value = v);
+  return notifier;
+}
+
+bool hasDetailsPanel(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 1200;
 
 /// 文件多选与批量操作（存储页 / 分类页共用）
 ///
@@ -41,6 +57,291 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 批量操作完成后的列表刷新（由使用方提供）
   void afterAction();
+
+  /// 当前列表中的文件（用于 Shift 连选、全选）
+  List<FileItemModel> get visibleItems;
+
+  /// 打开文件 / 进入文件夹
+  void openItem(FileItemModel obj);
+
+  /// 返回上级（无上级的页面忽略）
+  void goUp() {}
+
+  /// 页面焦点：仅当焦点在文件区时响应快捷键，不影响输入框
+  final FocusNode pageFocus = FocusNode();
+  FileItemModel? _anchor;
+  String? _lastTapPath;
+  DateTime _lastTapAt = DateTime(0);
+
+  @override
+  void dispose() {
+    pageFocus.dispose();
+    super.dispose();
+  }
+
+  void _select(Iterable<FileItemModel> items) {
+    final next = items.toSet();
+    setState(() {
+      selected
+        ..clear()
+        ..addAll(next);
+      selectionMode = next.isNotEmpty;
+    });
+    onSelectionChanged?.call(selectionMode);
+  }
+
+  /// 列表刷新后按路径恢复选中项（刷新会产生新的对象）
+  void reselect(List<FileItemModel> items) {
+    if (selected.isEmpty) return;
+    final paths = selected.map((e) => e.path).toSet();
+    _select(items.where((e) => paths.contains(e.path)));
+  }
+
+  /// 点击文件。触屏：打开，多选模式下切换选中；
+  /// 桌面：单击选中、双击打开、Ctrl 加选、Shift 连选
+  void tapItem(FileItemModel obj) {
+    if (!isDesktopOS) {
+      selectionMode ? toggleSelect(obj) : openItem(obj);
+      return;
+    }
+    pageFocus.requestFocus();
+    final keys = HardwareKeyboard.instance;
+    final ctrl = keys.isControlPressed || keys.isMetaPressed;
+    final now = DateTime.now();
+    final isDouble = _lastTapPath == obj.path &&
+        now.difference(_lastTapAt) < kDoubleTapTimeout;
+    _lastTapPath = obj.path;
+    _lastTapAt = now;
+    final items = visibleItems;
+    final from = _anchor == null
+        ? -1
+        : items.indexWhere((e) => e.path == _anchor!.path);
+    if (keys.isShiftPressed && from >= 0) {
+      final to = items.indexOf(obj);
+      _select(items.sublist(from < to ? from : to, (from < to ? to : from) + 1));
+      return;
+    }
+    _anchor = obj;
+    if (ctrl) {
+      _select(selected.contains(obj)
+          ? selected.where((e) => e != obj)
+          : [...selected, obj]);
+    } else if (isDouble) {
+      _lastTapPath = null;
+      exitSelection();
+      openItem(obj);
+    } else {
+      _select([obj]);
+    }
+  }
+
+  /// 弹出 [obj] 的操作菜单；若它已在选中项内，则作用于全部选中项
+  void showItemMenu(FileItemModel obj, Offset position) {
+    if (!selected.contains(obj)) _select([obj]);
+    showActionMenu(context, position, fileActions());
+  }
+
+  /// 文件项的统一手势（列表 / 表格 / 网格 / 画廊共用）
+  Widget itemGestures(FileItemModel obj, Widget child) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => tapItem(obj),
+        onSecondaryTapUp: (d) => showItemMenu(obj, d.globalPosition),
+        onLongPressStart: isDesktopOS
+            ? null
+            : (_) {
+                if (!selectionMode) setSelectionMode(true);
+                toggleSelect(obj);
+              },
+        child: child,
+      );
+
+  Widget buildTableRow(FileItemModel obj) => itemGestures(
+        obj,
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            // 手势由外层处理，这里只提供悬停高亮
+            onTap: isDesktopOS ? () => tapItem(obj) : null,
+            canRequestFocus: false,
+            borderRadius: BorderRadius.circular(8),
+            child: FileTableRow(
+              file: obj,
+              selected: selected.contains(obj),
+              onMenu: (p) => showItemMenu(obj, p),
+            ),
+          ),
+        ),
+      );
+
+  /// 对当前选中项可用的操作（工具栏与右键菜单共用）
+  List<MenuAction> fileActions() {
+    final items = selected.toList();
+    MenuAction action(IconData icon, String label, VoidCallback onTap,
+            {bool danger = false}) =>
+        (icon: icon, label: label, onTap: onTap, danger: danger);
+    return [
+      if (items.length == 1)
+        action(Icons.open_in_new, l10n.open, () {
+          exitSelection();
+          openItem(items.first);
+        }),
+      action(Icons.download, l10n.download, () => batchDownload(items)),
+      action(Icons.share, l10n.share, () => batchShare(items)),
+      if (items.length == 1)
+        action(Icons.drive_file_rename_outline, l10n.rename,
+            () => batchRename(items)),
+      action(Icons.drive_file_move_outline, l10n.moveOrCopy,
+          () => batchMove(items)),
+      if (items.length == 1)
+        action(Icons.info_outline, l10n.details,
+            () => showFileDetailSheet(context, items.first.path, items.first.name)),
+      action(Icons.delete_outline, l10n.delete, () => batchDelete(items),
+          danger: true),
+    ];
+  }
+
+  /// 宽屏工具栏：高度固定，选中前后列表不会跳动
+  Widget buildToolbar({required Widget idle}) {
+    return SizedBox(
+      height: 44,
+      child: !selectionMode
+          ? idle
+          : Row(
+              children: [
+                IconButton(
+                  tooltip: l10n.cancel,
+                  icon: Icon(Icons.close, size: 20, color: AppColors.ink2),
+                  onPressed: exitSelection,
+                ),
+                Text(l10n.selectedCount(selected.length),
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          if (selected.isNotEmpty)
+                            for (final a in fileActions())
+                              IconButton(
+                                tooltip: a.label,
+                                icon: Icon(a.icon,
+                                    size: 20,
+                                    color: a.danger
+                                        ? AppColors.danger
+                                        : AppColors.ink2),
+                                onPressed: a.onTap,
+                              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// 快捷键 + 详情面板（文件页主体的统一外壳）
+  Widget buildFileArea({required Widget child, bool active = true}) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.delete): () {
+          if (selected.isNotEmpty) batchDelete(selected.toList());
+        },
+        const SingleActivator(LogicalKeyboardKey.f2): () {
+          if (selected.isNotEmpty) batchRename(selected.toList());
+        },
+        const SingleActivator(LogicalKeyboardKey.enter): () {
+          if (selected.length != 1) return;
+          final obj = selected.first;
+          exitSelection();
+          openItem(obj);
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): exitSelection,
+        const SingleActivator(LogicalKeyboardKey.backspace): goUp,
+        const SingleActivator(LogicalKeyboardKey.f5): afterAction,
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
+            _select(visibleItems),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            openPage(context, const SearchPage()),
+      },
+      child: Focus(
+        focusNode: pageFocus,
+        autofocus: active,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              key: const ValueKey('files'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                // 点击空白处取消选中
+                onTap: isDesktopOS
+                    ? () {
+                        pageFocus.requestFocus();
+                        if (selectionMode) exitSelection();
+                      }
+                    : null,
+                child: child,
+              ),
+            ),
+            if (hasDetailsPanel(context))
+              ValueListenableBuilder(
+                valueListenable: detailsPanelOpen,
+                builder: (context, open, _) => open
+                    ? Container(
+                        width: 290,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          border:
+                              Border(left: BorderSide(color: AppColors.line)),
+                        ),
+                        child: selected.length == 1
+                            ? FileDetails(
+                                key: ValueKey(selected.first.path),
+                                uri: selected.first.path,
+                                name: selected.first.name,
+                                file: selected.first)
+                            : Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                      selected.isEmpty
+                                          ? l10n.detailsHint
+                                          : l10n.selectedCount(selected.length),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.ink3)),
+                                ),
+                              ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 详情面板开关（空间不足时不显示）
+  Widget buildDetailsToggle() => ValueListenableBuilder(
+        valueListenable: detailsPanelOpen,
+        builder: (context, open, _) => IconButton(
+          tooltip: l10n.details,
+          icon: Icon(open ? Icons.info : Icons.info_outline,
+              size: 21, color: open ? AppColors.primary : AppColors.ink2),
+          onPressed: () {
+            detailsPanelOpen.value = !open;
+            SpUtils.setBool('detailsPanel', !open);
+          },
+        ),
+      );
 
   void setSelectionMode(bool value) {
     setState(() {
@@ -126,12 +427,8 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 低频操作弹窗：重命名 / 移动复制（使用方可覆盖以扩展更多操作）
   void showMoreActions() {
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(pagePad),

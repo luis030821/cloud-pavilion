@@ -3,9 +3,11 @@ package com.cloudpavilion.app
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
@@ -22,6 +24,14 @@ class MainActivity : FlutterFragmentActivity() {
     private val uploadFgChannelName = "cloudreve/upload_fg"
     private val downloadFgChannelName = "cloudreve/download_fg"
     private val notificationPermReqCode = 2001
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // 手机锁定竖屏；平板（最小宽度 ≥ 600dp）跟随系统旋转
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        super.onCreate(savedInstanceState)
+    }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         AudioServicePlugin.getFlutterEngine(context)

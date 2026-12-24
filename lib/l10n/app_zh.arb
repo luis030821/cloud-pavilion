@@ -395,5 +395,14 @@
   "syncFolderUnavailable": "文件夹不可用或已被替换；如确认无误，请移除后重新添加",
   "syncChangedMeanwhile": "同步期间发生变化，稍后重试",
   "syncTypeClash": "存在同名的文件与文件夹",
-  "syncConflictTag": "冲突"
+  "syncConflictTag": "冲突",
+  "open": "打开",
+  "newItem": "新建",
+  "refresh": "刷新",
+  "changeView": "切换视图",
+  "columnName": "名称",
+  "detailsHint": "选择一个文件以查看详情",
+  "storageUsage": "{used} / {total}",
+  "previousFile": "上一个",
+  "nextFile": "下一个"
 }

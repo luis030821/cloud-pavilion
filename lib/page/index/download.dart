@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
@@ -128,11 +129,7 @@ class _DownloadState extends State<Download>
                 // 离线下载：服务器后台下载链接到云盘（任务列表页）
                 IconTile(
                   icon: Icons.cloud_download_outlined,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const OfflineDownloadPage()),
-                  ),
+                  onTap: () => openPage(context, const OfflineDownloadPage(), maxWidth: 900),
                 ),
               ],
             ),

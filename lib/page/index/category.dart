@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/config/FileTable.dart';
 import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
@@ -124,13 +126,20 @@ class _CategoryPageState extends State<CategoryPage>
 
   /// 双列卡片网格
   Widget _buildGrid() {
-    return GridView.count(
+    return GridView(
       physics: const AlwaysScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
       padding: EdgeInsets.fromLTRB(pagePad, 6, pagePad, 16),
-      childAspectRatio: 1.5,
+      gridDelegate: isCompact(context)
+          ? const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.5)
+          : const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 300,
+              mainAxisExtent: 92,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12),
       children: [for (final item in _items) _buildCard(item)],
     );
   }
@@ -138,14 +147,10 @@ class _CategoryPageState extends State<CategoryPage>
   /// 分类卡片（网格 / 列表两种形态共用同一视觉组件）
   Widget _buildCard(_CategoryItem item, {bool listMode = false}) {
     return GestureDetector(
-      onTap: () => Navigator.push(
+      onTap: () => openPage(
         context,
-        MaterialPageRoute(
-          builder: (_) => CategoryFilesPage(
-            category: item.cat,
-            title: item.title,
-          ),
-        ),
+        CategoryFilesPage(category: item.cat, title: item.title),
+        maxWidth: double.infinity,
       ),
       child: Container(
         padding: listMode
@@ -277,7 +282,13 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
 
   /// 批量操作完成后的列表刷新
   @override
-  void afterAction() => _load(showLoading: false);
+  void afterAction() => _load(showLoading: false, useCache: false);
+
+  @override
+  List<FileItemModel> get visibleItems => _items;
+
+  @override
+  void openItem(FileItemModel obj) => _open(obj);
 
   @override
   void initState() {
@@ -351,6 +362,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
         _nextToken = page.nextToken;
         _loading = false;
       });
+      reselect(_items);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -404,29 +416,54 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
     if (widget.category == 'audio' && FileType.isAudio(obj.type, obj.name)) {
       // 音乐分类：以全站音频库为播放列表，定位到当前歌曲开始播放
       AudioPlayerService.instance.playFromLibrary(obj);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const AudioPlayerPage()),
-      );
+      openPage(context, const AudioPlayerPage(),
+          maxWidth: 560, fullWindow: true);
       return;
     }
-    final refreshed = await Navigator.push<bool>(
+    final refreshed = await openPage<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => PreviewPage(
-          fileUri: obj.path,
-          fileName: obj.name,
-          siblings: _items,
-          initialIndex: _items.indexOf(obj),
-        ),
+      PreviewPage(
+        fileUri: obj.path,
+        fileName: obj.name,
+        siblings: _items,
+        initialIndex: _items.indexOf(obj),
       ),
+      maxWidth: double.infinity,
+      fullWindow: true,
     );
     if (refreshed == true && mounted) afterAction();
   }
 
+  /// 列表标题 + 数量 + 排序
+  Widget _buildSectionHeader() => SectionHeader(
+      title: l10n.allFiles,
+      count: '${_items.length}',
+      trailing: SortChip(
+        options: [
+          SortOption('', l10n.sortDefault),
+          SortOption('name', l10n.sortByName),
+          SortOption('size', l10n.sortBySize),
+          SortOption('updated_at', l10n.sortByModified),
+        ],
+        value: _orderBy,
+        direction: _orderDirection,
+        onChanged: _setOrder,
+        onToggleDirection: () {
+          setState(() {
+            _orderDirection =
+                _orderDirection == 'desc'
+                    ? 'asc'
+                    : 'desc';
+          });
+          _load(showLoading: false);
+        },
+      ),
+    );
+
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
+    final wide = useToolbar(context);
     return PopScope(
       canPop: !selectionMode,
       onPopInvokedWithResult: (didPop, result) {
@@ -436,11 +473,12 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
       },
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        body: Column(
+        body: buildFileArea(
+          child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: pagePad),
-              child: selectionMode
+              child: selectionMode && !wide
                   ? PageHeader(
                       leading: IconTile(
                         icon: Icons.close,
@@ -469,6 +507,14 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                         onTap: () => Navigator.pop(context),
                       ),
                       actions: [
+                        if (wide)
+                          IconButton(
+                            tooltip: l10n.refresh,
+                            icon: Icon(Icons.refresh,
+                                size: 21, color: AppColors.ink2),
+                            onPressed: afterAction,
+                          ),
+                        if (hasDetailsPanel(context)) buildDetailsToggle(),
                         // 视图切换：图片 / 视频分类三态循环（列表→网格→画廊），其余分类列表 / 网格切换
                         IconTile(
                           icon: _viewIcon,
@@ -476,6 +522,27 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                         ),
                       ],
                     ),
+            ),
+          if (wide && !_loading && _items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pagePad),
+              child: Column(
+                children: [
+                  buildToolbar(idle: Center(child: _buildSectionHeader())),
+                  if (_currentView == _CatView.list)
+                    FileTableHeader(
+                      orderBy: _orderBy,
+                      direction: _orderDirection,
+                      onSort: (field, direction) {
+                        setState(() {
+                          _orderBy = field;
+                          _orderDirection = direction;
+                        });
+                        _load(showLoading: false);
+                      },
+                    ),
+                ],
+              ),
             ),
           Expanded(
             child: _loading
@@ -494,34 +561,12 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                           child: CustomScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
+                            if (!wide)
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: EdgeInsets.fromLTRB(
                                     pagePad, 16, pagePad, 6),
-                                child: SectionHeader(
-                                  title: l10n.allFiles,
-                                  count: '${_items.length}',
-                                  trailing: SortChip(
-                                    options: [
-                                      SortOption('', l10n.sortDefault),
-                                      SortOption('name', l10n.sortByName),
-                                      SortOption('size', l10n.sortBySize),
-                                      SortOption('updated_at', l10n.sortByModified),
-                                    ],
-                                    value: _orderBy,
-                                    direction: _orderDirection,
-                                    onChanged: _setOrder,
-                                    onToggleDirection: () {
-                                      setState(() {
-                                        _orderDirection =
-                                            _orderDirection == 'desc'
-                                                ? 'asc'
-                                                : 'desc';
-                                      });
-                                      _load(showLoading: false);
-                                    },
-                                  ),
-                                ),
+                                child: _buildSectionHeader(),
                               ),
                             ),
                             if (_currentView == _CatView.gallery)
@@ -529,13 +574,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                                 padding: EdgeInsets.fromLTRB(
                                     4, 6, 4, MediaQuery.of(context).padding.bottom + 16),
                                 sliver: SliverGrid(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 3,
-                                    mainAxisSpacing: 4,
-                                    crossAxisSpacing: 4,
-                                    childAspectRatio: 1,
-                                  ),
+                                  gridDelegate: fileGridDelegate(context, gallery: true),
                                   delegate: SliverChildBuilderDelegate(
                                     (context, index) {
                                       final obj = _items[index];
@@ -550,13 +589,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                                 padding: EdgeInsets.fromLTRB(
                                     pagePad, 6, pagePad, 16),
                                 sliver: SliverGrid(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 3,
-                                    mainAxisSpacing: 14,
-                                    crossAxisSpacing: 12,
-                                    childAspectRatio: 0.82,
-                                  ),
+                                  gridDelegate: fileGridDelegate(context),
                                   delegate: SliverChildBuilderDelegate(
                                     (context, index) {
                                       final obj = _items[index];
@@ -577,6 +610,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                                   delegate: SliverChildBuilderDelegate(
                                     (context, index) {
                                       final obj = _items[index];
+                                      if (wide) return buildTableRow(obj);
                                       final isSelected =
                                           selectionMode && selected.contains(obj);
                                       return ItemEnter(
@@ -650,7 +684,9 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
           ),
         ],
       ),
-      bottomNavigationBar: selectionMode ? buildActionBar() : null,
+      ),
+      bottomNavigationBar:
+          selectionMode && !wide ? buildActionBar() : null,
       ),
     );
   }
@@ -659,21 +695,9 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
   Widget _buildGridItem(FileItemModel obj) {
     final isSelected = selectionMode && selected.contains(obj);
     return ItemEnter(
-      child: GestureDetector(
-        onLongPressStart: (details) {
-          if (!selectionMode) {
-            setSelectionMode(true);
-          }
-          toggleSelect(obj);
-        },
-        onTap: () {
-          if (selectionMode) {
-            toggleSelect(obj);
-          } else {
-            _open(obj);
-          }
-        },
-        child: Container(
+      child: itemGestures(
+          obj,
+          Container(
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
@@ -715,21 +739,9 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final tile = constraints.maxWidth;
-        return GestureDetector(
-          onLongPressStart: (details) {
-            if (!selectionMode) {
-              setSelectionMode(true);
-            }
-            toggleSelect(obj);
-          },
-          onTap: () {
-            if (selectionMode) {
-              toggleSelect(obj);
-            } else {
-              _open(obj);
-            }
-          },
-          child: Stack(
+        return itemGestures(
+          obj,
+          Stack(
             fit: StackFit.expand,
             children: [
               ColoredBox(

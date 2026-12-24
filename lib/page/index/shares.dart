@@ -315,12 +315,15 @@ class _SharesPageState extends State<SharesPage> {
             child: PageHeader(
               title: l10n.myShares,
               secondary: true,
-              leading: IconTile(
-                icon: Icons.arrow_back_ios_new,
-                filled: false,
-                compact: true,
-                onTap: () => Navigator.pop(context),
-              ),
+              // 宽屏由侧边栏直接打开时没有上一页
+              leading: !Navigator.canPop(context)
+                  ? null
+                  : IconTile(
+                      icon: Icons.arrow_back_ios_new,
+                      filled: false,
+                      compact: true,
+                      onTap: () => Navigator.pop(context),
+                    ),
             ),
           ),
           // 第二行：列表头 + 排序（顶栏保持标题，信息下沉）
