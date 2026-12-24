@@ -69,7 +69,7 @@
                 android:exported="false"
                 android:foregroundServiceType="dataSync"
                 tools:ignore="Instantiatable"/>
-        <!-- 用其他应用打开文件：仅共享 cache/open 目录 -->
+        <!-- 用其他应用打开文件：仅共享 files/open 目录 -->
         <provider android:name="androidx.core.content.FileProvider"
                 android:authorities="${applicationId}.fileprovider"
                 android:exported="false"

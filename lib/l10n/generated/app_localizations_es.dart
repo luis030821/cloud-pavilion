@@ -1141,7 +1141,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get previewUnsupported =>
-      'Este archivo se abre con otra aplicación de tu dispositivo';
+      'Este archivo se abre con otra aplicación de tu dispositivo. Los cambios que guardes se subirán a la nube al volver aquí';
 
   @override
   String get openWithApp => 'Abrir con otra aplicación';
@@ -1469,7 +1469,39 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncFoldersHint =>
-      'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.';
+      'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa. Los cambios tardan alrededor de un minuto.';
+
+  @override
+  String get advancedOptions => 'Opciones avanzadas';
+
+  @override
+  String get autostart => 'Iniciar al encender';
+
+  @override
+  String get autostartHint => 'Abre la app cuando inicias sesión en el equipo';
+
+  @override
+  String get startHidden => 'Inicio oculto';
+
+  @override
+  String get startHiddenHint => 'Al encender, arranca sin mostrar la ventana';
+
+  @override
+  String get keepRunning => 'Seguir en segundo plano';
+
+  @override
+  String get keepRunningHint =>
+      'Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana';
+
+  @override
+  String editsUploaded(Object name) {
+    return 'Cambios de «$name» guardados en la nube';
+  }
+
+  @override
+  String editsUploadFailed(Object name) {
+    return 'No se pudieron subir los cambios de «$name»; se reintentará';
+  }
 
   @override
   String get syncAddFolder => 'Añadir carpeta';

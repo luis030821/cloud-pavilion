@@ -1895,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @previewUnsupported.
   ///
   /// In es, this message translates to:
-  /// **'Este archivo se abre con otra aplicación de tu dispositivo'**
+  /// **'Este archivo se abre con otra aplicación de tu dispositivo. Los cambios que guardes se subirán a la nube al volver aquí'**
   String get previewUnsupported;
 
   /// No description provided for @openWithApp.
@@ -2393,8 +2393,62 @@ abstract class AppLocalizations {
   /// No description provided for @syncFoldersHint.
   ///
   /// In es, this message translates to:
-  /// **'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.'**
+  /// **'Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa. Los cambios tardan alrededor de un minuto.'**
   String get syncFoldersHint;
+
+  /// No description provided for @advancedOptions.
+  ///
+  /// In es, this message translates to:
+  /// **'Opciones avanzadas'**
+  String get advancedOptions;
+
+  /// No description provided for @autostart.
+  ///
+  /// In es, this message translates to:
+  /// **'Iniciar al encender'**
+  String get autostart;
+
+  /// No description provided for @autostartHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre la app cuando inicias sesión en el equipo'**
+  String get autostartHint;
+
+  /// No description provided for @startHidden.
+  ///
+  /// In es, this message translates to:
+  /// **'Inicio oculto'**
+  String get startHidden;
+
+  /// No description provided for @startHiddenHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Al encender, arranca sin mostrar la ventana'**
+  String get startHiddenHint;
+
+  /// No description provided for @keepRunning.
+  ///
+  /// In es, this message translates to:
+  /// **'Seguir en segundo plano'**
+  String get keepRunning;
+
+  /// No description provided for @keepRunningHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana'**
+  String get keepRunningHint;
+
+  /// No description provided for @editsUploaded.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambios de «{name}» guardados en la nube'**
+  String editsUploaded(Object name);
+
+  /// No description provided for @editsUploadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron subir los cambios de «{name}»; se reintentará'**
+  String editsUploadFailed(Object name);
 
   /// No description provided for @syncAddFolder.
   ///

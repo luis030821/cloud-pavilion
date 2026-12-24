@@ -159,7 +159,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /// 用系统中的其他应用打开文件（只读授权）
+    /// 用系统中的其他应用打开文件（可写：修改由 Dart 侧传回云端）
     private fun openFile(file: File) {
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
         val mime = mimeTypeOf(file.name)
@@ -167,7 +167,10 @@ class MainActivity : FlutterFragmentActivity() {
             Intent(Intent.ACTION_VIEW)
                 // 未知类型用 */*，让用户自行选择应用
                 .setDataAndType(uri, if (mime == "application/octet-stream") "*/*" else mime)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
         )
     }
 

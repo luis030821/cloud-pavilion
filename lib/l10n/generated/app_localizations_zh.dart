@@ -1022,7 +1022,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enterNewName => '输入新名称';
 
   @override
-  String get previewUnsupported => '该文件将使用设备上的其他应用打开';
+  String get previewUnsupported => '该文件将使用设备上的其他应用打开，保存的修改会在返回此处时上传到云端';
 
   @override
   String get openWithApp => '用其他应用打开';
@@ -1318,7 +1318,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncFolders => '同步文件夹';
 
   @override
-  String get syncFoldersHint => '应用运行期间，这些文件夹与 Cloudreve 双向同步。';
+  String get syncFoldersHint => '这些文件夹中的更改会与 Cloudreve 双向同步，通常在一分钟左右生效。';
+
+  @override
+  String get advancedOptions => '高级选项';
+
+  @override
+  String get autostart => '开机启动';
+
+  @override
+  String get autostartHint => '登录系统后自动打开应用';
+
+  @override
+  String get startHidden => '隐藏启动';
+
+  @override
+  String get startHiddenHint => '开机启动时不显示窗口';
+
+  @override
+  String get keepRunning => '后台运行';
+
+  @override
+  String get keepRunningHint => '关闭窗口后应用继续运行并同步，再次打开即可显示。如需完全退出，请先关闭此选项再关闭窗口';
+
+  @override
+  String editsUploaded(Object name) {
+    return '「$name」的修改已保存到云端';
+  }
+
+  @override
+  String editsUploadFailed(Object name) {
+    return '「$name」的修改上传失败，稍后将重试';
+  }
 
   @override
   String get syncAddFolder => '添加文件夹';

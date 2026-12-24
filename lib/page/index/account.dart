@@ -10,12 +10,14 @@ import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/config/ThemeController.dart';
 import 'package:cloudpavilion/config/SlideUpPageRoute.dart';
 import 'package:cloudpavilion/enums/FileType.dart';
+import 'package:cloudpavilion/page/index/DesktopOptions.dart';
 import 'package:cloudpavilion/page/index/SecurityPage.dart';
 import 'package:cloudpavilion/page/index/shares.dart';
 import 'package:cloudpavilion/page/login/users.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
 import 'package:cloudpavilion/util/AuthState.dart';
+import 'package:cloudpavilion/util/DesktopBackground.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
@@ -396,6 +398,32 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
           ],
         ),
         const SizedBox(height: 12),
+        // 高级选项（仅 Linux）：开机启动 / 隐藏启动 / 后台运行
+        if (DesktopBackground.supported) ...[
+          GroupCard(
+            children: [
+              ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                childrenPadding: EdgeInsets.zero,
+                shape: const Border(),
+                collapsedShape: const Border(),
+                iconColor: AppColors.ink3,
+                collapsedIconColor: AppColors.ink3,
+                leading: _tileIcon(Icons.computer, AppColors.primary,
+                    AppColors.primarySoft),
+                title: Text(
+                  l10n.advancedOptions,
+                  style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.ink),
+                ),
+                children: const [DesktopOptions()],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         // 支持开发者（折叠面板，赞赏码）
         GroupCard(
           children: [

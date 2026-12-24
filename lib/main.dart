@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -5,7 +7,9 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/ThemeController.dart';
 import 'package:cloudpavilion/page/index/bottomBar.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
+import 'package:cloudpavilion/util/DesktopBackground.dart';
 import 'package:cloudpavilion/util/DioUtil.dart';
+import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/SyncManager.dart';
@@ -67,6 +71,8 @@ Future<Widget> bootstrap() async {
   WorkflowTaskManager.instance.restore();
   // 电脑端：恢复同步文件夹并开始定时同步（移动端不执行）
   SyncManager.instance.start();
+  // 上次在外部应用中修改、尚未传回云端的文件
+  uploadEdits();
   // 已登录时启动 token 定时自动刷新，保证会话长效在线
   if (isLogin) TokenAutoRefresh.instance.start();
   return MyApp(
@@ -132,7 +138,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // 回到前台时立即检查 token 状态，弥补后台暂停定时器导致的过期
     if (state == AppLifecycleState.resumed) {
       TokenAutoRefresh.instance.refreshIfNeeded();
+      // 从外部应用返回：把保存的修改传回云端
+      uploadEdits();
     }
+  }
+
+  /// 关闭窗口：开启后台运行时只隐藏，同步继续
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (!await DesktopBackground.keepRunning()) return AppExitResponse.exit;
+    await DesktopBackground.hideWindow();
+    return AppExitResponse.cancel;
   }
 
   @override

@@ -11,6 +11,7 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'ErrorText.dart';
+import 'ExternalOpener.dart';
 import 'SpUtils.dart';
 import 'SyncPlan.dart';
 import 'UploadManager.dart';
@@ -71,7 +72,7 @@ class SyncManager extends ChangeNotifier {
   bool _again = false;
 
   /// 当前账号标识（站点+用户名）；未登录时为空
-  Future<String> _account() async {
+  static Future<String> currentAccount() async {
     if (!await SpUtils.getBool('isLogin')) return '';
     final siteUrl = await SpUtils.getString('CurrentBaseUrl');
     final userName = await SpUtils.getString('currentUserName');
@@ -81,7 +82,10 @@ class SyncManager extends ChangeNotifier {
   /// 应用启动时调用：恢复文件夹列表并开始定时同步
   Future<void> start() async {
     if (!supported) return;
-    _timer ??= Timer.periodic(_interval, (_) => syncNow());
+    _timer ??= Timer.periodic(_interval, (_) {
+      syncNow();
+      uploadEdits();
+    });
     await switchAccount();
   }
 
@@ -89,7 +93,7 @@ class SyncManager extends ChangeNotifier {
   Future<void> switchAccount() async {
     if (!supported) return;
     folders.clear();
-    final account = await _account();
+    final account = await currentAccount();
     final raw = await SpUtils.getString('syncFolders_$account');
     if (account.isNotEmpty && raw.isNotEmpty) {
       folders.addAll((jsonDecode(raw) as List)
@@ -100,7 +104,7 @@ class SyncManager extends ChangeNotifier {
   }
 
   Future<void> _persist() async => SpUtils.setString(
-      'syncFolders_${await _account()}',
+      'syncFolders_${await currentAccount()}',
       jsonEncode(folders.map((f) => f.toJson()).toList()));
 
   /// 添加同步文件夹；无法添加时抛出带提示文案的异常
@@ -116,7 +120,7 @@ class SyncManager extends ChangeNotifier {
         throw _SyncError(l10n.syncFolderOverlap(f.localPath));
       }
     }
-    final account = await _account();
+    final account = await currentAccount();
     if (account.isEmpty) throw _SyncError(l10n.notLoggedIn);
     final host = '${FileApi.computerRootUri}/'
         '${Uri.encodeComponent(Platform.localHostname)}';
@@ -152,7 +156,7 @@ class SyncManager extends ChangeNotifier {
     try {
       do {
         _again = false;
-        final account = await _account();
+        final account = await currentAccount();
         if (account.isEmpty) return;
         for (final f in List.of(folders)) {
           await _syncFolder(f, account);
@@ -164,7 +168,7 @@ class SyncManager extends ChangeNotifier {
   }
 
   Future<void> _ensureActive(SyncFolder f, String account) async {
-    if (!folders.contains(f) || await _account() != account) {
+    if (!folders.contains(f) || await currentAccount() != account) {
       throw _SyncAborted();
     }
   }
@@ -226,10 +230,60 @@ class SyncManager extends ChangeNotifier {
 String _join(String root, String rel) =>
     '$root${Platform.pathSeparator}${rel.replaceAll('/', Platform.pathSeparator)}';
 
-String _localSig(FileStat s) => '${s.size}|${s.modified.millisecondsSinceEpoch}';
+String localSig(FileStat s) => '${s.size}|${s.modified.millisecondsSinceEpoch}';
 
 String _remoteSig(FileItemModel f) =>
     f.isDir ? syncDir : '${f.primaryEntity}|${f.size}';
+
+/// 冲突副本的名称；[path] 可为完整路径或仅文件名
+String conflictName(String path) {
+  final nameStart = path.lastIndexOf(Platform.pathSeparator) + 1;
+  final dot = path.lastIndexOf('.');
+  final cut = dot > nameStart ? dot : path.length;
+  final stamp = DateTime.now()
+      .toIso8601String()
+      .substring(0, 19)
+      .replaceAll(':', '')
+      .replaceAll('T', ' ');
+  return '${path.substring(0, cut)} '
+      '(${l10n.syncConflictTag} $stamp)${path.substring(cut)}';
+}
+
+/// 上传整个文件；[previous] 为被覆盖的云端版本。
+/// 返回上传前的本地签名（上传期间又被修改时可据此察觉）与新的云端信息
+Future<({String sig, FileItemModel item})> uploadFile(File file, String uri,
+    {String? previous}) async {
+  final stat = await file.stat();
+  final session = await FileApi.createUploadSession(uri, stat.size,
+      lastModified: stat.modified.millisecondsSinceEpoch,
+      previous: previous);
+  final sessionId = session['session_id'] as String;
+  final uploader = StorageUploader(session, stat.size);
+  try {
+    final chunkSize = (session['chunk_size'] as num?)?.toInt() ?? 0;
+    final size = chunkSize > 0 ? chunkSize : stat.size;
+    final raf = await file.open();
+    try {
+      // 空文件也需发送一个空分片，服务端才会完成上传
+      for (var i = 0; i == 0 || i * size < stat.size; i++) {
+        final left = stat.size - i * size;
+        await uploader.sendChunk(i, await raf.read(left < size ? left : size));
+      }
+    } finally {
+      await raf.close();
+    }
+    await uploader.finish();
+  } catch (_) {
+    // 释放会话，否则占位文件会一直占用该名称
+    try {
+      await FileApi.deleteUploadSession(sessionId, uri);
+    } catch (_) {}
+    rethrow;
+  }
+  final info = FileItemModel.fromJson(
+      await FileApi.getFileInfo(uri, useCache: false));
+  return (sig: localSig(stat), item: info);
+}
 
 /// 单个文件夹的一轮同步
 class _SyncPass {
@@ -329,7 +383,7 @@ class _SyncPass {
         }
         continue;
       }
-      _local[rel] = _localSig(stat);
+      _local[rel] = localSig(stat);
     }
   }
 
@@ -411,7 +465,7 @@ class _SyncPass {
     final type = await FileSystemEntity.type(_path(p), followLinks: false);
     final current = switch (type) {
       FileSystemEntityType.notFound => null,
-      FileSystemEntityType.file => _localSig(await FileStat.stat(_path(p))),
+      FileSystemEntityType.file => localSig(await FileStat.stat(_path(p))),
       _ => syncDir,
     };
     if (current != _local[p]) throw _SyncError(l10n.syncChangedMeanwhile);
@@ -441,38 +495,10 @@ class _SyncPass {
   }
 
   Future<void> _upload(String p) async {
-    final file = File(_path(p));
-    final stat = await file.stat();
-    final session = await FileApi.createUploadSession(_uri(p), stat.size,
-        lastModified: stat.modified.millisecondsSinceEpoch,
+    final (:sig, :item) = await uploadFile(File(_path(p)), _uri(p),
         previous: _remote[p]?.primaryEntity);
-    final sessionId = session['session_id'] as String;
-    final uploader = StorageUploader(session, stat.size);
-    try {
-      final chunkSize = (session['chunk_size'] as num?)?.toInt() ?? 0;
-      final size = chunkSize > 0 ? chunkSize : stat.size;
-      final raf = await file.open();
-      try {
-        // 空文件也需发送一个空分片，服务端才会完成上传
-        for (var i = 0; i == 0 || i * size < stat.size; i++) {
-          final left = stat.size - i * size;
-          await uploader.sendChunk(i, await raf.read(left < size ? left : size));
-        }
-      } finally {
-        await raf.close();
-      }
-      await uploader.finish();
-    } catch (_) {
-      // 释放会话，否则占位文件会一直占用该名称
-      try {
-        await FileApi.deleteUploadSession(sessionId, _uri(p));
-      } catch (_) {}
-      rethrow;
-    }
-    final info = FileItemModel.fromJson(
-        await FileApi.getFileInfo(_uri(p), useCache: false));
     // 记录上传前的签名：上传期间文件若又被修改，下一轮会再次上传
-    _base[p] = (local: _localSig(stat), remote: _remoteSig(info));
+    _base[p] = (local: sig, remote: _remoteSig(item));
   }
 
   Future<void> _download(String p, {bool merge = false}) async {
@@ -496,25 +522,12 @@ class _SyncPass {
         return;
       }
       // 内容冲突：本地版本改名保留，下一轮作为新文件上传
-      await dest.rename(_conflictPath(dest.path));
+      await dest.rename(conflictName(dest.path));
       manager._again = true;
     }
     await tmp.rename(dest.path);
     _base[p] =
-        (local: _localSig(await dest.stat()), remote: _remoteSig(item));
-  }
-
-  String _conflictPath(String path) {
-    final nameStart = path.lastIndexOf(Platform.pathSeparator) + 1;
-    final dot = path.lastIndexOf('.');
-    final cut = dot > nameStart ? dot : path.length;
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .substring(0, 19)
-        .replaceAll(':', '')
-        .replaceAll('T', ' ');
-    return '${path.substring(0, cut)} '
-        '(${l10n.syncConflictTag} $stamp)${path.substring(cut)}';
+        (local: localSig(await dest.stat()), remote: _remoteSig(item));
   }
 
   Future<bool> _sameContent(File a, File b) async {

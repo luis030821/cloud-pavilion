@@ -719,7 +719,7 @@
   "spacingWide": "Amplio",
   "renamed": "Renombrado",
   "enterNewName": "Escribe el nombre nuevo",
-  "previewUnsupported": "Este archivo se abre con otra aplicación de tu dispositivo",
+  "previewUnsupported": "Este archivo se abre con otra aplicación de tu dispositivo. Los cambios que guardes se subirán a la nube al volver aquí",
   "openWithApp": "Abrir con otra aplicación",
   "openFailed": "No se pudo abrir. Comprueba tu conexión y que tengas una aplicación para este tipo de archivo",
   "textLoadFailed": "No se pudo cargar el texto",
@@ -975,7 +975,30 @@
   "computerEmpty": "Aún no hay carpetas sincronizadas",
   "computerEmptyHint": "Elige carpetas en la app de Linux o Windows y aparecerán aquí",
   "syncFolders": "Carpetas sincronizadas",
-  "syncFoldersHint": "Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa, mientras la app esté abierta.",
+  "syncFoldersHint": "Lo que cambies en estas carpetas se refleja en Cloudreve y viceversa. Los cambios tardan alrededor de un minuto.",
+  "advancedOptions": "Opciones avanzadas",
+  "autostart": "Iniciar al encender",
+  "autostartHint": "Abre la app cuando inicias sesión en el equipo",
+  "startHidden": "Inicio oculto",
+  "startHiddenHint": "Al encender, arranca sin mostrar la ventana",
+  "keepRunning": "Seguir en segundo plano",
+  "keepRunningHint": "Al cerrar la ventana, la app sigue abierta y sincronizando. Ábrela de nuevo para verla. Para salir del todo, desactiva esta opción y cierra la ventana",
+  "editsUploaded": "Cambios de «{name}» guardados en la nube",
+  "@editsUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "editsUploadFailed": "No se pudieron subir los cambios de «{name}»; se reintentará",
+  "@editsUploadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "syncAddFolder": "Añadir carpeta",
   "syncNow": "Sincronizar ahora",
   "syncPending": "Pendiente de sincronizar",
