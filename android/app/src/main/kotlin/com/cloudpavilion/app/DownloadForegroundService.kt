@@ -77,7 +77,12 @@ class DownloadForegroundService : Service() {
                 if (!running) {
                     running = true
                     wakeLock?.acquire(6 * 60 * 60 * 1000L)
-                    startForeground(NOTIFICATION_ID, buildNotification(intent))
+                    try {
+                        startForeground(NOTIFICATION_ID, buildNotification(intent))
+                    } catch (e: IllegalStateException) {
+                        // Android 15：当天的 dataSync 时长已用完，放弃保活而不是崩溃
+                        shutdown()
+                    }
                 } else {
                     updateNotification(intent)
                 }
@@ -91,6 +96,9 @@ class DownloadForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /// Android 15+：dataSync 前台服务 24h 内累计满 6h 时回调，不立即停止会崩溃
+    override fun onTimeout(startId: Int, fgsType: Int) = shutdown()
 
     private fun shutdown() {
         running = false

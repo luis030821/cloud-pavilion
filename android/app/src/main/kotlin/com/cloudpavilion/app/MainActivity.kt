@@ -17,6 +17,7 @@ import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.concurrent.thread
 
 /// 注意：必须是 FragmentActivity（local_auth 的 BiometricPrompt 依赖它）。
 /// AudioServiceFragmentActivity 同时负责共享 engine 的缓存与生命周期。
@@ -25,6 +26,10 @@ class MainActivity : AudioServiceFragmentActivity() {
     private val uploadFgChannelName = "cloudreve/upload_fg"
     private val downloadFgChannelName = "cloudreve/download_fg"
     private val notificationPermReqCode = 2001
+    private val storagePermReqCode = 2002
+
+    /// 等待存储权限授权结果的操作
+    private val awaitingStorage = mutableListOf<(Boolean) -> Unit>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 手机锁定竖屏；平板（最小宽度 ≥ 600dp）跟随系统旋转
@@ -42,17 +47,33 @@ class MainActivity : AudioServiceFragmentActivity() {
                     "saveToDownloads" -> {
                         val fileName = call.argument<String>("fileName") ?: ""
                         val sourcePath = call.argument<String>("sourcePath") ?: ""
-                        try {
-                            result.success(saveToDownloads(fileName, sourcePath))
-                        } catch (e: Exception) {
-                            result.error("SAVE_FAILED", e.message ?: "保存失败", null)
+                        // Android 9 及以下写公共目录需要运行时权限
+                        withStoragePermission(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { granted ->
+                            if (!granted) {
+                                result.error("SAVE_FAILED", "没有存储权限", null)
+                            } else {
+                                // 大文件复制耗时，不能占用界面线程
+                                thread {
+                                    try {
+                                        val path = saveToDownloads(fileName, sourcePath)
+                                        runOnUiThread { result.success(path) }
+                                    } catch (e: Exception) {
+                                        runOnUiThread {
+                                            result.error("SAVE_FAILED", e.message ?: "保存失败", null)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     "ensureAppDownloadDir" -> {
-                        try {
-                            result.success(ensureAppDownloadDir())
-                        } catch (e: Exception) {
-                            result.error("ENSURE_FAILED", e.message ?: "创建目录失败", null)
+                        // 未授权时由 ensureAppDownloadDir 返回 needPermission
+                        withStoragePermission(Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                            try {
+                                result.success(ensureAppDownloadDir())
+                            } catch (e: Exception) {
+                                result.error("ENSURE_FAILED", e.message ?: "创建目录失败", null)
+                            }
                         }
                     }
                     "openFile" -> {
@@ -137,9 +158,15 @@ class MainActivity : AudioServiceFragmentActivity() {
             val uri = contentResolver.insert(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
             ) ?: throw Exception("无法在下载目录创建文件")
-            contentResolver.openOutputStream(uri)?.use { out ->
-                source.inputStream().use { it.copyTo(out) }
-            } ?: throw Exception("无法写入文件")
+            try {
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { it.copyTo(out) }
+                } ?: throw Exception("无法写入文件")
+            } catch (e: Exception) {
+                // 不在下载目录留下残缺文件
+                contentResolver.delete(uri, null, null)
+                throw e
+            }
             source.delete()
             "${Environment.DIRECTORY_DOWNLOADS}/$fileName"
         } else {
@@ -148,11 +175,49 @@ class MainActivity : AudioServiceFragmentActivity() {
                 Environment.DIRECTORY_DOWNLOADS
             )
             if (!dir.exists()) dir.mkdirs()
-            val dest = File(dir, fileName)
-            source.copyTo(dest, overwrite = true)
+            // 同名时自动编号，不覆盖已有文件；createNewFile 原子占位，并发保存也不撞名
+            val safe = fileName.replace('/', '_')
+            val dot = safe.lastIndexOf('.')
+            val cut = if (dot > 0) dot else safe.length
+            var dest = File(dir, safe)
+            var i = 1
+            while (!dest.createNewFile()) {
+                dest = File(dir, "${safe.substring(0, cut)} (${i++})${safe.substring(cut)}")
+            }
+            try {
+                source.copyTo(dest, overwrite = true)
+            } catch (e: Exception) {
+                dest.delete()
+                throw e
+            }
             source.delete()
             dest.absolutePath
         }
+    }
+
+    /// 需要时先申请存储权限，再执行 [action]（参数为是否已授权）
+    private fun withStoragePermission(needed: Boolean, action: (Boolean) -> Unit) {
+        val permission = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (!needed || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+            action(true)
+            return
+        }
+        awaitingStorage.add(action)
+        // 已有申请进行中时只排队
+        if (awaitingStorage.size == 1) {
+            requestPermissions(arrayOf(permission), storagePermReqCode)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != storagePermReqCode) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        val actions = awaitingStorage.toList()
+        awaitingStorage.clear()
+        actions.forEach { it(granted) }
     }
 
     /// 用系统中的其他应用打开文件（可写：修改由 Dart 侧传回云端）
