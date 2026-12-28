@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -369,8 +370,9 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   label: l10n.projectPage,
                   onTap: () => launchUrl(_url),
                 ),
-                // 桌面端固定保存到用户的下载文件夹
-                if (!isDesktopOS)
+                // 保存位置仅 Android 可选
+                if (!isDesktopOS &&
+                    defaultTargetPlatform != TargetPlatform.iOS)
                 SettingRow(
                   icon: Icons.download_outlined,
                   iconColor: FileType.IMAGE.fg,

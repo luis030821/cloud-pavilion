@@ -21,7 +21,9 @@ class TokenManager {
   /// flutter_secure_storage：Android 走 KeyStore 加密存储，iOS 走 Keychain。
   /// 版本 10 起默认使用自定义加密实现（EncryptedSharedPreferences 已废弃，
   /// 旧数据会在首次访问时自动迁移），因此不再显式配置 AndroidOptions。
-  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  /// macOS 默认的数据保护钥匙串需要签名描述文件，改用登录钥匙串
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
+      mOptions: MacOsOptions(usesDataProtectionKeychain: false));
 
   /// 是否已完成旧数据迁移检查（进程内只做一次）
   static bool _migrated = false;

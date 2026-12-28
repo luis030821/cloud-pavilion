@@ -110,10 +110,11 @@ class _CategoryPageState extends State<CategoryPage>
               onRefresh: _refreshCategories,
               child: _isGridView
                   ? _buildGrid()
-                  : ListView.builder(
+                  : ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(pagePad, 6, pagePad, 16),
                       itemCount: _items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) =>
                           _buildCard(_items[index], listMode: true),
                     ),

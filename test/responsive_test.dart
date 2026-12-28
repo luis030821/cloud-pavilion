@@ -11,6 +11,7 @@ import 'package:cloudpavilion/page/index/bottomBar.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -217,6 +218,37 @@ void main() {
     expect(await save('a.txt', '2'), 'a (1).txt');
     expect(File('${dir.path}/a.txt').readAsStringSync(), '1');
     expect(await save('../x', '3'), '.._x');
+  });
+
+  test('iOS 下载存入文档目录，不调用 Android 专有通道', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = null;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    // 旧设置为「应用目录」时同样生效
+    SharedPreferences.setMockInitialValues({'downloadDirMode': 'app'});
+    final tmp = await Directory.systemTemp.createTemp('ios_dl');
+    addTearDown(() => tmp.delete(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => '${tmp.path}/${call.method}');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) {
+      req.response
+        ..write('hola')
+        ..close();
+    });
+
+    await DownloadManager.instance
+        .startDownload('a.txt', 'http://127.0.0.1:${server.port}/f');
+
+    final task = DownloadManager.instance.tasks.last;
+    expect(task.error, isNull);
+    expect(task.savePath, '${tmp.path}/getApplicationDocumentsDirectory/a.txt');
+    expect(File(task.savePath).readAsStringSync(), 'hola');
+    await DownloadManager.instance.remove(task);
   });
 
   test('桌面清理缓存绝不包含系统共用的临时目录', () async {

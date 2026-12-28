@@ -33,6 +33,8 @@ class DownloadManager extends ChangeNotifier {
         : '${_kTasksKey}_$siteUrl|$userName';
   }
 
+  static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
   final List<DownloadTaskModel> tasks = [];
   final Dio _dio = Dio();
   final Map<DownloadTaskModel, CancelToken> _tokens = {};
@@ -237,8 +239,9 @@ class DownloadManager extends ChangeNotifier {
       await launchUrl(Uri.parse(url));
       return;
     }
-    // 桌面端没有「应用专属目录」，始终保存到用户的下载文件夹
+    // 桌面端与 iOS 没有「应用专属目录」，始终走默认下载位置
     final systemDownloads = isDesktopOS ||
+        _isIOS ||
         await SpUtils.getString('downloadDirMode', 'system') == 'system';
     final task = DownloadTaskModel(
       name: name,
@@ -467,8 +470,11 @@ class DownloadManager extends ChangeNotifier {
 
   /// 调用原生将临时文件保存到系统公共 Download 目录
   Future<String> _moveToSystemDownloads(String name, String tempPath) async {
-    if (isDesktopOS) {
-      final dir = await getDownloadsDirectory();
+    // iOS 没有公共下载目录：存入应用的文档目录，在「文件」App 中可见
+    if (isDesktopOS || _isIOS) {
+      final dir = _isIOS
+          ? await getApplicationDocumentsDirectory()
+          : await getDownloadsDirectory();
       if (dir == null) throw Exception(l10n.saveToSystemFolderFailed);
       return moveIntoDirectory(File(tempPath), dir, name);
     }

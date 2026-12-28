@@ -45,8 +45,8 @@ class AppCache {
   /// 下载中转目录（未完成的下载存放于此，可断点续传）
   static Future<Directory> downloadTempDir() async {
     final sep = Platform.pathSeparator;
-    // 桌面端不在用户的「文档」里留下隐藏文件夹
-    if (_isDesktop) {
+    // 桌面端与 iOS 不在用户可见的「文档」里留下中转文件夹
+    if (_isDesktop || Platform.isIOS) {
       final support = await getApplicationSupportDirectory();
       return Directory('${support.path}${sep}downloads');
     }
