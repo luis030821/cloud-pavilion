@@ -501,7 +501,8 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     for (final obj in files) {
       try {
         final url = await FileApi.getDownloadUrl(obj.path);
-        DownloadManager.instance.startDownload(obj.name, url, sourceUri: obj.path);
+        DownloadManager.instance.startDownload(obj.name, url,
+          sourceUri: obj.path, entity: obj.primaryEntity);
       } catch (e) {
         failed++;
         firstError ??= errorText(e, l10n.unknownError);

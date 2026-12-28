@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
+import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -219,21 +221,24 @@ class DownloadManager extends ChangeNotifier {
     throw Exception(l10n.cannotCreateAppFolder);
   }
 
-  /// 系统下载目录模式的临时下载目录（完成后转入系统 Download）
-  Future<String> _tempPath(String name) async {
+  /// 临时文件与云端文件名无关：同名任务同时下载也不会写进同一个文件
+  Future<String> _tempPath() async {
     final folder = await AppCache.downloadTempDir();
     if (!await folder.exists()) {
       await folder.create(recursive: true);
     }
-    return '${folder.path}${Platform.pathSeparator}$name';
+    return '${folder.path}${Platform.pathSeparator}'
+        '${DateTime.now().microsecondsSinceEpoch}-${_tempSeq++}.part';
   }
+
+  int _tempSeq = 0;
 
   /// 开始下载（url 为签名临时直链，无需认证头）
   ///
   /// [sourceUri] 为该文件在云端的 URI（cloudreve://...），仅用于展示缩略图；
   /// 缺失时列表回退为类型图标。
   Future<void> startDownload(String name, String url,
-      {String sourceUri = ''}) async {
+      {String sourceUri = '', String entity = ''}) async {
     // 浏览器自带下载管理：直接打开签名直链，不记录任务
     if (kIsWeb) {
       await launchUrl(Uri.parse(url));
@@ -248,6 +253,7 @@ class DownloadManager extends ChangeNotifier {
       savePath: '',
       sourceUrl: url,
       sourceUri: sourceUri,
+      entity: entity,
       systemDownloads: systemDownloads,
     );
     tasks.add(task);
@@ -291,18 +297,43 @@ class DownloadManager extends ChangeNotifier {
     task.status = DownloadStatus.downloading;
     task.error = null;
     task.speed = 0;
-    // 判断能否续传：部分文件仍存在且已有落盘字节
+    // 仅本任务写过数据的文件才算断点（downloaded 为 0 时同名文件可能是别人的）
     final partial = File(task.savePath);
-    final exists = task.savePath.isNotEmpty && partial.existsSync();
-    var resumeFrom = 0;
-    if (exists) {
-      final onDisk = partial.lengthSync();
-      if (onDisk > 0) {
-        resumeFrom = onDisk;
-        task.downloaded = onDisk;
-        if (task.totalSize > 0) {
-          task.progress = onDisk / task.totalSize;
+    var resumeFrom =
+        task.downloaded > 0 && partial.existsSync() ? partial.lengthSync() : 0;
+    _notifyImmediate();
+
+    // 直链有时效：换新链接；云端版本已变（或无从确认）则丢弃断点从头下载
+    if (task.sourceUri.isNotEmpty) {
+      // 换链接期间可被暂停 / 移除，届时 token 已不在
+      final token = _tokens[task] = CancelToken();
+      try {
+        final info = FileItemModel.fromJson(
+            await FileApi.getFileInfo(task.sourceUri, useCache: false));
+        final url =
+            await FileApi.getDownloadUrl(task.sourceUri, useCache: false);
+        if (_tokens[task] != token) return;
+        if (resumeFrom > 0 &&
+            (task.entity.isEmpty || info.primaryEntity != task.entity)) {
+          partial.deleteSync();
+          resumeFrom = 0;
         }
+        task.sourceUrl = url;
+        task.entity = info.primaryEntity;
+      } catch (e) {
+        if (_tokens[task] != token) return;
+        _tokens.remove(task);
+        task.status = DownloadStatus.failed;
+        task.error = errorText(e, l10n.networkError);
+        _notifyImmediate();
+        return;
+      }
+    }
+
+    if (resumeFrom > 0) {
+      task.downloaded = resumeFrom;
+      if (task.totalSize > 0) {
+        task.progress = resumeFrom / task.totalSize;
       }
     }
     if (resumeFrom == 0) {
@@ -323,17 +354,21 @@ class DownloadManager extends ChangeNotifier {
     // 解析保存路径：系统下载目录 → 临时目录；应用专属目录 → /storage/emulated/0/cloudreve
     final String workingPath;
     try {
-      workingPath = systemDownloads
-          ? await _tempPath(task.name)
-          : '${await _appDir()}${Platform.pathSeparator}${task.name}';
+      if (resumeFrom > 0) {
+        workingPath = task.savePath;
+      } else if (systemDownloads) {
+        workingPath = await _tempPath();
+      } else {
+        final dir = Directory(await _appDir());
+        // 挑选与赋值之间没有 await：并发任务不会选中同一个名字
+        workingPath = _freePath(dir, task.name,
+            tasks.where((t) => t != task).map((t) => t.savePath).toSet());
+      }
       task.savePath = workingPath;
     } catch (e) {
       // 目录创建失败（通常为「所有文件访问」权限未开启）：标记失败并引导授权
       task.status = DownloadStatus.failed;
       task.error = e.toString();
-      task.savePath = systemDownloads
-          ? '/CloudReve/.tmp/${task.name}'
-          : '/storage/emulated/0/cloudreve/${task.name}';
       _tokens.remove(task);
       if (e is _StoragePermissionException) {
         _downloadsChannel.invokeMethod('openAllFilesAccess');
@@ -489,25 +524,41 @@ class DownloadManager extends ChangeNotifier {
   }
 }
 
-/// 将 [source] 移入 [dir] 并命名为 [name]，同名时自动编号，不覆盖已有文件
-Future<String> moveIntoDirectory(
-    File source, Directory dir, String name) async {
-  await dir.create(recursive: true);
+/// [dir] 中尚未被占用的 [name] 路径，同名时自动编号
+String _freePath(Directory dir, String name, [Set<String> taken = const {}]) {
   // 文件名来自服务端：去除路径分隔符，避免写到目录之外
   final safe = name.replaceAll(RegExp(r'[/\\]'), '_');
   final dot = safe.lastIndexOf('.');
   final cut = dot > 0 ? dot : safe.length;
   var dest = '${dir.path}${Platform.pathSeparator}$safe';
-  for (var i = 1; await FileSystemEntity.type(dest) != FileSystemEntityType.notFound; i++) {
+  for (var i = 1;
+      taken.contains(dest) ||
+          FileSystemEntity.typeSync(dest) != FileSystemEntityType.notFound;
+      i++) {
     dest = '${dir.path}${Platform.pathSeparator}'
         '${safe.substring(0, cut)} ($i)${safe.substring(cut)}';
   }
+  return dest;
+}
+
+/// 将 [source] 移入 [dir] 并命名为 [name]，同名时自动编号，不覆盖已有文件
+Future<String> moveIntoDirectory(
+    File source, Directory dir, String name) async {
+  await dir.create(recursive: true);
+  // 同步占位：同时完成的同名任务不会互相覆盖
+  final dest = _freePath(dir, name);
+  File(dest).createSync(exclusive: true);
   try {
-    await source.rename(dest);
-  } on FileSystemException {
-    // 跨磁盘无法直接移动：复制后删除
-    await source.copy(dest);
-    await source.delete();
+    try {
+      await source.rename(dest);
+    } on FileSystemException {
+      // 跨磁盘无法直接移动：复制后删除
+      await source.copy(dest);
+      await source.delete();
+    }
+  } catch (_) {
+    File(dest).deleteSync();
+    rethrow;
   }
   return dest;
 }

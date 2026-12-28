@@ -226,7 +226,8 @@ class _PreviewPageState extends State<PreviewPage> {
   Future<void> _downloadCurrent() async {
     try {
       final url = await FileApi.getDownloadUrl(_current.path);
-      DownloadManager.instance.startDownload(_current.name, url, sourceUri: _current.path);
+      DownloadManager.instance.startDownload(_current.name, url,
+          sourceUri: _current.path, entity: _current.primaryEntity);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.downloadStarted(_current.name)));

@@ -10,8 +10,11 @@ class DownloadTaskModel {
   /// 文件保存路径（系统下载目录任务完成转入后会被更新）
   String savePath;
 
-  /// 下载源地址（签名临时直链），用于失败后重试
-  final String sourceUrl;
+  /// 下载源地址（签名临时直链），重试时会换新
+  String sourceUrl;
+
+  /// 开始下载时的云端版本；续传前比对，避免把两个版本拼在一起
+  String entity;
 
   /// 云端文件 URI（cloudreve://...），用于取缩略图；旧任务可能为空
   final String sourceUri;
@@ -34,6 +37,7 @@ class DownloadTaskModel {
     required this.savePath,
     this.sourceUrl = '',
     this.sourceUri = '',
+    this.entity = '',
     this.systemDownloads = false,
     this.totalSize = 0,
     this.progress = 0,
@@ -47,6 +51,7 @@ class DownloadTaskModel {
         'savePath': savePath,
         'sourceUrl': sourceUrl,
         'sourceUri': sourceUri,
+        'entity': entity,
         'systemDownloads': systemDownloads,
         'totalSize': totalSize,
         'progress': progress,
@@ -66,6 +71,7 @@ class DownloadTaskModel {
         savePath: json['savePath'] as String? ?? '',
         sourceUrl: json['sourceUrl'] as String? ?? '',
         sourceUri: json['sourceUri'] as String? ?? '',
+        entity: json['entity'] as String? ?? '',
         systemDownloads: json['systemDownloads'] as bool? ?? false,
         totalSize: json['totalSize'] as int? ?? 0,
         progress: (json['progress'] as num?)?.toDouble() ?? 0,
