@@ -77,9 +77,8 @@ class _IndexState extends State<Index>
   String get menuKey => widget.computer ? 'computerMenu' : 'currentMenu';
   String get _stackKey => widget.computer ? 'computerStack' : 'folderStack';
 
-  /// 「电脑」的前两层（电脑列表 / 某台电脑）不属于任何同步文件夹，
-  /// 放在这里的文件不会同步到电脑，因此不提供新建与上传
-  bool get _canCreate => !widget.computer || _folderStack.length >= 2;
+  /// 「电脑」的前两层（电脑列表 / 某台电脑）不属于任何同步文件夹
+  bool get _outsideSync => widget.computer && _folderStack.length < 2;
 
   void _openSyncFolders() => openPage(context, const SyncFoldersPage());
   // 视图与排序
@@ -281,7 +280,7 @@ class _IndexState extends State<Index>
                   else if (currentList.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: !_canCreate
+                      child: _outsideSync
                           ? EmptyState(
                               icon: Icons.computer_outlined,
                               title: l10n.computerEmpty,
@@ -360,7 +359,7 @@ class _IndexState extends State<Index>
         ],
       ),
       ),
-      floatingActionButton: wide || selectionMode || !_canCreate
+      floatingActionButton: wide || selectionMode
           ? null
           : FloatingActionButton(
               onPressed: _showQuickMenu,
@@ -578,17 +577,15 @@ class _IndexState extends State<Index>
           button(Icons.refresh, l10n.refresh, _refresh),
           button(_viewIcon, l10n.changeView, _cycleView),
           if (hasDetailsPanel(context)) buildDetailsToggle(),
-          if (_canCreate) ...[
-            const SizedBox(width: 8),
-            Builder(
-              builder: (ctx) => FilledButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l10n.newItem),
-                onPressed: () =>
-                    showActionMenu(context, menuAnchor(ctx), _createActions()),
-              ),
+          const SizedBox(width: 8),
+          Builder(
+            builder: (ctx) => FilledButton.icon(
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l10n.newItem),
+              onPressed: () =>
+                  showActionMenu(context, menuAnchor(ctx), _createActions()),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -596,6 +593,16 @@ class _IndexState extends State<Index>
 
   /// 新建 / 上传操作（宽屏「新建」菜单与手机快捷菜单共用）
   List<MenuAction> _createActions() => [
+        if (_outsideSync && SyncManager.supported)
+          (
+            icon: Icons.drive_folder_upload_outlined,
+            label: l10n.syncAddFolder,
+            onTap: () async {
+              await pickSyncFolder(context);
+              if (mounted) await _refresh();
+            },
+            danger: false
+          ),
         (
           icon: Icons.file_upload_outlined,
           label: l10n.uploadFiles,
@@ -658,7 +665,7 @@ class _IndexState extends State<Index>
                       (FileType.IMAGE.fg, FileType.IMAGE.bg),
                       (FileType.AUDIO.fg, FileType.AUDIO.bg),
                       (FileType.DOC.fg, FileType.DOC.bg),
-                    ][i]
+                    ][i % 4]
                   ),
               ])
                 _QuickAction(

@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('「电脑」页：前两层不提供新建按钮，存储页不受影响', (t) async {
+  testWidgets('「电脑」页：同步文件夹之外也能新建', (t) async {
     ReveAudioHandler.instance = ReveAudioHandler();
     // 上次保存的空列表：冷启动直接显示空状态，无需等待服务端
     SharedPreferences.setMockInitialValues({
@@ -27,7 +27,7 @@ void main() {
     await t.pump();
     await t.pump(); // 页面首帧之后才读到快照
     expect(find.text(l10n.computerEmpty), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
     await t.pump(const Duration(minutes: 1));
   });
 

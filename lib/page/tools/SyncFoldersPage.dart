@@ -7,6 +7,19 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/SyncManager.dart';
 
+/// 选择本地文件夹并加入同步
+Future<void> pickSyncFolder(BuildContext context) async {
+  try {
+    final path = await FilePicker.platform.getDirectoryPath();
+    if (path == null) return;
+    await SyncManager.instance.addFolder(path);
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        appSnack(l10n.syncAddFailed(errorText(e, l10n.unknownError))));
+  }
+}
+
 /// 同步文件夹管理页（仅电脑端）
 class SyncFoldersPage extends StatefulWidget {
   const SyncFoldersPage({super.key});
@@ -17,18 +30,6 @@ class SyncFoldersPage extends StatefulWidget {
 
 class _SyncFoldersPageState extends State<SyncFoldersPage> {
   final _manager = SyncManager.instance;
-
-  Future<void> _add() async {
-    try {
-      final path = await FilePicker.platform.getDirectoryPath();
-      if (path == null) return;
-      await _manager.addFolder(path);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          appSnack(l10n.syncAddFailed(errorText(e, l10n.unknownError))));
-    }
-  }
 
   Future<void> _remove(SyncFolder folder) async {
     final ok = await showAppConfirm(
@@ -83,7 +84,7 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
                 FilledButton.icon(
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(l10n.syncAddFolder),
-                  onPressed: _add,
+                  onPressed: () => pickSyncFolder(context),
                 ),
               ],
             ),
@@ -98,7 +99,7 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
                         icon: Icons.folder_outlined,
                         title: l10n.computerEmpty,
                         actionLabel: l10n.syncAddFolder,
-                        onAction: _add,
+                        onAction: () => pickSyncFolder(context),
                       )
                     : ListView(
                         children: [for (final f in _manager.folders) _row(f)],
