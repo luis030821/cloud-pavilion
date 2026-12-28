@@ -7,4 +7,8 @@
     <string name="upload_title">CloudPavilion · Subiendo</string>
     <string name="upload_running">Subidas en curso: %1$d</string>
     <string name="transfer_progress">Tareas: %1$d · %2$d%% · %3$s</string>
+    <string name="transfer_pause">Pausar</string>
+    <string name="transfer_cancel">Cancelar</string>
+    <string name="share_preparing">Preparando archivos…</string>
+    <string name="share_failed">No se pudieron preparar %1$d archivo(s)</string>
 </resources>

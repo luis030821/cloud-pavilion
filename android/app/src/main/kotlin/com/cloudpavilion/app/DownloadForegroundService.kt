@@ -26,6 +26,11 @@ class DownloadForegroundService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_UPDATE = "ACTION_UPDATE"
         const val ACTION_STOP = "ACTION_STOP"
+        const val ACTION_PAUSE = "ACTION_PAUSE"
+        const val ACTION_CANCEL = "ACTION_CANCEL"
+
+        /// 通知按钮回调（"pause" / "cancel"），由 MainActivity 转给 Dart 侧
+        var onAction: ((String) -> Unit)? = null
         const val EXTRA_COUNT = "count"
         const val EXTRA_FILE = "file"
         const val EXTRA_PERCENT = "percent"
@@ -91,6 +96,8 @@ class DownloadForegroundService : Service() {
                 updateNotification(intent)
             }
             ACTION_STOP -> shutdown()
+            ACTION_PAUSE -> onAction?.invoke("pause")
+            ACTION_CANCEL -> onAction?.invoke("cancel")
         }
         return Service.START_NOT_STICKY
     }
@@ -133,6 +140,12 @@ class DownloadForegroundService : Service() {
         manager.notify(NOTIFICATION_ID, buildNotification(intent))
     }
 
+    private fun actionIntent(action: String): PendingIntent = PendingIntent.getService(
+        this, 0,
+        Intent(this, DownloadForegroundService::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE
+    )
+
     private fun buildNotification(intent: Intent): Notification {
         val count = intent.getIntExtra(EXTRA_COUNT, 1)
         val file = intent.getStringExtra(EXTRA_FILE) ?: ""
@@ -152,6 +165,8 @@ class DownloadForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent)
+            .addAction(0, getString(R.string.transfer_pause), actionIntent(ACTION_PAUSE))
+            .addAction(0, getString(R.string.transfer_cancel), actionIntent(ACTION_CANCEL))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }

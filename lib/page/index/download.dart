@@ -346,7 +346,7 @@ class _DownloadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final downloading = task.status == DownloadStatus.downloading;
     final ok = task.status == DownloadStatus.finished;
-    return Container(
+    final row = Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.line)),
@@ -407,9 +407,11 @@ class _DownloadRow extends StatelessWidget {
                   Text(
                     ok
                         ? task.savePath
-                        : task.status == DownloadStatus.paused
-                            ? _pausedLabel(
-                                task.downloaded, task.totalSize)
+                        : DownloadManager.instance.isWaitingWifi(task)
+                            ? l10n.waitingWifi
+                            : task.status == DownloadStatus.paused
+                                ? _pausedLabel(
+                                    task.downloaded, task.totalSize)
                             : l10n.downloadFailed(task.error ?? l10n.unknownError),
                     style: TextStyle(
                       fontSize: 12,
@@ -468,6 +470,11 @@ class _DownloadRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (!ok || !DownloadManager.instance.canOpen) return row;
+    return InkWell(
+      onTap: () => DownloadManager.instance.open(task),
+      child: row,
     );
   }
 }
@@ -559,9 +566,11 @@ class _UploadRow extends StatelessWidget {
                   Text(
                     ok
                         ? l10n.uploadCompleted
-                        : task.status == UploadStatus.paused
-                            ? _pausedLabel(
-                                task.transferredBytes, task.size)
+                        : UploadManager.instance.isWaitingWifi(task)
+                            ? l10n.waitingWifi
+                            : task.status == UploadStatus.paused
+                                ? _pausedLabel(
+                                    task.transferredBytes, task.size)
                             : l10n.uploadFailed(task.error ?? l10n.unknownError),
                     style: TextStyle(
                       fontSize: 12,

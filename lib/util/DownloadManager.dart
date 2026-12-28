@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'ErrorText.dart';
 import 'AppCache.dart';
 import 'SpUtils.dart';
+import 'WifiOnly.dart';
 import 'DownloadForegroundService.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -100,6 +101,10 @@ class DownloadManager extends ChangeNotifier {
       DownloadForegroundService.update(count, file, percent);
     } else {
       _fgActive = true;
+      DownloadForegroundService.onAction(
+        pause: () => _active.forEach(cancel),
+        cancel: () => _active.forEach(remove),
+      );
       DownloadForegroundService.start(count, file);
     }
   }
@@ -117,6 +122,30 @@ class DownloadManager extends ChangeNotifier {
       s.lastTime = now;
       task.speed = s.speed;
     }
+  }
+
+  List<DownloadTaskModel> get _active =>
+      tasks.where((t) => t.status == DownloadStatus.downloading).toList();
+
+  /// 因「仅 WiFi」而暂停、等网络恢复后自动继续的任务
+  final Set<DownloadTaskModel> _waitingWifi = {};
+  bool isWaitingWifi(DownloadTaskModel task) => _waitingWifi.contains(task);
+
+  void applyNetwork(bool blocked) {
+    if (blocked) {
+      _active.forEach(_waitForWifi);
+    } else {
+      for (final task in _waitingWifi.toList()) {
+        _waitingWifi.remove(task);
+        if (tasks.contains(task) && task.status == DownloadStatus.paused) retry(task);
+      }
+    }
+  }
+
+  void _waitForWifi(DownloadTaskModel task) {
+    cancel(task);
+    _waitingWifi.add(task);
+    notifyListeners();
   }
 
   /// 恢复历史任务记录（应用启动 / 切换账号时调用）
@@ -194,6 +223,7 @@ class DownloadManager extends ChangeNotifier {
       }
     }
     tasks.clear();
+    _waitingWifi.clear();
     _speed.clear();
     notifyListeners();
     _syncForeground(force: true);
@@ -202,7 +232,8 @@ class DownloadManager extends ChangeNotifier {
 
   /// 清空已完成 / 已取消 / 失败的历史记录（保留进行中的任务）
   Future<void> clearFinished() async {
-    tasks.removeWhere((t) => t.status != DownloadStatus.downloading);
+    tasks.removeWhere((t) =>
+        t.status != DownloadStatus.downloading && !_waitingWifi.contains(t));
     _speed.removeWhere((t, _) => t.status != DownloadStatus.downloading);
     _notifyImmediate();
   }
@@ -261,11 +292,31 @@ class DownloadManager extends ChangeNotifier {
     await _runDownload(task, systemDownloads: systemDownloads);
   }
 
+  /// iOS 无法直接打开本地路径；Web 端没有任务记录
+  bool get canOpen => !kIsWeb && !_isIOS;
+
+  /// 用系统应用打开已完成的下载
+  Future<void> open(DownloadTaskModel task) async {
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _downloadsChannel.invokeMethod('openFile', {
+          'path': task.contentUri.isNotEmpty ? task.contentUri : task.savePath
+        });
+      } else if (!await launchUrl(Uri.file(task.savePath))) {
+        throw Exception(task.savePath);
+      }
+    } catch (_) {
+      SmartDialog.showToast(l10n.openFailed);
+    }
+  }
+
   /// 暂停下载
   ///
   /// 保留已下载的部分文件，之后点「继续」可断点续传。
   /// 若不再需要该任务，用 [remove] 彻底删除并清理临时文件。
   void cancel(DownloadTaskModel task) {
+    // 等待 WiFi 的任务已是暂停状态：登出等场景下同样要取消自动继续
+    _waitingWifi.remove(task);
     if (task.status != DownloadStatus.downloading) return;
     task.status = DownloadStatus.paused;
     _tokens.remove(task)?.cancel();
@@ -349,6 +400,12 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> _runDownload(DownloadTaskModel task,
       {bool systemDownloads = false, int resumeFrom = 0}) async {
+    final blocked = await WifiOnly.blocked();
+    // 检查网络期间可能已被暂停或移除
+    if (!tasks.contains(task) || task.status != DownloadStatus.downloading) {
+      return;
+    }
+    if (blocked) return _waitForWifi(task);
     final token = CancelToken();
     _tokens[task] = token;
     // 解析保存路径：系统下载目录 → 临时目录；应用专属目录 → /storage/emulated/0/cloudreve
@@ -408,7 +465,7 @@ class DownloadManager extends ChangeNotifier {
       task.downloaded = task.totalSize;
       task.speed = 0;
       if (systemDownloads) {
-        task.savePath = await _moveToSystemDownloads(task.name, workingPath);
+        task.savePath = await _moveToSystemDownloads(task, workingPath);
       }
       task.status = DownloadStatus.finished;
       _notifyImmediate();
@@ -504,7 +561,9 @@ class DownloadManager extends ChangeNotifier {
   }
 
   /// 调用原生将临时文件保存到系统公共 Download 目录
-  Future<String> _moveToSystemDownloads(String name, String tempPath) async {
+  Future<String> _moveToSystemDownloads(
+      DownloadTaskModel task, String tempPath) async {
+    final name = task.name;
     // iOS 没有公共下载目录：存入应用的文档目录，在「文件」App 中可见
     if (isDesktopOS || _isIOS) {
       final dir = _isIOS
@@ -513,10 +572,12 @@ class DownloadManager extends ChangeNotifier {
       if (dir == null) throw Exception(l10n.saveToSystemFolderFailed);
       return moveIntoDirectory(File(tempPath), dir, name);
     }
-    final path = await _downloadsChannel.invokeMethod<String>(
+    final saved = await _downloadsChannel.invokeMapMethod<String, String>(
       'saveToDownloads',
       {'fileName': name, 'sourcePath': tempPath},
     );
+    task.contentUri = saved?['uri'] ?? '';
+    final path = saved?['path'];
     if (path == null || path.isEmpty) {
       throw Exception(l10n.saveToSystemFolderFailed);
     }

@@ -55,8 +55,8 @@ class MainActivity : AudioServiceFragmentActivity() {
                                 // 大文件复制耗时，不能占用界面线程
                                 thread {
                                     try {
-                                        val path = saveToDownloads(fileName, sourcePath)
-                                        runOnUiThread { result.success(path) }
+                                        val saved = saveToDownloads(fileName, sourcePath)
+                                        runOnUiThread { result.success(saved) }
                                     } catch (e: Exception) {
                                         runOnUiThread {
                                             result.error("SAVE_FAILED", e.message ?: "保存失败", null)
@@ -78,7 +78,7 @@ class MainActivity : AudioServiceFragmentActivity() {
                     }
                     "openFile" -> {
                         try {
-                            openFile(File(call.argument<String>("path") ?: ""))
+                            openFile(call.argument<String>("path") ?: "")
                             result.success(null)
                         } catch (e: Exception) {
                             // 没有可打开该类型的应用（ActivityNotFoundException）等
@@ -93,8 +93,9 @@ class MainActivity : AudioServiceFragmentActivity() {
                 }
             }
         // 后台上传前台服务：由 Dart 侧在任务开始 / 更新 / 结束时分发
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, uploadFgChannelName)
-            .setMethodCallHandler { call, result ->
+        val uploadFg = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, uploadFgChannelName)
+        UploadForegroundService.onAction = { uploadFg.invokeMethod(it, null) }
+        uploadFg.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
                         ensureNotificationPermission()
@@ -118,8 +119,9 @@ class MainActivity : AudioServiceFragmentActivity() {
                 }
             }
         // 后台下载前台服务：由 Dart 侧在任务开始 / 更新 / 结束时分发
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, downloadFgChannelName)
-            .setMethodCallHandler { call, result ->
+        val downloadFg = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, downloadFgChannelName)
+        DownloadForegroundService.onAction = { downloadFg.invokeMethod(it, null) }
+        downloadFg.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
                         ensureNotificationPermission()
@@ -145,7 +147,7 @@ class MainActivity : AudioServiceFragmentActivity() {
     }
 
     /// 将已下载的临时文件写入系统公共 Download 目录
-    private fun saveToDownloads(fileName: String, sourcePath: String): String {
+    private fun saveToDownloads(fileName: String, sourcePath: String): Map<String, String> {
         val source = File(sourcePath)
         if (!source.exists()) throw Exception("源文件不存在")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -168,7 +170,11 @@ class MainActivity : AudioServiceFragmentActivity() {
                 throw e
             }
             source.delete()
-            "${Environment.DIRECTORY_DOWNLOADS}/$fileName"
+            // 同名时 MediaStore 会自动改名，取实际名称
+            val name = contentResolver.query(
+                uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null
+            )?.use { if (it.moveToFirst()) it.getString(0) else null } ?: fileName
+            mapOf("path" to "${Environment.DIRECTORY_DOWNLOADS}/$name", "uri" to uri.toString())
         } else {
             // Android 9 及以下：直接写入公共下载目录
             val dir = Environment.getExternalStoragePublicDirectory(
@@ -191,7 +197,7 @@ class MainActivity : AudioServiceFragmentActivity() {
                 throw e
             }
             source.delete()
-            dest.absolutePath
+            mapOf("path" to dest.absolutePath)
         }
     }
 
@@ -221,9 +227,20 @@ class MainActivity : AudioServiceFragmentActivity() {
     }
 
     /// 用系统中的其他应用打开文件（可写：修改由 Dart 侧传回云端）
-    private fun openFile(file: File) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val mime = mimeTypeOf(file.name)
+    private fun openFile(path: String) {
+        val uri: Uri
+        val mime: String
+        if (path.startsWith("content://")) {
+            uri = Uri.parse(path)
+            // 文件已被删除时在此抛出，而不是让外部应用打开空内容
+            contentResolver.openFileDescriptor(uri, "r")?.close()
+            mime = contentResolver.getType(uri) ?: "application/octet-stream"
+        } else {
+            val file = File(path)
+            if (!file.isFile) throw Exception("文件不存在")
+            uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            mime = mimeTypeOf(file.name)
+        }
         startActivity(
             Intent(Intent.ACTION_VIEW)
                 // 未知类型用 */*，让用户自行选择应用

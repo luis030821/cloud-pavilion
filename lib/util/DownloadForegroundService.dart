@@ -7,6 +7,15 @@ class DownloadForegroundService {
 
   static const MethodChannel _channel = MethodChannel('cloudreve/download_fg');
 
+  /// 通知栏「暂停 / 取消」按钮
+  static void onAction(
+      {required void Function() pause, required void Function() cancel}) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'pause') pause();
+      if (call.method == 'cancel') cancel();
+    });
+  }
+
   /// 启动前台服务并显示初始通知（count 个任务，当前文件）
   static Future<void> start(int count, String file) async {
     try {

@@ -1592,4 +1592,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nextFile => 'Siguiente';
+
+  @override
+  String get waitingWifi => 'Esperando WiFi';
+
+  @override
+  String get wifiOnly => 'Transferir solo con WiFi';
+
+  @override
+  String get optionOn => 'Activado';
+
+  @override
+  String get optionOff => 'Desactivado';
+
+  @override
+  String get uploadTo => 'Subir a';
+
+  @override
+  String get uploadHere => 'Subir aquí';
 }

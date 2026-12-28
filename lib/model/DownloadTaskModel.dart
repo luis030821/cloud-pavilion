@@ -10,6 +10,9 @@ class DownloadTaskModel {
   /// 文件保存路径（系统下载目录任务完成转入后会被更新）
   String savePath;
 
+  /// Android 10+ 保存到系统下载目录后的 content URI，用于打开文件
+  String contentUri = '';
+
   /// 下载源地址（签名临时直链），重试时会换新
   String sourceUrl;
 
@@ -49,6 +52,7 @@ class DownloadTaskModel {
   Map<String, dynamic> toJson() => {
         'name': name,
         'savePath': savePath,
+        'contentUri': contentUri,
         'sourceUrl': sourceUrl,
         'sourceUri': sourceUri,
         'entity': entity,
@@ -78,5 +82,7 @@ class DownloadTaskModel {
         status: DownloadStatus.values.asNameMap()[json['status'] as String?] ??
             DownloadStatus.failed,
         error: json['error'] as String?,
-      )..downloaded = (json['downloaded'] as num?)?.toInt() ?? 0;
+      )
+        ..downloaded = (json['downloaded'] as num?)?.toInt() ?? 0
+        ..contentUri = json['contentUri'] as String? ?? '';
 }

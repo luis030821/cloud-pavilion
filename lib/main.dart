@@ -16,6 +16,7 @@ import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TrayIcon.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
+import 'package:cloudpavilion/util/WifiOnly.dart';
 import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
 import 'package:flutter_smart_dialog/src/init_dialog.dart';
 import 'package:cloudpavilion/page/tools/customToast.dart';
@@ -68,6 +69,7 @@ Future<Widget> bootstrap() async {
   // 恢复本地持久化的上传 / 下载任务记录
   DownloadManager.instance.restore();
   UploadManager.instance.restore();
+  WifiOnly.watch();
   // 恢复服务器端后台任务跟踪（压缩 / 解压，App 重启后继续提示结果）
   WorkflowTaskManager.instance.restore();
   // 电脑端：恢复同步文件夹并开始定时同步（移动端不执行）
@@ -140,6 +142,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // 回到前台时立即检查 token 状态，弥补后台暂停定时器导致的过期
     if (state == AppLifecycleState.resumed) {
       TokenAutoRefresh.instance.refreshIfNeeded();
+      // 后台期间的网络变化可能没有收到
+      WifiOnly.apply();
       // 从外部应用返回：把保存的修改传回云端
       uploadEdits();
     }

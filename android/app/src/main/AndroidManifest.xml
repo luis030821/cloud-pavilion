@@ -44,6 +44,21 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 接收其他应用分享的文件 -->
+        <activity
+                android:name=".ShareActivity"
+                android:exported="true"
+                android:excludeFromRecents="true"
+                android:taskAffinity=""
+                android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+        </activity>
         <!-- 音频后台播放：前台服务 + 媒体按钮接收器（just_audio_background） -->
         <service android:name="com.ryanheise.audioservice.AudioService"
                 android:foregroundServiceType="mediaPlayback"
@@ -70,7 +85,7 @@
                 android:exported="false"
                 android:foregroundServiceType="dataSync"
                 tools:ignore="Instantiatable"/>
-        <!-- 用其他应用打开文件：仅共享 files/open 目录 -->
+        <!-- 用其他应用打开文件：共享范围见 res/xml/file_paths.xml -->
         <provider android:name="androidx.core.content.FileProvider"
                 android:authorities="${applicationId}.fileprovider"
                 android:exported="false"

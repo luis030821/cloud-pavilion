@@ -11,6 +11,7 @@ import 'package:cloudpavilion/model/UploadTaskModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'ErrorText.dart';
 import 'SpUtils.dart';
+import 'WifiOnly.dart';
 import 'UploadForegroundService.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -126,8 +127,36 @@ class UploadManager extends ChangeNotifier {
       UploadForegroundService.update(count, file, percent);
     } else {
       _fgActive = true;
+      UploadForegroundService.onAction(
+        pause: () => _active.forEach(cancel),
+        cancel: () => _active.forEach(remove),
+      );
       UploadForegroundService.start(count, file);
     }
+  }
+
+  List<UploadTaskModel> get _active =>
+      tasks.where((t) => t.status == UploadStatus.uploading).toList();
+
+  /// 因「仅 WiFi」而暂停、等网络恢复后自动继续的任务
+  final Set<UploadTaskModel> _waitingWifi = {};
+  bool isWaitingWifi(UploadTaskModel task) => _waitingWifi.contains(task);
+
+  void applyNetwork(bool blocked) {
+    if (blocked) {
+      _active.forEach(_waitForWifi);
+    } else {
+      for (final task in _waitingWifi.toList()) {
+        _waitingWifi.remove(task);
+        if (tasks.contains(task) && task.status == UploadStatus.paused) retry(task);
+      }
+    }
+  }
+
+  void _waitForWifi(UploadTaskModel task) {
+    cancel(task);
+    _waitingWifi.add(task);
+    notifyListeners();
   }
 
   /// 恢复历史任务记录（应用启动 / 切换账号时调用）
@@ -194,6 +223,7 @@ class UploadManager extends ChangeNotifier {
       }
     }
     tasks.clear();
+    _waitingWifi.clear();
     _bytes.clear();
     _queue.clear();
     _speed.clear();
@@ -206,7 +236,10 @@ class UploadManager extends ChangeNotifier {
 
   /// 清空已完成 / 已取消 / 失败的历史记录（保留进行中的任务）
   Future<void> clearFinished() async {
-    tasks.removeWhere((t) => t.status != UploadStatus.uploading);
+    bool done(UploadTaskModel t) =>
+        t.status != UploadStatus.uploading && !_waitingWifi.contains(t);
+    tasks.where(done).forEach(_deletePickedCopy);
+    tasks.removeWhere(done);
     _bytes.removeWhere((t, _) => t.status != UploadStatus.uploading);
     _speed.removeWhere((t, _) => t.status != UploadStatus.uploading);
     _sessions.removeWhere((t, _) => t.status != UploadStatus.uploading);
@@ -239,10 +272,13 @@ class UploadManager extends ChangeNotifier {
   /// 暂停保留服务端会话与已传分片，之后点「继续」可从断点续传。
   /// 若不再需要该任务，用 [remove] 彻底删除。
   void cancel(UploadTaskModel task) {
+    // 等待 WiFi 的任务已是暂停状态：登出等场景下同样要取消自动继续
+    _waitingWifi.remove(task);
     if (task.status != UploadStatus.uploading) return;
     task.status = UploadStatus.paused;
     _tokens.remove(task)?.cancel();
     _speed.remove(task);
+    _queue.remove(task);
     _notifyImmediate();
   }
 
@@ -256,6 +292,7 @@ class UploadManager extends ChangeNotifier {
     tasks.remove(task);
     _bytes.remove(task);
     _queue.remove(task);
+    _deletePickedCopy(task);
     // 释放服务端会话：放弃续传后目标 URI 不应再被占用
     if (sessionId != null && sessionId.isNotEmpty) {
       try {
@@ -265,6 +302,21 @@ class UploadManager extends ChangeNotifier {
       }
     }
     _notifyImmediate();
+  }
+
+  /// Android 上选择器与「分享」给的是应用内副本，任务结束后删除。
+  /// 其它平台的 sourcePath 是用户的原文件，绝不能删
+  void _deletePickedCopy(UploadTaskModel task) {
+    final path = task.sourcePath;
+    if (!(path.contains('/cache/file_picker/') ||
+            path.contains('/files/shared_queued/')) ||
+        !Platform.isAndroid) {
+      return;
+    }
+    try {
+      File(path).deleteSync();
+      File(path).parent.deleteSync(); // 仅当已空
+    } catch (_) {}
   }
 
   /// 继续（失败 / 已暂停且源文件仍在的任务）
@@ -349,6 +401,10 @@ class UploadManager extends ChangeNotifier {
   }
 
   Future<void> _runUpload(UploadTaskModel task) async {
+    final blocked = await WifiOnly.blocked();
+    // 检查网络期间可能已被暂停或移除
+    if (!tasks.contains(task) || task.status != UploadStatus.uploading) return;
+    if (blocked) return _waitForWifi(task);
     final token = CancelToken();
     _tokens[task] = token;
     _speed[task] = _SpeedState();
@@ -405,6 +461,7 @@ class UploadManager extends ChangeNotifier {
       // 上传完成：会话已在服务端结束，本地续传上下文不再需要
       task.clearResumeContext();
       _bytes.remove(task);
+      _deletePickedCopy(task);
       // 上传完成：文件列表缓存失效，返回目录时可见新文件
       FileApi.invalidateListCache();
     } on DioException catch (e) {

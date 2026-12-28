@@ -1,4 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/page/tools/FolderPicker.dart';
+import 'package:cloudpavilion/util/SharedFiles.dart';
+import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/page/index/account.dart';
@@ -19,7 +25,7 @@ class Bottom extends StatefulWidget {
   State<Bottom> createState() => _BottomState();
 }
 
-class _BottomState extends State<Bottom> {
+class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   // 页面控制器
   PageController _pageController = PageController();
   final _navigator = GlobalKey<NavigatorState>();
@@ -34,6 +40,65 @@ class _BottomState extends State<Bottom> {
     super.initState();
     // 启动后静默检查更新（24h 冷却，失败不打扰）
     UpdateChecker.check(context: context);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _receiveShares());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _receiveShares();
+  }
+
+  bool _receiving = false;
+
+  /// 其他应用分享来的文件：选择目录后上传，取消则丢弃副本
+  Future<void> _receiveShares() async {
+    if (_receiving ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    _receiving = true;
+    try {
+      final files = await pendingShares();
+      if (files.isEmpty || !mounted) return;
+      final pick = await FolderPicker.pick(context,
+          startUri: FileApi.myRootUri,
+          allowCopy: false,
+          title: l10n.uploadTo,
+          confirmLabel: l10n.uploadHere);
+      // 选择期间登出：保留文件，下次登录再问
+      if (!mounted) return;
+      for (final file in files) {
+        if (pick == null) {
+          await file.parent.delete(recursive: true);
+          continue;
+        }
+        final queued = await claimShare(file);
+        final name = queued.uri.pathSegments.last;
+        UploadManager.instance.startUpload(
+          name: name,
+          uri: '${pick.uri}/${Uri.encodeComponent(name)}',
+          sourcePath: queued.path,
+          size: await queued.length(),
+        );
+      }
+      if (pick != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.uploadsAdded(files.length)));
+      }
+    } catch (e) {
+      // 文件仍留在 shared/，下次回到应用时重试
+      debugPrint('share: $e');
+    } finally {
+      _receiving = false;
+    }
   }
 
   @override

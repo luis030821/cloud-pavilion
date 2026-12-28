@@ -2599,6 +2599,42 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Siguiente'**
   String get nextFile;
+
+  /// No description provided for @waitingWifi.
+  ///
+  /// In es, this message translates to:
+  /// **'Esperando WiFi'**
+  String get waitingWifi;
+
+  /// No description provided for @wifiOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Transferir solo con WiFi'**
+  String get wifiOnly;
+
+  /// No description provided for @optionOn.
+  ///
+  /// In es, this message translates to:
+  /// **'Activado'**
+  String get optionOn;
+
+  /// No description provided for @optionOff.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactivado'**
+  String get optionOff;
+
+  /// No description provided for @uploadTo.
+  ///
+  /// In es, this message translates to:
+  /// **'Subir a'**
+  String get uploadTo;
+
+  /// No description provided for @uploadHere.
+  ///
+  /// In es, this message translates to:
+  /// **'Subir aquí'**
+  String get uploadHere;
 }
 
 class _AppLocalizationsDelegate

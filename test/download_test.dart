@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
+import 'package:cloudpavilion/util/WifiOnly.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -84,6 +86,70 @@ void main() {
     expect({for (final t in manager.tasks) t.savePath}, hasLength(2));
     expect({for (final t in manager.tasks) File(t.savePath).readAsStringSync()},
         {'uno', 'dos'});
+  });
+
+  test('Android：记录 content URI 并用它打开下载', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('cloudreve/downloads');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'saveToDownloads'
+          ? {'path': 'Download/a (1).txt', 'uri': 'content://media/1'}
+          : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await manager.startDownload('a.txt', '$base/f/uno');
+    final task = DownloadTaskModel.fromJson(manager.tasks.single.toJson());
+    await manager.open(task);
+
+    expect(task.savePath, 'Download/a (1).txt');
+    expect(calls.last.method, 'openFile');
+    expect(calls.last.arguments, {'path': 'content://media/1'});
+  });
+
+  test('仅 WiFi：移动网络下等待，连上 WiFi 后自动下载', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    SharedPreferences.setMockInitialValues(
+        {'CurrentBaseUrl': base, 'wifiOnly': true});
+    var network = 'mobile';
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const connectivity =
+        MethodChannel('dev.fluttercommunity.plus/connectivity');
+    const downloads = MethodChannel('cloudreve/downloads');
+    messenger.setMockMethodCallHandler(connectivity, (_) async => [network]);
+    messenger.setMockMethodCallHandler(
+        downloads, (_) async => {'path': 'Download/a.txt'});
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(connectivity, null);
+      messenger.setMockMethodCallHandler(downloads, null);
+    });
+
+    await manager.startDownload('a.txt', '$base/f/uno');
+    final task = manager.tasks.single;
+    expect(task.status, DownloadStatus.paused);
+    expect(manager.isWaitingWifi(task), isTrue);
+    expect(ranges, isEmpty);
+    await manager.clearFinished();
+    expect(manager.tasks, [task]);
+
+    network = 'wifi';
+    final done = Completer<void>();
+    void listener() {
+      if (task.status == DownloadStatus.finished && !done.isCompleted) {
+        done.complete();
+      }
+    }
+
+    manager.addListener(listener);
+    addTearDown(() => manager.removeListener(listener));
+    await WifiOnly.apply();
+    await done.future.timeout(const Duration(seconds: 5));
+    expect(manager.isWaitingWifi(task), isFalse);
   });
 
   Future<DownloadTaskModel> interrupted() async {

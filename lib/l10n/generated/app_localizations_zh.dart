@@ -1437,4 +1437,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nextFile => '下一个';
+
+  @override
+  String get waitingWifi => '等待 WiFi';
+
+  @override
+  String get wifiOnly => '仅 WiFi 传输';
+
+  @override
+  String get optionOn => '已开启';
+
+  @override
+  String get optionOff => '已关闭';
+
+  @override
+  String get uploadTo => '上传到';
+
+  @override
+  String get uploadHere => '上传到这里';
 }

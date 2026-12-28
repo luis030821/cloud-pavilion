@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="open" path="open/"/>
+    <!-- 打开已下载的文件：系统下载目录（Android 9 及以下）与应用专属目录 -->
+    <external-path name="downloads" path="Download/"/>
+    <external-path name="app" path="cloudreve/"/>
 </paths>

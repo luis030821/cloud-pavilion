@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 本地缓存清理（图片 / 音频 / 临时下载文件等可再生缓存）
 ///
@@ -70,11 +72,40 @@ class AppCache {
     ];
   }
 
-  /// 递归列出目录下所有文件（跳过预取中的 .preload 临时文件与正在写入的文件）
+  /// 未完成任务仍要用的文件（待上传的源文件、下载断点）。
+  /// 直接读持久化记录：覆盖所有账号，且启动时的清理早于任务恢复
+  static Future<Set<String>> _pendingPaths() async {
+    final paths = <String>{};
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys()) {
+      final field = key.startsWith('uploadTasks')
+          ? 'sourcePath'
+          : key.startsWith('downloadTasks')
+              ? 'savePath'
+              : null;
+      if (field == null) continue;
+      try {
+        for (final task in jsonDecode(prefs.getString(key)!) as List) {
+          if (task['status'] != 'finished') {
+            paths.add((task[field] as String).replaceAll('\\', '/'));
+          }
+        }
+      } catch (_) {} // 记录损坏时任务本身也无法恢复
+    }
+    return paths;
+  }
+
+  /// 递归列出目录下可清理的文件（跳过 .preload、正在写入和未完成任务的文件）
   static Stream<File> _walkFiles(Directory dir) async* {
     if (!await dir.exists()) return;
+    final pending = await _pendingPaths();
     await for (final e in dir.list(recursive: true, followLinks: false)) {
-      if (e is File && !e.path.endsWith('.preload') && !_isActive(e)) yield e;
+      if (e is File &&
+          !e.path.endsWith('.preload') &&
+          !_isActive(e) &&
+          !pending.contains(e.path.replaceAll('\\', '/'))) {
+        yield e;
+      }
     }
   }
 

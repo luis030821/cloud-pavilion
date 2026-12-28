@@ -1071,5 +1071,11 @@
     }
   },
   "previousFile": "Anterior",
-  "nextFile": "Siguiente"
+  "nextFile": "Siguiente",
+  "waitingWifi": "Esperando WiFi",
+  "wifiOnly": "Transferir solo con WiFi",
+  "optionOn": "Activado",
+  "optionOff": "Desactivado",
+  "uploadTo": "Subir a",
+  "uploadHere": "Subir aquí"
 }

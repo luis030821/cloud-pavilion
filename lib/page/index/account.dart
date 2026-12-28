@@ -24,6 +24,7 @@ import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
 import 'package:cloudpavilion/util/UpdateChecker.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
+import 'package:cloudpavilion/util/WifiOnly.dart';
 import 'package:intl/intl.dart';
 import '../../util/SpUtils.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -95,9 +96,20 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
         .showSnackBar(appSnack(l10n.cacheCleared(formatBytes(freed))));
   }
 
+  bool _wifiOnly = false;
+
+  Future<void> _toggleWifiOnly() async {
+    final value = !_wifiOnly;
+    setState(() => _wifiOnly = value);
+    await SpUtils.setBool(WifiOnly.key, value);
+    await WifiOnly.apply();
+  }
+
   /// 恢复下载路径模式
   Future<void> _loadDownloadMode() async {
     final mode = await SpUtils.getString('downloadDirMode', 'system');
+    final wifiOnly = await SpUtils.getBool(WifiOnly.key);
+    if (mounted) setState(() => _wifiOnly = wifiOnly);
     if (mounted && mode != _downloadMode) {
       setState(() => _downloadMode = mode);
     }
@@ -380,6 +392,15 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   label: l10n.downloadPath,
                   onTap: _showDownloadPathSheet,
                 ),
+                if (WifiOnly.supported)
+                  SettingRow(
+                    icon: Icons.wifi,
+                    iconColor: AppColors.primary,
+                    iconBg: AppColors.primarySoft,
+                    label: l10n.wifiOnly,
+                    value: _wifiOnly ? l10n.optionOn : l10n.optionOff,
+                    onTap: _toggleWifiOnly,
+                  ),
                 SettingRow(
                   icon: Icons.system_update_alt,
                   iconColor: AppColors.primary,
