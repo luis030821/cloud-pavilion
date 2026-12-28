@@ -64,7 +64,8 @@ class _LoginState extends State<Login> {
                     constraints: BoxConstraints(
                         minHeight: constraints.maxHeight - padTop - 40),
                     child: IntrinsicHeight(
-                      child: Column(
+                      child: AutofillGroup(
+                          child: Column(
                         children: [
                           if (widget.showBack)
                             Align(
@@ -127,6 +128,10 @@ class _LoginState extends State<Login> {
                             hintText: l10n.emailHint,
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [
+                              AutofillHints.username,
+                              AutofillHints.email,
+                            ],
                           ),
                           const SizedBox(height: 16),
                           // 密码
@@ -148,6 +153,7 @@ class _LoginState extends State<Login> {
                             controller: _passwordController,
                             obscure: true,
                             keyboardType: TextInputType.visiblePassword,
+                            autofillHints: const [AutofillHints.password],
                           ),
                           const SizedBox(height: 18),
                           PillButton(
@@ -170,7 +176,7 @@ class _LoginState extends State<Login> {
                           ),
                           const Spacer(),
                         ],
-                      ),
+                      )),
                     ),
                   ),
                 );
@@ -372,6 +378,7 @@ class _LoginField extends StatelessWidget {
   final TextEditingController controller;
   final bool obscure;
   final TextInputType keyboardType;
+  final Iterable<String>? autofillHints; // null: campo fuera del autofill
 
   const _LoginField({
     required this.icon,
@@ -379,6 +386,7 @@ class _LoginField extends StatelessWidget {
     required this.controller,
     this.obscure = false,
     this.keyboardType = TextInputType.text,
+    this.autofillHints,
   });
 
   @override
@@ -394,6 +402,7 @@ class _LoginField extends StatelessWidget {
         controller: controller,
         obscureText: obscure,
         keyboardType: keyboardType,
+        autofillHints: autofillHints,
         style: TextStyle(fontSize: 15, color: AppColors.ink),
         decoration: InputDecoration(
           hintText: hintText,

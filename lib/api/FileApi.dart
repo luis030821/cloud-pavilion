@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/exception/DebugReportException.dart';
@@ -51,6 +52,65 @@ class FileApi {
     _urlCacheWriteTimer?.cancel();
     _urlCacheWriteTimer = null;
     SpUtils.remove(_urlCachePrefKey);
+    _clearSnapshots();
+  }
+
+  // ---------- 列表快照（持久化：冷启动先显示上次内容，再向服务端刷新） ----------
+
+  static const String _snapshotPrefix = 'list_snapshot_';
+
+  /// 已缓存目录的 URI，按最近使用排序（末尾最新）
+  static const String _snapshotIndexKey = '${_snapshotPrefix}index';
+
+  // shortcut: 最多 20 个目录、存于 SharedPreferences（Web 上限约 5MB）；
+  // 若需缓存更多目录，改用数据库
+  static const int snapshotLimit = 20;
+
+  /// 快照归属（站点 + 账号），防止跨账号显示
+  static Future<String> _snapshotOwner() async =>
+      '${await _sitePrefix()}|${await SpUtils.getString('currentUserName')}';
+
+  /// 保存目录首页列表，超出上限时淘汰最久未用的目录
+  static Future<void> saveSnapshot(
+      String uri, String order, Map<String, dynamic> data) async {
+    try {
+      final value = jsonEncode(
+          {'owner': await _snapshotOwner(), 'order': order, 'data': data});
+      final sp = await SharedPreferences.getInstance();
+      // 读取与写入索引之间不能有 await，避免并发保存互相覆盖
+      final uris = [...?sp.getStringList(_snapshotIndexKey)]
+        ..remove(uri)
+        ..add(uri);
+      final over = uris.length > snapshotLimit ? uris.length - snapshotLimit : 0;
+      final evicted = uris.sublist(0, over);
+      uris.removeRange(0, over);
+      sp.setStringList(_snapshotIndexKey, uris);
+      for (final old in evicted) {
+        sp.remove('$_snapshotPrefix$old');
+      }
+      await sp.setString('$_snapshotPrefix$uri', value);
+    } catch (_) {} // 缓存写入失败（如存储已满）不影响使用
+  }
+
+  static Future<Map<String, dynamic>?> readSnapshot(
+      String uri, String order) async {
+    try {
+      final snap = jsonDecode(
+          await SpUtils.getString('$_snapshotPrefix$uri')) as Map;
+      if (snap['order'] != order || snap['owner'] != await _snapshotOwner()) {
+        return null;
+      }
+      return snap['data'] as Map<String, dynamic>;
+    } catch (_) {
+      return null; // 没有快照或已损坏
+    }
+  }
+
+  static Future<void> _clearSnapshots() async {
+    final sp = await SharedPreferences.getInstance();
+    for (final key in sp.getKeys().toList()) {
+      if (key.startsWith(_snapshotPrefix)) await sp.remove(key);
+    }
   }
 
   // ---------- 下载直链缓存（持久化：有效期内复用同一 URL） ----------

@@ -61,6 +61,14 @@ class _IndexState extends State<Index>
     with AutomaticKeepAliveClientMixin, FileSelectionMixin<Index> {
   late List<FileItemModel> currentList = [];
 
+  /// 首次加载尚无任何内容：显示加载中而不是「空文件夹」
+  bool _loading = true;
+
+  /// 目录切换序号：丢弃切换前发出的请求结果
+  int _nav = 0;
+
+  String get _order => '$_orderBy|$_orderDirection';
+
   String get _rootUri =>
       widget.computer ? FileApi.computerRootUri : FileApi.myRootUri;
 
@@ -244,13 +252,7 @@ class _IndexState extends State<Index>
                     FileTableHeader(
                       orderBy: _orderBy,
                       direction: _orderDirection,
-                      onSort: (field, direction) {
-                        setState(() {
-                          _orderBy = field;
-                          _orderDirection = direction;
-                        });
-                        _refresh();
-                      },
+                      onSort: _setOrder,
                     ),
                 ],
               ),
@@ -271,7 +273,12 @@ class _IndexState extends State<Index>
                         child: _buildSectionHeader(),
                       ),
                     ),
-                  if (currentList.isEmpty)
+                  if (currentList.isEmpty && _loading)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (currentList.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: !_canCreate
@@ -387,15 +394,10 @@ class _IndexState extends State<Index>
         ],
         value: _orderBy,
         direction: _orderDirection,
-        onChanged: _setOrder,
-        onToggleDirection: () {
-          setState(() {
-            _orderDirection = _orderDirection == 'desc'
-                ? 'asc'
-                : 'desc';
-          });
-          _refresh();
-        },
+        onChanged: (field) =>
+            _setOrder(field, field.isEmpty ? '' : _orderDirection),
+        onToggleDirection: () => _setOrder(
+            _orderBy, _orderDirection == 'desc' ? 'asc' : 'desc'),
       ),
     );
 
@@ -694,38 +696,42 @@ class _IndexState extends State<Index>
         ..addAll(restored);
     });
     _saveFolderStack();
-    try {
-      // 首次使用时「电脑」目录尚不存在（已存在则服务端直接返回）
-      if (widget.computer) await FileApi.createFile(_rootUri, 'folder');
-      final data = await FileApi.listFiles(menu,
-          orderBy: _orderBy, orderDirection: _orderDirection);
-      if (!mounted) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        currentList = page.items;
-        _nextToken = page.nextToken;
-        _totalItems = page.totalItems;
-      });
-    } catch (e) {
-      _showLoadError(e);
-    }
+    final orderBy = await SpUtils.getString('${menuKey}OrderBy');
+    final direction = await SpUtils.getString('${menuKey}Direction');
+    if (!mounted) return;
+    setState(() {
+      _orderBy = orderBy;
+      _orderDirection = direction;
+    });
+    await _showFolder(menu,
+        // 首次使用时「电脑」目录尚不存在（已存在则服务端直接返回）
+        before: widget.computer
+            ? () => FileApi.createFile(_rootUri, 'folder')
+            : null);
   }
 
   void inDir(FileItemModel obj) async {
     if (!obj.isDir) return;
+    final nav = ++_nav;
     await SpUtils.setString(menuKey, obj.path);
-    try {
-      final data = await FileApi.listFiles(obj.path,
-          orderBy: _orderBy, orderDirection: _orderDirection);
-      if (!mounted) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        _folderStack.add(obj);
-        currentList = page.items;
-        _nextToken = page.nextToken;
-        _totalItems = page.totalItems;
-      });
+    final snapshot = await FileApi.readSnapshot(obj.path, _order);
+    if (!mounted || nav != _nav) return;
+    void enter() {
+      _folderStack.add(obj);
       _saveFolderStack();
+    }
+
+    // 有缓存立即进入；没有则等请求成功后再进入
+    if (snapshot != null) {
+      enter();
+      _showPage(snapshot);
+    }
+    try {
+      final data = await _fetch(obj.path, nav);
+      if (data == null) return;
+      if (snapshot == null) enter();
+      _showFresh(obj.path, data);
+      reselect(currentList);
     } catch (e) {
       _showLoadError(e);
     }
@@ -742,19 +748,7 @@ class _IndexState extends State<Index>
     _folderStack.removeLast();
     final menu = parent == null ? _rootUri : parent.path;
     SpUtils.setString(menuKey, menu);
-    FileApi.listFiles(menu,
-            orderBy: _orderBy, orderDirection: _orderDirection)
-        .then((data) {
-      if (!mounted) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        currentList = page.items;
-        _nextToken = page.nextToken;
-        _totalItems = page.totalItems;
-      });
-    }).catchError((Object e) {
-      _showLoadError(e);
-    });
+    _showFolder(menu);
     _saveFolderStack();
   }
 
@@ -795,19 +789,7 @@ class _IndexState extends State<Index>
     _folderStack.removeRange(index, _folderStack.length);
     final menu = target == null ? _rootUri : target.path;
     SpUtils.setString(menuKey, menu);
-    FileApi.listFiles(menu,
-            orderBy: _orderBy, orderDirection: _orderDirection)
-        .then((data) {
-      if (!mounted) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        currentList = page.items;
-        _nextToken = page.nextToken;
-        _totalItems = page.totalItems;
-      });
-    }).catchError((Object e) {
-      _showLoadError(e);
-    });
+    _showFolder(menu);
     _saveFolderStack();
   }
 
@@ -839,24 +821,78 @@ class _IndexState extends State<Index>
     }
   }
 
+  /// 显示某目录的首页列表
+  void _showPage(Map<String, dynamic> data) {
+    final page = FileListPage.fromData(data);
+    setState(() {
+      _loading = false;
+      currentList = page.items;
+      _nextToken = page.nextToken;
+      _totalItems = page.totalItems;
+    });
+  }
+
+  /// 请求首页；期间已切换目录返回 null，期间改了排序则按新排序重拉
+  Future<Map<String, dynamic>?> _fetch(String uri, int nav,
+      {bool useCache = true}) async {
+    while (true) {
+      final order = _order;
+      final data = await FileApi.listFiles(uri,
+          orderBy: _orderBy,
+          orderDirection: _orderDirection,
+          useCache: useCache);
+      if (!mounted || nav != _nav) return null;
+      if (order == _order) return data;
+    }
+  }
+
+  /// 显示服务端返回的首页，并缓存供下次立即显示
+  void _showFresh(String uri, Map<String, dynamic> data) {
+    _showPage(data);
+    FileApi.saveSnapshot(uri, _order, data);
+  }
+
+  /// 显示目录：先用缓存（没有则显示加载中），再向服务端刷新
+  Future<void> _showFolder(String uri,
+      {Future<void> Function()? before}) async {
+    final nav = ++_nav;
+    final snapshot = await FileApi.readSnapshot(uri, _order);
+    if (!mounted || nav != _nav) return;
+    if (snapshot != null) {
+      _showPage(snapshot);
+    } else {
+      setState(() {
+        _loading = true;
+        currentList = [];
+        _nextToken = '';
+        _totalItems = 0;
+      });
+    }
+    try {
+      await before?.call();
+      final data = await _fetch(uri, nav);
+      if (data == null) return;
+      _showFresh(uri, data);
+      reselect(currentList);
+    } catch (e) {
+      if (!mounted || nav != _nav) return;
+      setState(() => _loading = false);
+      _showLoadError(e);
+    }
+  }
+
   Future<void> _refresh() async {
+    final nav = _nav;
     String menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) menu = _rootUri;
     // 下拉刷新：绕过列表缓存，成功后自动更新缓存
     try {
-      final data = await FileApi.listFiles(menu,
-          orderBy: _orderBy,
-          orderDirection: _orderDirection,
-          useCache: false);
-      if (!mounted) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        currentList = page.items;
-        _nextToken = page.nextToken;
-        _totalItems = page.totalItems;
-      });
+      final data = await _fetch(menu, nav, useCache: false);
+      if (data == null) return;
+      _showFresh(menu, data);
       reselect(currentList);
     } catch (e) {
+      if (mounted) setState(() => _loading = false);
       _showLoadError(e);
     }
   }
@@ -868,6 +904,7 @@ class _IndexState extends State<Index>
   Future<void> _loadMore() async {
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
+    final list = currentList;
     try {
       String menu = await SpUtils.getString(menuKey);
       if (menu.isEmpty) menu = _rootUri;
@@ -876,7 +913,7 @@ class _IndexState extends State<Index>
           orderDirection: _orderDirection,
           nextPageToken: _nextToken,
           useCache: false);
-      if (!mounted) return;
+      if (!mounted || !identical(list, currentList)) return;
       final page = FileListPage.fromData(data,
           loadedBefore: currentList.length);
       setState(() {
@@ -911,12 +948,14 @@ class _IndexState extends State<Index>
     return false;
   }
 
-  /// 设置排序字段并刷新
-  void _setOrder(String field) {
+  /// 设置排序、记住选择并刷新
+  void _setOrder(String field, String direction) {
     setState(() {
       _orderBy = field;
-      if (field.isEmpty) _orderDirection = '';
+      _orderDirection = direction;
     });
+    SpUtils.setString('${menuKey}OrderBy', field);
+    SpUtils.setString('${menuKey}Direction', direction);
     _refresh();
   }
 
