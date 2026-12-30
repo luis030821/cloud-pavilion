@@ -121,6 +121,8 @@ class DioUtil {
           type: DioExceptionType.badResponse,
           message: l10n.notLoggedIn,
         ),
+        // 不传 true 则不会进入 _onError，刷新与重放都不会发生
+        true,
       );
       return;
     }
@@ -139,7 +141,7 @@ class DioUtil {
         resp?.data['Code'] == 10010101007 &&
         error.requestOptions.extra['_skipAuthRetry'] != true;
     // 联调日志：打印失败请求的完整信息
-    if (!isGate403) {
+    if (kDebugMode && !isGate403) {
       debugPrint('Dio错误: ${error.requestOptions.method} '
           '${error.requestOptions.uri} '
           '-> ${error.response?.statusCode} ${error.response?.data}');
@@ -186,7 +188,12 @@ class DioUtil {
       _refreshing ??= _doRefresh();
       await _refreshing;
     } catch (e) {
-      // 刷新失败：仅当账号未变化时才清理登录态，避免误登出新账号
+      // 断网 / 服务端故障不代表登录失效：保留 token，下次请求再刷新
+      if (!_isRefreshRejected(e)) {
+        handler.next(e is DioException ? e : error);
+        return;
+      }
+      // 刷新被拒绝：仅当账号未变化时才清理登录态，避免误登出新账号
       final curUrl = await SpUtils.getString('CurrentBaseUrl');
       final curUser = await SpUtils.getString('currentUserName');
       if (curUrl == reqUrl && curUser == reqUser) {
@@ -221,6 +228,15 @@ class DioUtil {
     }
   }
 
+  /// 服务端是否明确拒绝了 refresh token
+  static bool _isRefreshRejected(Object e) {
+    if (e is NotLoginException) return true;
+    if (e is! DioException) return false;
+    final data = e.response?.data;
+    return e.response?.statusCode == 401 ||
+        (data is Map && data['code'] == 401);
+  }
+
   /// 立即刷新 token（供定时任务调用，与 401 重试共用并发锁）
   Future<void> refreshTokenNow() {
     _refreshing ??= _doRefresh();
@@ -240,7 +256,9 @@ class DioUtil {
       data: {'refresh_token': refreshToken},
     );
     final body = response.data;
-    if (body is! Map || body['code'] != 0) {
+    // 200 但不是 JSON：反向代理 / 认证门户的页面，并非服务端拒绝
+    if (body is! Map) throw FormatException(l10n.refreshTokenFailed);
+    if (body['code'] != 0) {
       throw NotLoginException(l10n.refreshTokenFailed);
     }
     final data = body['data'] as Map<String, dynamic>;
