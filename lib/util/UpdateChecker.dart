@@ -32,7 +32,8 @@ class UpdateChecker {
   static const Duration _autoCooldown = Duration(hours: 24);
 
   /// 独立 Dio 实例：GitHub 请求不走站点拦截器（不切 baseUrl / 不加云盘 token）
-  static final Dio _dio = Dio(BaseOptions(
+  @visibleForTesting
+  static final Dio dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 10),
   ));
@@ -64,7 +65,7 @@ class UpdateChecker {
     }
 
     try {
-      final resp = await _dio.get(_latestApi);
+      final resp = await dio.get(_latestApi);
       final data = resp.data;
       if (data is! Map) return;
       final tag = data['tag_name']?.toString() ?? '';
@@ -80,8 +81,12 @@ class UpdateChecker {
         Directory? staged;
         // 自动更新：后台下载好再提示；选「稍后」则在退出应用时安装
         if (asset != null && await SpUtils.getBool(Updater.autoKey)) {
-          staged = await Updater.download(_dio, asset);
-          if (!context.mounted) {
+          try {
+            staged = await Updater.download(dio, asset);
+          } catch (_) {
+            // 后台下载失败仍弹窗，由用户手动重试
+          }
+          if (staged != null && !context.mounted) {
             await _install(staged, restart: false);
             return;
           }
@@ -269,7 +274,7 @@ class UpdateChecker {
                               try {
                                 if (staged == null) {
                                   setState(() => percent = 0);
-                                  staged = await Updater.download(_dio, asset,
+                                  staged = await Updater.download(dio, asset,
                                       onProgress: (done, total) {
                                     if (ctx.mounted && total > 0) {
                                       setState(() =>
