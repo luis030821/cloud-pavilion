@@ -1,8 +1,9 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-// Assumes an English device with no account logged in.
+// Assumes an English device.
 test('login screen rejects an empty server address', async ({ app, screen }) => {
+  await app.clearState();
   await app.open();
 
   await expect(screen.getByText('Server address')).toBeVisible();
