@@ -199,7 +199,7 @@ class UpdateChecker {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.newVersionFound(tag),
+                          l10n.newVersionFound(tag.replaceFirst(RegExp('^[vV]'), '')),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,

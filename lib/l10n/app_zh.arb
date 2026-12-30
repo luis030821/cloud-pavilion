@@ -443,5 +443,8 @@
   "autoUpdate": "自动更新",
   "restartNow": "立即重启",
   "updateOnClose": "更新将在退出应用后安装",
-  "updateFailed": "更新失败，请手动下载"
+  "updateFailed": "更新失败，请手动下载",
+  "addAccount": "添加账号",
+  "transferSettings": "传输设置",
+  "selectSongs": "选择歌曲"
 }

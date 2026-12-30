@@ -9,6 +9,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import '../api/FileApi.dart';
 import '../enums/FileType.dart';
 import '../model/FileItemModel.dart';
+import '../util/AppCache.dart';
 import '../util/ErrorText.dart';
 import 'AppTheme.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -144,6 +145,9 @@ class IconTile extends StatelessWidget {
   /// 紧凑模式（返回箭头用）：更窄、图标左靠，减少向内缩进
   final bool compact;
 
+  /// 读屏与悬停提示；返回 / 关闭 / 搜索按图标自动取默认值
+  final String? tooltip;
+
   const IconTile({
     super.key,
     required this.icon,
@@ -151,11 +155,20 @@ class IconTile extends StatelessWidget {
     this.filled = true,
     this.child,
     this.compact = false,
+    this.tooltip,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final material = MaterialLocalizations.of(context);
+    final label = tooltip ??
+        switch (icon) {
+          Icons.arrow_back_ios_new => material.backButtonTooltip,
+          Icons.close => material.closeButtonTooltip,
+          Icons.search => l10n.searchFiles,
+          _ => null,
+        };
+    final button = GestureDetector(
       onTap: onTap,
       child: MouseRegion(
         cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
@@ -181,6 +194,10 @@ class IconTile extends StatelessWidget {
             Icon(icon, size: compact ? 20 : 22, color: AppColors.ink),
       ),
       ),
+    );
+    return Semantics(
+      button: onTap != null,
+      child: label == null ? button : Tooltip(message: label, child: button),
     );
   }
 }
@@ -239,9 +256,6 @@ class UriThumb extends StatefulWidget {
 }
 
 class _UriThumbState extends State<UriThumb> {
-  /// 会话级缓存：列表滚动反复重建时避免重复请求
-  static final Map<String, String> _cache = {};
-  static final Map<String, Future<String?>> _inflight = {};
   String? _url;
 
   @override
@@ -256,6 +270,7 @@ class _UriThumbState extends State<UriThumb> {
     // URI 变化，或文件刚从未就绪变为就绪（如上传完成）时才（重新）加载
     if (oldWidget.uri != widget.uri ||
         (!oldWidget.available && widget.available)) {
+      _url = null;
       _maybeLoad();
     }
   }
@@ -277,26 +292,12 @@ class _UriThumbState extends State<UriThumb> {
 
   Future<void> _load() async {
     final uri = widget.uri;
-    final cached = _cache[uri];
-    if (cached != null) {
-      if (mounted && cached.isNotEmpty) setState(() => _url = cached);
-      return;
-    }
-    final future = _inflight.putIfAbsent(
-      uri,
-      () => FileApi.getThumbnailUrl(uri).then((u) {
-        _inflight.remove(uri);
-        if (u != null && u.isNotEmpty) _cache[uri] = u;
-        return u;
-      }).catchError((_) {
-        _inflight.remove(uri);
-        return null;
-      }),
-    );
-    final url = await future;
-    if (mounted && url != null && url.isNotEmpty) {
-      setState(() => _url = url);
-    }
+    try {
+      final url = await FileApi.getThumbnailUrl(uri);
+      if (mounted && uri == widget.uri && url != null) {
+        setState(() => _url = url);
+      }
+    } catch (_) {} // 无缩略图 / 网络错误：保留类型图标
   }
 
   @override
@@ -478,9 +479,8 @@ class GridThumb extends StatefulWidget {
 }
 
 class _GridThumbState extends State<GridThumb> {
-  // 会话级缓存：避免同一文件反复请求缩略图
-  static final Map<String, String> _cache = {};
-  static final Map<String, Future<String?>> _inflight = {};
+  /// 原生端显示磁盘缓存文件；Web 端用地址（由浏览器缓存）
+  File? _file;
   String? _url;
 
   @override
@@ -492,8 +492,13 @@ class _GridThumbState extends State<GridThumb> {
   @override
   void didUpdateWidget(covariant GridThumb oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 列表滚动复用 State 时，换文件则重新加载，避免残留上一个文件的图片
-    if (oldWidget.file.path != widget.file.path) _maybeLoad();
+    // 换文件或文件内容已更新时重新加载，避免残留上一张图
+    if (oldWidget.file.contentPath != widget.file.contentPath ||
+        oldWidget.file.primaryEntity != widget.file.primaryEntity) {
+      _file = null;
+      _url = null;
+      _maybeLoad();
+    }
   }
 
   void _maybeLoad() {
@@ -507,28 +512,32 @@ class _GridThumbState extends State<GridThumb> {
   }
 
   Future<void> _load() async {
-    final uri = widget.file.contentPath;
-    final cached = _cache[uri];
-    if (cached != null) {
-      if (mounted && cached.isNotEmpty) setState(() => _url = cached);
-      return;
-    }
-    final future = _inflight.putIfAbsent(
-      uri,
-      () => FileApi.getThumbnailUrl(uri).then((u) {
-        _inflight.remove(uri);
-        if (u != null && u.isNotEmpty) _cache[uri] = u;
-        return u;
-      }).catchError((_) {
-        // 取缩略图失败（无缩略图 / 网络错误），移除占位避免永久复用失败的 Future
-        _inflight.remove(uri);
-        return null;
-      }),
-    );
-    final url = await future;
-    if (mounted && url != null && url.isNotEmpty) {
-      setState(() => _url = url);
-    }
+    final item = widget.file;
+    final uri = item.contentPath;
+    // 快捷方式的版本号属于自身而非目标文件，不能用作缓存依据
+    final entity = uri == item.path ? item.primaryEntity : '';
+    bool stale() =>
+        !mounted ||
+        uri != widget.file.contentPath ||
+        item.primaryEntity != widget.file.primaryEntity;
+    try {
+      // 键稳定（不随签名地址变化）：命中磁盘缓存时连地址都不用请求
+      final key = kIsWeb || entity.isEmpty
+          ? null
+          : await FileApi.thumbnailKey(uri, entity);
+      var file =
+          key == null ? null : (await thumbCache.getFileFromCache(key))?.file;
+      if (file == null) {
+        final url = await FileApi.getThumbnailUrl(uri, entity: entity);
+        if (url == null || stale()) return;
+        if (kIsWeb) {
+          setState(() => _url = url);
+          return;
+        }
+        file = await thumbCache.getSingleFile(url, key: key);
+      }
+      if (!stale()) setState(() => _file = file);
+    } catch (_) {} // 无缩略图 / 网络错误：保留类型图标
   }
 
   @override
@@ -538,18 +547,30 @@ class _GridThumbState extends State<GridThumb> {
         name: widget.file.name,
         size: widget.size,
         borderRadius: widget.borderRadius);
+    final file = _file;
     final url = _url;
-    if (url == null || url.isEmpty) return fallback;
+    if (file == null && url == null) return fallback;
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: CachedImage(
-        url: url,
-        width: widget.size,
-        height: widget.size,
-        fit: BoxFit.cover,
-        placeholder: fallback,
-        errorBuilder: (_, __) => fallback,
-      ),
+      child: file != null
+          ? Image.file(
+              file,
+              width: widget.size,
+              height: widget.size,
+              fit: BoxFit.cover,
+              cacheWidth:
+                  (widget.size * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+              errorBuilder: (_, __, ___) => fallback,
+            )
+          : CachedImage(
+              url: url!,
+              width: widget.size,
+              height: widget.size,
+              fit: BoxFit.cover,
+              placeholder: fallback,
+              errorBuilder: (_, __) => fallback,
+            ),
     );
   }
 }

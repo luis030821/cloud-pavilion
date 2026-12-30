@@ -364,12 +364,27 @@ class FileApi {
   /// 自动处理混淆 URL 解码与相对路径补全；非图片或失败时返回 null。
   /// 缩略图直链带有效期（默认 1 小时）：持久化复用同一 URL，
   /// 保证 CachedImage 缓存 key（url）稳定，避免每次浏览列表重复下载缩略图。
-  static Future<String?> getThumbnailUrl(String uri) async {
+  /// 同一键的并发请求合并为一次
+  static final Map<String, Future<String?>> _thumbInflight = {};
+
+  /// 缩略图缓存键：区分站点、账号与文件版本，避免串号或显示旧图
+  static Future<String> thumbnailKey(String uri, [String entity = '']) async =>
+      '${await _snapshotOwner()}|thumb|$uri|$entity';
+
+  static Future<String?> getThumbnailUrl(String uri,
+      {String entity = ''}) async {
     await _loadUrlCache();
-    final key = '${await _sitePrefix()}|thumb|$uri';
+    final key = await thumbnailKey(uri, entity);
     final cached = _readUrlCache(key);
     if (cached != null) return cached;
+    return _thumbInflight[key] ??= _requestThumbnailUrl(uri, key)
+        // 回调不能返回 remove 的结果（即本 Future），否则会自己等自己
+        .whenComplete(() {
+      _thumbInflight.remove(key);
+    });
+  }
 
+  static Future<String?> _requestThumbnailUrl(String uri, String key) async {
     var result = await DioUtil().request('/api/v4/file/thumb',
         method: DioMethod.get, params: {'uri': uri});
     final data = result['data'];

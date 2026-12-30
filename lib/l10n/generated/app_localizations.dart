@@ -2763,6 +2763,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo actualizar; descárgala manualmente'**
   String get updateFailed;
+
+  /// No description provided for @addAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir cuenta'**
+  String get addAccount;
+
+  /// No description provided for @transferSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes de transferencia'**
+  String get transferSettings;
+
+  /// No description provided for @selectSongs.
+  ///
+  /// In es, this message translates to:
+  /// **'Seleccionar canciones'**
+  String get selectSongs;
 }
 
 class _AppLocalizationsDelegate

@@ -443,5 +443,8 @@
   "autoUpdate": "Automatic updates",
   "restartNow": "Restart now",
   "updateOnClose": "The update will be installed when you close the app",
-  "updateFailed": "Couldn't update; download it manually"
+  "updateFailed": "Couldn't update; download it manually",
+  "addAccount": "Add account",
+  "transferSettings": "Transfer settings",
+  "selectSongs": "Select songs"
 }

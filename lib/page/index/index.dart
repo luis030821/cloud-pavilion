@@ -386,6 +386,7 @@ class _IndexState extends State<Index>
       floatingActionButton: wide || selectionMode
           ? null
           : FloatingActionButton(
+              tooltip: l10n.quickActions,
               onPressed: _showQuickMenu,
               backgroundColor: AppColors.primarySoft,
               foregroundColor: AppColors.primary,
@@ -478,7 +479,7 @@ class _IndexState extends State<Index>
               const Spacer(),
               if (widget.computer && SyncManager.supported)
                 _headerAction(
-                  IconTile(icon: Icons.sync, onTap: _openSyncFolders),
+                  IconTile(icon: Icons.sync, tooltip: l10n.syncFolders, onTap: _openSyncFolders),
                 ),
               // 音乐悬浮入口：仅后台播放时显示，节省顶部空间
               ListenableBuilder(
@@ -489,7 +490,7 @@ class _IndexState extends State<Index>
                   }
                   return _headerAction(
                     IconTile(
-                      icon: Icons.music_note,
+                      icon: Icons.music_note, tooltip: l10n.musicPlayback,
                       onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
                       child: Icon(Icons.music_note,
                           size: 22, color: AppColors.primary),
@@ -505,25 +506,23 @@ class _IndexState extends State<Index>
               ),
               if (!widget.computer)
                 _headerAction(
-                  Tooltip(
-                    message: l10n.tabTransfers,
-                    child: IconTile(
-                      icon: Icons.import_export,
-                      onTap: _openTransfers,
-                    ),
+                  IconTile(
+                    icon: Icons.import_export,
+                    tooltip: l10n.tabTransfers,
+                    onTap: _openTransfers,
                   ),
                 ),
               // 视图切换：三态循环（列表→网格→画廊）
               _headerAction(
                 IconTile(
-                  icon: _viewIcon,
+                  icon: _viewIcon, tooltip: l10n.changeView,
                   onTap: _cycleView,
                 ),
               ),
               // 回收站入口（原三点菜单功能已分散到排序胶囊 / 悬浮按钮）
               _headerAction(
                 IconTile(
-                  icon: Icons.delete_outline,
+                  icon: Icons.delete_outline, tooltip: l10n.trash,
                   onTap: () => openPage(context, const TrashPage()),
                 ),
               ),

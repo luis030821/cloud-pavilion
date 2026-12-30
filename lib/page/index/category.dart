@@ -97,6 +97,7 @@ class _CategoryPageState extends State<CategoryPage>
               actions: [
                 // 视图切换：当前为网格时显示列表图标，反之显示网格图标（与存储页一致）
                 IconTile(
+                  tooltip: l10n.changeView,
                   icon: _isGridView
                       ? Icons.view_list_outlined
                       : Icons.grid_view_outlined,
@@ -518,7 +519,8 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                         if (hasDetailsPanel(context)) buildDetailsToggle(),
                         // 视图切换：图片 / 视频分类三态循环（列表→网格→画廊），其余分类列表 / 网格切换
                         IconTile(
-                          icon: _viewIcon,
+                          tooltip: l10n.changeView,
+                  icon: _viewIcon,
                           onTap: _cycleView,
                         ),
                       ],

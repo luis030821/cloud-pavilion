@@ -136,7 +136,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
               title: l10n.remoteDownload,
               secondary: true,
               actions: [
-                IconTile(icon: Icons.add_link, onTap: _create),
+                IconTile(icon: Icons.add_link, tooltip: l10n.newRemoteDownload, onTap: _create),
               ],
             ),
           ),

@@ -6,6 +6,10 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 缩略图单独缓存：默认实例只保留 200 个对象，大图库会把自己挤出缓存
+final CacheManager thumbCache = CacheManager(
+    Config(AppCache.thumbCacheKey, maxNrOfCacheObjects: 2000));
+
 /// 本地缓存清理（图片 / 音频 / 临时下载文件等可再生缓存）
 ///
 /// 只操作 cache 目录与下载临时目录，不触碰用户资产
@@ -17,6 +21,8 @@ class AppCache {
   /// 音频已改为纯流式（不整曲落盘），剩余大头是缩略图/封面等图片缓存，
   /// 300MB 足够日常使用且不会让本地占用失控。
   static const int evictLimitBytes = 300 * 1024 * 1024;
+
+  static const String thumbCacheKey = 'thumbnails';
 
   /// 正在被写入的文件路径（进行中的下载）。
   ///
@@ -64,10 +70,11 @@ class AppCache {
     return [
       // 桌面端的临时目录由整个系统共用（/tmp、%TEMP%），
       // 只能清理其中属于本应用的图片缓存，绝不能清理整个目录
-      _isDesktop
-          ? Directory('${tmp.path}${Platform.pathSeparator}'
-              '${DefaultCacheManager.key}')
-          : tmp,
+      if (_isDesktop)
+        for (final key in [DefaultCacheManager.key, thumbCacheKey])
+          Directory('${tmp.path}${Platform.pathSeparator}$key')
+      else
+        tmp,
       await downloadTempDir(),
     ];
   }
@@ -136,6 +143,7 @@ class AppCache {
     // 清掉 flutter_cache_manager 的索引（图片/封面缓存元数据）
     try {
       await DefaultCacheManager().emptyCache();
+      await thumbCache.emptyCache();
     } catch (_) {}
     return freed;
   }
@@ -166,8 +174,5 @@ class AppCache {
       } catch (_) {}
       if (total - freed <= limitBytes) break;
     }
-    try {
-      await DefaultCacheManager().emptyCache();
-    } catch (_) {}
   }
 }
