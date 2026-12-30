@@ -1,3 +1,5 @@
+import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/util/DioUtil.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -69,6 +71,54 @@ class ShareApi {
     return data is Map ? (data['url']?.toString() ?? '') : data.toString();
   }
 
+  /// 解析他人发来的链接：/s/{id}[/{password}] 或 /home?path=cloudreve://...@share
+  static ({String id, String? password})? parseLink(String text) {
+    final uri = Uri.tryParse(text.trim());
+    if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+      return null;
+    }
+    final path = uri.queryParameters['path'];
+    if (path != null && path.startsWith('cloudreve://')) {
+      final target = Uri.tryParse(path);
+      if (target == null || target.host != 'share') return null;
+      final user = target.userInfo.split(':');
+      if (user.first.isEmpty) return null;
+      return (
+        id: user.first,
+        password: user.length > 1 ? Uri.decodeComponent(user[1]) : null
+      );
+    }
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final s = segments.lastIndexOf('s');
+    if (s < 0 || s + 1 >= segments.length) return null;
+    return (
+      id: segments[s + 1],
+      password: s + 2 < segments.length ? segments[s + 2] : null
+    );
+  }
+
+  /// 在 [folderUri] 下创建指向分享内容的快捷方式（与官方 Web 端一致）。
+  /// 服务端不允许把他人文件复制到自己的空间，分享失效后快捷方式随之失效
+  static Future<void> createShortcut(String folderUri, String shareId,
+      String? password, Map<String, dynamic> info) async {
+    final auth = password == null || password.isEmpty
+        ? shareId
+        : '$shareId:${Uri.encodeComponent(password)}';
+    var target = 'cloudreve://$auth@share';
+    final isFile = info['source_type'] == 0;
+    // 列目录同时确认有访问权限；单文件分享的快捷方式指向文件本身
+    final listing = await FileApi.listFiles(target, useCache: false);
+    if (isFile) target = listing['files'][0]['path'] as String;
+    final name = info['name'] as String;
+    await FileApi.createFile(
+        '$folderUri/${Uri.encodeComponent(name)}', isFile ? 'file' : 'folder',
+        errOnConflict: true,
+        metadata: {
+          FileItemModel.redirectKey: target,
+          'sys:shared_owner': info['owner']['id'].toString(),
+        });
+  }
+
   /// 拼接完整分享链接（兼容服务端返回相对路径或完整链接两种形态）
   static String buildFullUrl(String siteUrl, dynamic url) {
     var p = url is Map ? (url['url']?.toString() ?? '') : url.toString();
@@ -77,21 +127,34 @@ class ShareApi {
     return p.startsWith('/') ? '$siteUrl$p' : '$siteUrl/$p';
   }
 
-  /// 我的分享列表（返回 data.shares）
+  /// 我的全部分享（按游标翻页取完，返回各页 data.shares 合并结果）
   /// orderBy 支持：id（创建时间）/ views（访问量）等；orderDirection：asc / desc
   static Future<List<dynamic>> listMyShares(
-      {int pageSize = 50, String? orderBy, String? orderDirection}) async {
-    var result = await DioUtil().request('/api/v4/share',
-        method: DioMethod.get,
-        params: {
-          'page_size': pageSize,
-          if (orderBy != null && orderBy.isNotEmpty) 'order_by': orderBy,
-          if (orderDirection != null && orderDirection.isNotEmpty)
-            'order_direction': orderDirection,
-        });
-    // 校验业务码并防御 data 为 null，避免失败时静默显示空列表
-    final data = _checkData(result);
-    return data is Map ? (data['shares'] as List? ?? []) : [];
+      {String? orderBy, String? orderDirection}) async {
+    final shares = <dynamic>[];
+    var token = '';
+    do {
+      var result = await DioUtil().request('/api/v4/share',
+          method: DioMethod.get,
+          params: {
+            // 服务端限制 page_size 为 10~100
+            'page_size': 100,
+            if (orderBy != null && orderBy.isNotEmpty) 'order_by': orderBy,
+            if (orderDirection != null && orderDirection.isNotEmpty)
+              'order_direction': orderDirection,
+            if (token.isNotEmpty) 'next_page_token': token,
+          });
+      // 校验业务码并防御 data 为 null，避免失败时静默显示空列表
+      final data = _checkData(result);
+      if (data is! Map) break;
+      final page = data['shares'] as List? ?? [];
+      shares.addAll(page);
+      // 空页即停，防止无限续拉
+      token = page.isEmpty
+          ? ''
+          : data['pagination']?['next_token']?.toString() ?? '';
+    } while (token.isNotEmpty);
+    return shares;
   }
 
   /// 删除分享链接（校验业务码，失败时抛异常避免「静默成功」）

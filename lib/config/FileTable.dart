@@ -140,7 +140,8 @@ class FileTableRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
         ),
-        size: Text(file.isDir ? '—' : formatBytes(file.size), style: dim),
+        size: Text(file.isDir || file.isShortcut ? '—' : formatBytes(file.size),
+            style: dim),
         date: Text(_date, style: dim),
         trailing: Builder(
           builder: (ctx) => IconButton(

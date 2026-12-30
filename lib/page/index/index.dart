@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart' hide FileType;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,7 @@ import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
+import 'package:cloudpavilion/page/tools/AddShareLink.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/page/tools/SyncFoldersPage.dart';
@@ -35,6 +37,8 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 /// 存储主页（列表 / 网格 / 多选）
 /// 存储页视图：列表 / 网格 / 画廊（画廊为纯缩略图墙，全局共用）
 enum _View { list, grid, gallery }
+
+typedef _Upload = ({String name, String path, int size, Uint8List? bytes});
 
 class Index extends StatefulWidget {
   /// 多选状态变化回调（用于隐藏底部主导航栏）
@@ -60,6 +64,9 @@ class Index extends StatefulWidget {
 class _IndexState extends State<Index>
     with AutomaticKeepAliveClientMixin, FileSelectionMixin<Index> {
   late List<FileItemModel> currentList = [];
+
+  /// 有文件正拖在窗口上方
+  bool _dragging = false;
 
   /// 首次加载尚无任何内容：显示加载中而不是「空文件夹」
   bool _loading = true;
@@ -127,6 +134,10 @@ class _IndexState extends State<Index>
 
   @override
   List<FileItemModel> get visibleItems => currentList;
+
+  @override
+  String get currentFolderUri =>
+      _folderStack.isEmpty ? _rootUri : _folderStack.last.path;
 
   @override
   void openItem(FileItemModel obj) => _openFile(obj);
@@ -233,7 +244,18 @@ class _IndexState extends State<Index>
       },
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: buildFileArea(
+      body: DropTarget(
+        enable: widget.active && (kIsWeb || isDesktopOS),
+        onDragEntered: (_) => setState(() => _dragging = true),
+        onDragExited: (_) => setState(() => _dragging = false),
+        onDragDone: _onDrop,
+        child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+            border: _dragging
+                ? Border.all(color: AppColors.primary, width: 3)
+                : null),
+        child: buildFileArea(
         active: widget.active,
         child: Column(
         children: [
@@ -359,6 +381,8 @@ class _IndexState extends State<Index>
         ],
       ),
       ),
+      ),
+      ),
       floatingActionButton: wide || selectionMode
           ? null
           : FloatingActionButton(
@@ -476,7 +500,7 @@ class _IndexState extends State<Index>
               _headerAction(
                 IconTile(
                   icon: Icons.search,
-                  onTap: () => openPage(context, const SearchPage()),
+                  onTap: () => openPage(context, SearchPage(folderUri: currentFolderUri)),
                 ),
               ),
               if (!widget.computer)
@@ -521,7 +545,8 @@ class _IndexState extends State<Index>
         tooltip: tip,
         icon: Icon(icon, size: 21, color: AppColors.ink2),
         onPressed: onTap);
-    void search() => openPage(context, const SearchPage());
+    void search() =>
+        openPage(context, SearchPage(folderUri: currentFolderUri));
     return Padding(
       padding: EdgeInsets.only(
           top: MediaQuery.of(context).padding.top + 12, bottom: 4),
@@ -627,7 +652,20 @@ class _IndexState extends State<Index>
           onTap: _offlineDownload,
           danger: false
         ),
+        (
+          icon: Icons.add_link,
+          label: l10n.addShareLink,
+          onTap: _addShareLink,
+          danger: false
+        ),
       ];
+
+  Future<void> _addShareLink() async {
+    // 分享内容内部不可写：存到根目录
+    final current = currentFolderUri;
+    final folder = current.startsWith(FileApi.myRootUri) ? current : _rootUri;
+    if (await addShareLink(context, folder) && mounted) _refresh();
+  }
 
   /// 头部操作项（与 PageHeader 一致的行间距）
   Widget _headerAction(Widget child) {
@@ -719,6 +757,7 @@ class _IndexState extends State<Index>
 
   void inDir(FileItemModel obj) async {
     if (!obj.isDir) return;
+    obj = obj.followed;
     final nav = ++_nav;
     await SpUtils.setString(menuKey, obj.path);
     final snapshot = await FileApi.readSnapshot(obj.path, _order);
@@ -1137,6 +1176,9 @@ class _IndexState extends State<Index>
   }
 
   String _metaOf(FileItemModel obj) {
+    if (obj.isShortcut) {
+      return '${l10n.shortcut} · ${_formatTime(obj.updatedAt)}';
+    }
     if (obj.isDir) {
       return l10n.folderWithTime(_formatTime(obj.updatedAt));
     }
@@ -1273,7 +1315,7 @@ class _IndexState extends State<Index>
   Future<void> _batchExtract() async {
     final archives =
         selected.where((e) => _isArchiveFile(e.name)).toList();
-    if (archives.isEmpty) return;
+    if (archives.isEmpty || rejectShortcuts(archives)) return;
     final confirmed = await showConfirmDialog(
         l10n.extract, l10n.extractConfirm(archives.length));
     if (confirmed != true) return;
@@ -1374,6 +1416,7 @@ class _IndexState extends State<Index>
 
   /// 压缩为 ZIP（单个或批量，可选输出目录）
   Future<void> onCompress(List<FileItemModel> items) async {
+    if (rejectShortcuts(items)) return;
     final dir = await SpUtils.getString(menuKey);
     if (!mounted) return;
     final pick = await FolderPicker.pick(
@@ -1429,24 +1472,55 @@ class _IndexState extends State<Index>
     final picked = await FilePicker.platform
         .pickFiles(allowMultiple: true, withData: kIsWeb);
     if (picked == null || picked.files.isEmpty) return;
+    await _upload([
+      for (final f in picked.files)
+        // Web 端访问 path 会抛异常，只能用内存数据
+        if (kIsWeb ? f.bytes != null : f.path != null)
+          (
+            name: f.name,
+            path: kIsWeb ? '' : f.path!,
+            size: f.size,
+            bytes: f.bytes
+          ),
+    ]);
+  }
+
+  /// 拖入窗口的文件上传到当前目录
+  Future<void> _onDrop(DropDoneDetails details) async {
+    setState(() => _dragging = false);
+    // 上层有页面 / 弹窗时不接收
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final files = <_Upload>[];
+    for (final f in details.files) {
+      if (f is DropItemDirectory) continue;
+      final bytes = kIsWeb ? await f.readAsBytes() : null;
+      files.add((
+        name: f.name,
+        path: kIsWeb ? '' : f.path,
+        size: bytes?.length ?? await f.length(),
+        bytes: bytes
+      ));
+    }
+    if (files.isNotEmpty) await _upload(files);
+    if (mounted && details.files.any((f) => f is DropItemDirectory)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(appSnack(l10n.dropFoldersSkipped));
+    }
+  }
+
+  Future<void> _upload(List<_Upload> files) async {
     final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
-
-    var added = 0;
-    for (final f in picked.files) {
-      // Web 端访问 path 会抛异常，只能用内存数据
-      final path = kIsWeb ? '' : f.path;
-      if (path == null || (kIsWeb && f.bytes == null)) continue;
-      final uri = '$menu/${Uri.encodeComponent(f.name)}';
+    for (final f in files) {
       UploadManager.instance.startUpload(
         name: f.name,
-        uri: uri,
-        sourcePath: path,
+        uri: '$menu/${Uri.encodeComponent(f.name)}',
+        sourcePath: f.path,
         size: f.size,
         bytes: f.bytes,
       );
-      added++;
     }
+    final added = files.length;
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(appSnack(l10n.uploadsAdded(added)));

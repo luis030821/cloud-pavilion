@@ -9,11 +9,16 @@ import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 文件搜索页（V4 list files 支持 name 查询条件）
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  /// 打开搜索时所在的文件夹；非空且不是根目录时可限定在其中搜索
+  final String? folderUri;
+
+  const SearchPage({super.key, this.folderUri});
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -22,7 +27,28 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final TextEditingController _controller = TextEditingController();
   List<FileItemModel> _results = [];
-  final List<String> _recents = [];
+  List<String> _recents = [];
+  /// 上次搜索的错误文案；非空时显示错误而不是「无结果」
+  String? _error;
+
+  /// 类型过滤；null 表示全部
+  // 客户端过滤：服务端的 category 参数会覆盖整个查询（丢掉关键词）
+  _Filter? _filter;
+  bool _inFolder = false;
+
+  /// 搜索序号：丢弃旧请求的结果
+  int _seq = 0;
+
+  List<FileItemModel> get _visible => _filter == null
+      ? _results
+      : _results.where(_filter!.matches).toList();
+
+  bool get _canScope =>
+      widget.folderUri != null && widget.folderUri != FileApi.myRootUri;
+
+  String _uriFor(String keyword) =>
+      '${_inFolder ? widget.folderUri : FileApi.myRootUri}'
+      '?name=${Uri.encodeQueryComponent(keyword)}';
   bool _searched = false;
   bool _loading = false;
   /// 当前搜索关键词（加载更多时复用，避免用户改动输入框导致翻页错乱）
@@ -36,6 +62,26 @@ class _SearchPageState extends State<SearchPage> {
   bool get _hasMore => _nextToken.isNotEmpty;
 
   @override
+  void initState() {
+    super.initState();
+    _syncRecents();
+  }
+
+  /// 读取最近搜索（按站点 + 账号隔离）；传入 [keyword] 时一并记录
+  Future<void> _syncRecents([String? keyword]) async {
+    final key = 'search_recents|'
+        '${await SpUtils.getString('CurrentBaseUrl')}|'
+        '${await SpUtils.getString('currentUserName')}';
+    final recents = [...await SpUtils.getStringList(key)];
+    if (keyword != null && !recents.contains(keyword)) {
+      recents.insert(0, keyword);
+      if (recents.length > 5) recents.removeLast();
+      await SpUtils.setStringList(key, recents);
+    }
+    if (mounted) setState(() => _recents = recents);
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -44,29 +90,29 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _search(String keyword) async {
     final kw = keyword.trim();
     if (kw.isEmpty) return;
+    final seq = ++_seq;
+    _loadingMore = false;
     setState(() {
       _loading = true;
       _searched = true;
       _keyword = kw;
-      if (!_recents.contains(kw)) {
-        _recents.insert(0, kw);
-        if (_recents.length > 5) _recents.removeLast();
-      }
+      _error = null;
     });
-    final uri =
-        '${FileApi.myRootUri}?name=${Uri.encodeQueryComponent(kw)}';
+    _syncRecents(kw);
     try {
-      final data = await FileApi.listFiles(uri, useCache: false);
-      if (!mounted) return;
+      final data = await FileApi.listFiles(_uriFor(kw), useCache: false);
+      if (!mounted || seq != _seq) return;
       final page = FileListPage.fromData(data);
       setState(() {
         _results = page.items;
         _nextToken = page.nextToken;
         _loading = false;
       });
-    } catch (_) {
-      if (!mounted) return;
+      _fill();
+    } catch (e) {
+      if (!mounted || seq != _seq) return;
       setState(() {
+        _error = errorText(e, l10n.requestFailed);
         _results = [];
         _nextToken = '';
         _loading = false;
@@ -74,30 +120,68 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
-  /// 加载下一页搜索结果（滚动到底部时触发）
-  Future<void> _loadMore() async {
-    if (_loadingMore || !_hasMore || _keyword.isEmpty) return;
+  /// 加载下一页搜索结果（滚动到底部时触发）；返回是否成功
+  Future<bool> _loadMore() async {
+    if (_loadingMore || !_hasMore || _keyword.isEmpty) return false;
+    final seq = _seq;
     _loadingMore = true;
     try {
-      final uri =
-          '${FileApi.myRootUri}?name=${Uri.encodeQueryComponent(_keyword)}';
-      final data = await FileApi.listFiles(uri,
+      final data = await FileApi.listFiles(_uriFor(_keyword),
           nextPageToken: _nextToken, useCache: false);
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return false;
       final page =
           FileListPage.fromData(data, loadedBefore: _results.length);
       setState(() {
         _results = [..._results, ...page.items];
-        _nextToken = page.nextToken;
+        // 空页但仍有 token：防止无限续拉
+        _nextToken = page.items.isEmpty ? '' : page.nextToken;
       });
-      // 空页但仍有 token：防止无限续拉
-      if (page.items.isEmpty) setState(() => _nextToken = '');
+      return true;
     } catch (_) {
-      // 加载更多失败不打断已有结果
+      return false; // 加载更多失败不打断已有结果
     } finally {
-      _loadingMore = false;
+      if (seq == _seq) _loadingMore = false;
     }
   }
+
+  /// 过滤后结果太少、滚动不起来时自动续页
+  Future<void> _fill() async {
+    while (mounted && _filter != null && _visible.length < 20) {
+      if (!await _loadMore()) return;
+    }
+  }
+
+  Widget _buildFilters() => SizedBox(
+        height: 52,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: pagePad, vertical: 8),
+          children: [
+            if (_canScope) ...[
+              FilterChip(
+                label: Text(l10n.searchInFolder),
+                selected: _inFolder,
+                onSelected: (v) {
+                  setState(() => _inFolder = v);
+                  _search(_keyword.isEmpty ? _controller.text : _keyword);
+                },
+              ),
+              const SizedBox(width: 8),
+            ],
+            for (final f in [null, ..._Filter.values]) ...[
+              ChoiceChip(
+                label: Text(f?.label ?? l10n.filterAll),
+                selected: _filter == f,
+                onSelected: (_) {
+                  setState(() => _filter = f);
+                  _fill();
+                },
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +247,7 @@ class _SearchPageState extends State<SearchPage> {
               ],
             ),
           ),
+          _buildFilters(),
           Expanded(
             child: _buildBody(),
           ),
@@ -215,7 +300,16 @@ class _SearchPageState extends State<SearchPage> {
         ],
       );
     }
-    if (_results.isEmpty) {
+    if (_error != null) {
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: l10n.loadFailed(_error!),
+        actionLabel: l10n.retry,
+        onAction: () => _search(_keyword),
+      );
+    }
+    final visible = _visible;
+    if (visible.isEmpty && !_hasMore) {
       return EmptyState(
         icon: Icons.search_off,
         title: l10n.noSearchResults,
@@ -232,9 +326,9 @@ class _SearchPageState extends State<SearchPage> {
       padding: EdgeInsets.fromLTRB(pagePad, 6, pagePad,
           MediaQuery.of(context).padding.bottom + 16),
       // 末尾多一项：还有下一页时显示加载指示
-      itemCount: _results.length + (_hasMore ? 1 : 0),
+      itemCount: visible.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index >= _results.length) {
+        if (index >= visible.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(
@@ -246,7 +340,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           );
         }
-        final obj = _results[index];
+        final obj = visible[index];
         return FileRow(
           type: obj.type,
           name: obj.name,
@@ -265,7 +359,7 @@ class _SearchPageState extends State<SearchPage> {
               PreviewPage(
                 fileUri: obj.path,
                 fileName: obj.name,
-                siblings: _results,
+                siblings: visible,
                 initialIndex: index,
               ),
               maxWidth: double.infinity,
@@ -277,4 +371,28 @@ class _SearchPageState extends State<SearchPage> {
       ),
     );
   }
+}
+
+enum _Filter {
+  folder,
+  image,
+  video,
+  audio,
+  doc;
+
+  String get label => switch (this) {
+        folder => l10n.folder,
+        image => l10n.images,
+        video => l10n.videos,
+        audio => l10n.music,
+        doc => l10n.documents,
+      };
+
+  bool matches(FileItemModel f) => switch (this) {
+        folder => f.isDir,
+        image => FileType.isImage(f.type, f.name),
+        video => FileType.isVideo(f.type, f.name),
+        audio => FileType.isAudio(f.type, f.name),
+        doc => FileType.isDoc(f.type, f.name),
+      };
 }

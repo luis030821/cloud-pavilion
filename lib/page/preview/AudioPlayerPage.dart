@@ -63,9 +63,9 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     var count = 0;
     for (final f in items) {
       try {
-        final url = await FileApi.getDownloadUrl(f.path);
+        final url = await FileApi.getDownloadUrl(f.contentPath);
         DownloadManager.instance.startDownload(f.name, url,
-          sourceUri: f.path, entity: f.primaryEntity);
+          sourceUri: f.contentPath, entity: f.primaryEntity);
         count++;
       } catch (_) {}
     }

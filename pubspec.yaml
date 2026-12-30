@@ -69,6 +69,11 @@ dependencies:
   connectivity_plus: ^6.0.0
   # Linux 系统托盘图标
   dbus: ^0.7.14
+  desktop_drop: ^0.8.4
+  pdfrx: ^2.4.8
+  flutter_markdown_plus: ^1.2.0
+  photo_manager: ^3.13.0
+  workmanager: ^0.10.11
 dev_dependencies:
   flutter_test:
     sdk: flutter

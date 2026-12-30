@@ -1455,4 +1455,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get uploadHere => '上传到这里';
+
+  @override
+  String get filterAll => '全部';
+
+  @override
+  String get searchInFolder => '仅当前文件夹';
+
+  @override
+  String get dropToUpload => '松开以上传';
+
+  @override
+  String get dropFoldersSkipped => '暂不支持拖入文件夹';
+
+  @override
+  String get photoBackup => '照片备份';
+
+  @override
+  String get backupHint => '上传所选相册中的照片和视频，从不删除任何内容。';
+
+  @override
+  String get backupDestination => '目标文件夹';
+
+  @override
+  String get backupNow => '立即备份';
+
+  @override
+  String backupUploaded(int count) {
+    return '本次已上传 $count 个';
+  }
+
+  @override
+  String get backupPermissionHint => '请允许访问照片和视频以进行备份';
+
+  @override
+  String get addShareLink => '添加分享链接';
+
+  @override
+  String get shareLinkHint => '粘贴收到的分享链接';
+
+  @override
+  String get invalidShareLink => '不是有效的分享链接';
+
+  @override
+  String get wrongSharePassword => '分享密码错误';
+
+  @override
+  String shortcutCreated(Object name) {
+    return '已创建“$name”的快捷方式';
+  }
+
+  @override
+  String get shortcut => '快捷方式';
+
+  @override
+  String get shortcutUnsupported => '快捷方式不支持此操作';
 }

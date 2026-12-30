@@ -507,7 +507,7 @@ class _GridThumbState extends State<GridThumb> {
   }
 
   Future<void> _load() async {
-    final uri = widget.file.path;
+    final uri = widget.file.contentPath;
     final cached = _cache[uri];
     if (cached != null) {
       if (mounted && cached.isNotEmpty) setState(() => _url = cached);

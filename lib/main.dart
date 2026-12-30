@@ -2,6 +2,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/util/PhotoBackup.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/ThemeController.dart';
@@ -70,6 +71,7 @@ Future<Widget> bootstrap() async {
   DownloadManager.instance.restore();
   UploadManager.instance.restore();
   WifiOnly.watch();
+  PhotoBackup.start();
   // 恢复服务器端后台任务跟踪（压缩 / 解压，App 重启后继续提示结果）
   WorkflowTaskManager.instance.restore();
   // 电脑端：恢复同步文件夹并开始定时同步（移动端不执行）

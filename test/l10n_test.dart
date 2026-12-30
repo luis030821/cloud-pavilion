@@ -48,12 +48,16 @@ void main() {
     expect(es.fileCount(2), '2 archivos');
   });
 
-  testWidgets('跟随系统、不支持的语言回退西语、运行中切换并持久化', (t) async {
+  testWidgets('跟随系统、不支持的语言回退英语、运行中切换并持久化', (t) async {
     SharedPreferences.setMockInitialValues({});
     addTearDown(t.platformDispatcher.clearLocalesTestValue);
-    t.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    t.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     await LocaleController.load();
     await t.pumpWidget(const MyApp(isLogin: false));
+    await t.pump();
+    expect(find.text('Server address'), findsOneWidget);
+
+    t.platformDispatcher.localesTestValue = const [Locale('es', 'ES')];
     await t.pump();
     expect(find.text('Dirección del servidor'), findsOneWidget);
 

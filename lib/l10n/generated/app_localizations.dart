@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_zh.dart';
 
@@ -94,6 +95,7 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
     Locale('es'),
     Locale('zh')
   ];
@@ -2635,6 +2637,108 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Subir aquí'**
   String get uploadHere;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Todo'**
+  String get filterAll;
+
+  /// No description provided for @searchInFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo en esta carpeta'**
+  String get searchInFolder;
+
+  /// No description provided for @dropToUpload.
+  ///
+  /// In es, this message translates to:
+  /// **'Suelta para subir'**
+  String get dropToUpload;
+
+  /// No description provided for @dropFoldersSkipped.
+  ///
+  /// In es, this message translates to:
+  /// **'Las carpetas todavía no se pueden arrastrar'**
+  String get dropFoldersSkipped;
+
+  /// No description provided for @photoBackup.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo de fotos'**
+  String get photoBackup;
+
+  /// No description provided for @backupHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Sube fotos y vídeos de los álbumes elegidos. Nunca borra nada.'**
+  String get backupHint;
+
+  /// No description provided for @backupDestination.
+  ///
+  /// In es, this message translates to:
+  /// **'Carpeta de destino'**
+  String get backupDestination;
+
+  /// No description provided for @backupNow.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldar ahora'**
+  String get backupNow;
+
+  /// No description provided for @backupUploaded.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} subidos en esta ejecución'**
+  String backupUploaded(int count);
+
+  /// No description provided for @backupPermissionHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Permite el acceso a fotos y vídeos para respaldarlos'**
+  String get backupPermissionHint;
+
+  /// No description provided for @addShareLink.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir enlace compartido'**
+  String get addShareLink;
+
+  /// No description provided for @shareLinkHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Pega el enlace que te enviaron'**
+  String get shareLinkHint;
+
+  /// No description provided for @invalidShareLink.
+  ///
+  /// In es, this message translates to:
+  /// **'No es un enlace compartido válido'**
+  String get invalidShareLink;
+
+  /// No description provided for @wrongSharePassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Contraseña del enlace incorrecta'**
+  String get wrongSharePassword;
+
+  /// No description provided for @shortcutCreated.
+  ///
+  /// In es, this message translates to:
+  /// **'Acceso directo a «{name}» creado'**
+  String shortcutCreated(Object name);
+
+  /// No description provided for @shortcut.
+  ///
+  /// In es, this message translates to:
+  /// **'Acceso directo'**
+  String get shortcut;
+
+  /// No description provided for @shortcutUnsupported.
+  ///
+  /// In es, this message translates to:
+  /// **'No disponible para accesos directos'**
+  String get shortcutUnsupported;
 }
 
 class _AppLocalizationsDelegate
@@ -2648,7 +2752,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['es', 'zh'].contains(locale.languageCode);
+      <String>['en', 'es', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -2657,6 +2761,8 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
     case 'es':
       return AppLocalizationsEs();
     case 'zh':

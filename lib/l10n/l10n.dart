@@ -34,7 +34,7 @@ class LocaleController {
     if (next.localeName != messages.value.localeName) messages.value = next;
   }
 
-  /// 不支持的语言回退到 supportedLocales 的第一个（西班牙语）
+  /// 不支持的语言回退到 supportedLocales 的第一个（英语）
   static AppLocalizations _resolve() =>
       lookupAppLocalizations(basicLocaleListResolution(
         selected.isEmpty

@@ -246,6 +246,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     );
   }
 
+  /// 当前浏览的文件夹（搜索限定范围用）；不按目录浏览的页面为 null
+  String? get currentFolderUri => null;
+
   /// 快捷键 + 详情面板（文件页主体的统一外壳）
   Widget buildFileArea({required Widget child, bool active = true}) {
     return CallbackShortcuts(
@@ -268,7 +271,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
         const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
             _select(visibleItems),
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-            openPage(context, const SearchPage()),
+            openPage(context, SearchPage(folderUri: currentFolderUri)),
       },
       child: Focus(
         focusNode: pageFocus,
@@ -491,6 +494,10 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   /// 批量下载（文件直下；文件夹走 onFolderDownload，未提供时提示不支持）
   Future<void> batchDownload(List<FileItemModel> items) async {
     final files = items.where((e) => !e.isDir).toList();
+    // 快捷方式文件夹打包会得到空包，需进入后下载
+    if (rejectShortcuts(items.where((e) => e.isDir).toList())) {
+      items = files;
+    }
     final dirs = items.where((e) => e.isDir).toList();
     // 单个文件取直链失败不中断：记录失败数，继续处理其余文件，最后统一提示，
     // 避免断网/DNS 失败时抛未处理异常（Unhandled Exception）
@@ -500,9 +507,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     String? firstError;
     for (final obj in files) {
       try {
-        final url = await FileApi.getDownloadUrl(obj.path);
+        final url = await FileApi.getDownloadUrl(obj.contentPath);
         DownloadManager.instance.startDownload(obj.name, url,
-          sourceUri: obj.path, entity: obj.primaryEntity);
+          sourceUri: obj.contentPath, entity: obj.primaryEntity);
       } catch (e) {
         failed++;
         firstError ??= errorText(e, l10n.unknownError);
@@ -569,7 +576,16 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// 批量分享（配置项与单个分享一致）
+  /// 快捷方式本身没有内容：分享 / 压缩无意义，给出提示
+  bool rejectShortcuts(List<FileItemModel> items) {
+    if (!items.any((e) => e.isShortcut)) return false;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(appSnack(l10n.shortcutUnsupported));
+    return true;
+  }
+
   Future<void> batchShare(List<FileItemModel> items) async {
+    if (rejectShortcuts(items)) return;
     final share = await showShareDialog(context, l10n.fileCount(items.length));
     if (share == null) return;
     final siteUrl = await SpUtils.getString('CurrentBaseUrl');

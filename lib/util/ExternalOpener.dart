@@ -25,6 +25,7 @@ Future<Directory> _openRoot() async =>
 /// 在外部应用中保存的修改由 [uploadEdits] 传回云端
 Future<void> openExternally(FileItemModel item,
     {CancelToken? cancelToken, ProgressCallback? onProgress}) async {
+  item = item.followed;
   // 浏览器里没有本地副本：直接打开签名直链
   if (kIsWeb) {
     await launchUrl(Uri.parse(

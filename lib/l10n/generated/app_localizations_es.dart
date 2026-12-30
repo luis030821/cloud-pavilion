@@ -1610,4 +1610,62 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get uploadHere => 'Subir aquí';
+
+  @override
+  String get filterAll => 'Todo';
+
+  @override
+  String get searchInFolder => 'Solo en esta carpeta';
+
+  @override
+  String get dropToUpload => 'Suelta para subir';
+
+  @override
+  String get dropFoldersSkipped =>
+      'Las carpetas todavía no se pueden arrastrar';
+
+  @override
+  String get photoBackup => 'Respaldo de fotos';
+
+  @override
+  String get backupHint =>
+      'Sube fotos y vídeos de los álbumes elegidos. Nunca borra nada.';
+
+  @override
+  String get backupDestination => 'Carpeta de destino';
+
+  @override
+  String get backupNow => 'Respaldar ahora';
+
+  @override
+  String backupUploaded(int count) {
+    return '$count subidos en esta ejecución';
+  }
+
+  @override
+  String get backupPermissionHint =>
+      'Permite el acceso a fotos y vídeos para respaldarlos';
+
+  @override
+  String get addShareLink => 'Añadir enlace compartido';
+
+  @override
+  String get shareLinkHint => 'Pega el enlace que te enviaron';
+
+  @override
+  String get invalidShareLink => 'No es un enlace compartido válido';
+
+  @override
+  String get wrongSharePassword => 'Contraseña del enlace incorrecta';
+
+  @override
+  String shortcutCreated(Object name) {
+    return 'Acceso directo a «$name» creado';
+  }
+
+  @override
+  String get shortcut => 'Acceso directo';
+
+  @override
+  String get shortcutUnsupported => 'No disponible para accesos directos';
 }

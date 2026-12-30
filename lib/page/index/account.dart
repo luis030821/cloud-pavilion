@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloudpavilion/page/tools/PhotoBackupPage.dart';
+import 'package:cloudpavilion/util/PhotoBackup.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/UserApi.dart';
@@ -392,6 +394,15 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   label: l10n.downloadPath,
                   onTap: _showDownloadPathSheet,
                 ),
+                if (PhotoBackup.supported)
+                  SettingRow(
+                    icon: Icons.backup_outlined,
+                    iconColor: FileType.IMAGE.fg,
+                    iconBg: FileType.IMAGE.bg,
+                    label: l10n.photoBackup,
+                    onTap: () => openPage(context, const PhotoBackupPage(),
+                        maxWidth: 720),
+                  ),
                 if (WifiOnly.supported)
                   SettingRow(
                     icon: Icons.wifi,

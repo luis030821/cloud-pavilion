@@ -422,5 +422,22 @@
   "optionOn": "已开启",
   "optionOff": "已关闭",
   "uploadTo": "上传到",
-  "uploadHere": "上传到这里"
+  "uploadHere": "上传到这里",
+  "filterAll": "全部",
+  "searchInFolder": "仅当前文件夹",
+  "dropToUpload": "松开以上传",
+  "dropFoldersSkipped": "暂不支持拖入文件夹",
+  "photoBackup": "照片备份",
+  "backupHint": "上传所选相册中的照片和视频，从不删除任何内容。",
+  "backupDestination": "目标文件夹",
+  "backupNow": "立即备份",
+  "backupUploaded": "本次已上传 {count} 个",
+  "backupPermissionHint": "请允许访问照片和视频以进行备份",
+  "addShareLink": "添加分享链接",
+  "shareLinkHint": "粘贴收到的分享链接",
+  "invalidShareLink": "不是有效的分享链接",
+  "wrongSharePassword": "分享密码错误",
+  "shortcutCreated": "已创建“{name}”的快捷方式",
+  "shortcut": "快捷方式",
+  "shortcutUnsupported": "快捷方式不支持此操作"
 }

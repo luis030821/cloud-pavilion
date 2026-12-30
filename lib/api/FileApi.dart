@@ -287,10 +287,15 @@ class FileApi {
 
   /// 新建文件/文件夹（type: 'file' | 'folder'）
   static Future<void> createFile(String uri, String type,
-      {bool errOnConflict = false}) async {
+      {bool errOnConflict = false, Map<String, String>? metadata}) async {
     await DioUtil().request('/api/v4/file/create',
         method: DioMethod.post,
-        data: {'uri': uri, 'type': type, 'err_on_conflict': errOnConflict});
+        data: {
+          'uri': uri,
+          'type': type,
+          'err_on_conflict': errOnConflict,
+          if (metadata != null) 'metadata': metadata,
+        });
     invalidateListCache();
   }
 

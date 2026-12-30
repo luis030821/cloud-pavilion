@@ -93,7 +93,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
       final files = (data['files'] as List? ?? [])
           .whereType<Map<String, dynamic>>()
           .map(FileItemModel.fromJson)
-          .where((f) => f.isDir)
+          .where((f) => f.isDir && !f.isShortcut)
           .toList();
       if (!mounted) return;
       setState(() {

@@ -309,7 +309,7 @@ class AudioPlayerService extends ChangeNotifier {
     try {
       // 并行获取全部曲目的临时下载 URL（带持久化缓存，通常零额外请求），减少加载等待
       final urls = await Future.wait(playlist.map(
-          (f) => FileApi.getDownloadUrl(f.path, download: false)));
+          (f) => FileApi.getDownloadUrl(f.contentPath, download: false)));
       final sources = <AudioSource>[];
       final mediaItems = <MediaItem>[];
       for (var i = 0; i < playlist.length; i++) {
@@ -373,11 +373,13 @@ class AudioPlayerService extends ChangeNotifier {
       // 列表接口通常不带 music:* 元数据，播放时对当前曲目补拉
       if (md == null || !md.containsKey('music:title')) {
         try {
-          final info = await FileApi.getFileInfo(f.path);
+          final info = await FileApi.getFileInfo(f.contentPath);
           final raw = info['metadata'];
           if (raw is Map) {
-            md = raw
-                .map((k, v) => MapEntry(k.toString(), v.toString()));
+            md = {
+              ...?f.metadata,
+              ...raw.map((k, v) => MapEntry(k.toString(), v.toString())),
+            };
             playlist[index] = FileItemModel(
               type: f.type,
               id: f.id,
@@ -413,7 +415,7 @@ class AudioPlayerService extends ChangeNotifier {
   Future<void> _loadCover(int index) async {
     if (index != currentIndex) return;
     try {
-      final url = await FileApi.getThumbnailUrl(playlist[index].path);
+      final url = await FileApi.getThumbnailUrl(playlist[index].contentPath);
       if (index != currentIndex) return;
       if (url != currentCover) {
         currentCover = url;
@@ -440,7 +442,7 @@ class AudioPlayerService extends ChangeNotifier {
 
   Future<void> _prefetchCover(int index, FileItemModel f) async {
     try {
-      final thumb = await FileApi.getThumbnailUrl(f.path);
+      final thumb = await FileApi.getThumbnailUrl(f.contentPath);
       if (thumb == null) return;
       // 未播放的曲目：仅更新队列中的封面地址，不广播当前状态
       ReveAudioHandler.instance?.updateArtwork(index, Uri.parse(thumb));

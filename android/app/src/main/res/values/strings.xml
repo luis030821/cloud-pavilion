@@ -1,14 +1,14 @@
 <resources>
     <string name="app_name">CloudPavilion</string>
-    <string name="download_channel">Progreso de descargas</string>
-    <string name="download_title">CloudPavilion · Descargando</string>
-    <string name="download_running">Descargas en curso: %1$d</string>
-    <string name="upload_channel">Progreso de subidas</string>
-    <string name="upload_title">CloudPavilion · Subiendo</string>
-    <string name="upload_running">Subidas en curso: %1$d</string>
-    <string name="transfer_progress">Tareas: %1$d · %2$d%% · %3$s</string>
-    <string name="transfer_pause">Pausar</string>
-    <string name="transfer_cancel">Cancelar</string>
-    <string name="share_preparing">Preparando archivos…</string>
-    <string name="share_failed">No se pudieron preparar %1$d archivo(s)</string>
+    <string name="download_channel">Download progress</string>
+    <string name="download_title">CloudPavilion · Downloading</string>
+    <string name="download_running">Downloads in progress: %1$d</string>
+    <string name="upload_channel">Upload progress</string>
+    <string name="upload_title">CloudPavilion · Uploading</string>
+    <string name="upload_running">Uploads in progress: %1$d</string>
+    <string name="transfer_progress">Tasks: %1$d · %2$d%% · %3$s</string>
+    <string name="transfer_pause">Pause</string>
+    <string name="transfer_cancel">Cancel</string>
+    <string name="share_preparing">Preparing files…</string>
+    <string name="share_failed">Couldn\'t prepare %1$d file(s)</string>
 </resources>

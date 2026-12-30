@@ -15,6 +15,28 @@ class FileItemModel {
 
   bool get isDir => type == 1;
 
+  static const redirectKey = 'sys:shared_redirect';
+
+  /// 指向他人分享内容的快捷方式
+  bool get isShortcut => metadata?[redirectKey] != null;
+
+  /// 读取内容用的 URI；重命名 / 移动 / 删除仍用 [path]（快捷方式本身）
+  String get contentPath => metadata?[redirectKey] ?? path;
+
+  /// 指向目标内容的副本（进入快捷方式文件夹 / 用外部应用打开时使用）
+  FileItemModel get followed => !isShortcut
+      ? this
+      : FileItemModel(
+          type: type,
+          id: id,
+          name: name,
+          size: size,
+          path: contentPath,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          primaryEntity: primaryEntity,
+        );
+
   const FileItemModel({
     required this.type,
     required this.id,

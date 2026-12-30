@@ -3,6 +3,9 @@ import 'dart:ui' show ImageFilter;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:pdfrx/pdfrx.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/ShareApi.dart';
@@ -93,6 +96,7 @@ class _PreviewPageState extends State<PreviewPage> {
   String get _ext => _current.name.split('.').last.toLowerCase();
   bool get _isImage => _imageExts.contains(_ext);
   bool get _isVideo => _videoExts.contains(_ext);
+  bool get _isPdf => _ext == 'pdf';
   bool get _hasSiblings => _items.length > 1;
 
   /// 获取文件预览地址（带缓存）
@@ -125,7 +129,8 @@ class _PreviewPageState extends State<PreviewPage> {
   static bool _canPreview(String ext) =>
       _imageExts.contains(ext) ||
       _videoExts.contains(ext) ||
-      _textExts.contains(ext);
+      _textExts.contains(ext) ||
+      ext == 'pdf';
 
   /// 下载当前文件并交给系统默认应用打开
   Future<void> _openExternal() async {
@@ -166,7 +171,7 @@ class _PreviewPageState extends State<PreviewPage> {
     _dragValue = null;
     _videoFailed = false;
     if (!_isVideo) return;
-    _urlOf(_current.path).then((url) {
+    _urlOf(_current.contentPath).then((url) {
       if (!mounted) return;
       final c = VideoPlayerController.networkUrl(Uri.parse(url));
       _videoController = c;
@@ -198,7 +203,7 @@ class _PreviewPageState extends State<PreviewPage> {
       _editLoading = true;
     });
     try {
-      final url = await _urlOf(_current.path);
+      final url = await _urlOf(_current.contentPath);
       final r = await Dio()
           .get(url, options: Options(responseType: ResponseType.plain));
       _editController.text = r.data?.toString() ?? '';
@@ -225,9 +230,9 @@ class _PreviewPageState extends State<PreviewPage> {
   /// 下载当前文件
   Future<void> _downloadCurrent() async {
     try {
-      final url = await FileApi.getDownloadUrl(_current.path);
+      final url = await FileApi.getDownloadUrl(_current.contentPath);
       DownloadManager.instance.startDownload(_current.name, url,
-          sourceUri: _current.path, entity: _current.primaryEntity);
+          sourceUri: _current.contentPath, entity: _current.primaryEntity);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.downloadStarted(_current.name)));
@@ -596,6 +601,9 @@ class _PreviewPageState extends State<PreviewPage> {
       child = _buildVideoPage(item);
     } else if (_textExts.contains(ext)) {
       child = _buildTextViewer(item);
+    } else if (ext == 'pdf') {
+      // PDF 自带缩放与点击手势，不包沉浸切换
+      return _buildPdfPage(item);
     } else {
       child = _buildExternalPage(item);
     }
@@ -642,12 +650,38 @@ class _PreviewPageState extends State<PreviewPage> {
     );
   }
 
+  Widget _buildPdfPage(FileItemModel item) {
+    final padding = MediaQuery.of(context).padding;
+    return Padding(
+      // 让出顶栏与底部操作栏
+      padding: EdgeInsets.only(
+          top: padding.top + kToolbarHeight, bottom: padding.bottom + 62),
+      child: FutureBuilder<String>(
+        future: _urlOf(item.contentPath),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _buildExternalPage(item);
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return PdfViewer.uri(
+            Uri.parse(snapshot.data!),
+            params: PdfViewerParams(
+              backgroundColor: AppColors.bg,
+              errorBannerBuilder: (_, __, ___, ____) =>
+                  _buildExternalPage(item),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildImagePage(FileItemModel item) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _setImmersive(!_immersive),
       child: FutureBuilder<String>(
-        future: _urlOf(item.path),
+        future: _urlOf(item.contentPath),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -807,7 +841,7 @@ class _PreviewPageState extends State<PreviewPage> {
 
   Widget _buildTextViewer(FileItemModel item) {
     return FutureBuilder<String>(
-      future: _urlOf(item.path).then((url) => Dio()
+      future: _urlOf(item.contentPath).then((url) => Dio()
           .get(url, options: Options(responseType: ResponseType.plain))
           .then((r) => r.data?.toString() ?? '')),
       builder: (context, snapshot) {
@@ -823,17 +857,44 @@ class _PreviewPageState extends State<PreviewPage> {
           child: SingleChildScrollView(
           // 上下加大留白，避免文字贴边 / 底部大段空白
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 48),
-          child: SelectableText(
-            snapshot.data!,
-            style: TextStyle(
-              color: AppColors.ink,
-              fontSize: _fontSize,
-              height: _lineHeight,
-            ),
-          ),
+          child: item.name.toLowerCase().endsWith('.md')
+              ? _buildMarkdown(snapshot.data!)
+              : SelectableText(
+                  snapshot.data!,
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: _fontSize,
+                    height: _lineHeight,
+                  ),
+                ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildMarkdown(String data) {
+    // 文档内容不可信：链接与图片只放行 http(s)
+    bool web(Uri? u) => u != null && (u.scheme == 'http' || u.scheme == 'https');
+    final base = Theme.of(context);
+    return MarkdownBody(
+      data: data,
+      selectable: true,
+      styleSheet: MarkdownStyleSheet.fromTheme(base.copyWith(
+        textTheme: base.textTheme.apply(
+            bodyColor: AppColors.ink, displayColor: AppColors.ink),
+      )).copyWith(
+        p: TextStyle(
+            color: AppColors.ink, fontSize: _fontSize, height: _lineHeight),
+      ),
+      onTapLink: (_, href, __) {
+        final uri = Uri.tryParse(href ?? '');
+        if (web(uri)) launchUrl(uri!, mode: LaunchMode.externalApplication);
+      },
+      imageBuilder: (uri, _, alt) => web(uri)
+          ? Image.network('$uri',
+              errorBuilder: (_, __, ___) => Text(alt ?? ''))
+          : Text(alt ?? ''),
     );
   }
 
@@ -925,28 +986,37 @@ class _PreviewPageState extends State<PreviewPage> {
     } else {
       final items = <Widget>[
         if (_textExts.contains(_ext)) ...[
-          _PreviewAction(
-            icon: Icons.edit_outlined,
-            label: l10n.edit,
-            onTap: _startEdit,
-          ),
+          // 写入快捷方式会覆盖它本身
+          if (!_current.isShortcut)
+            _PreviewAction(
+              icon: Icons.edit_outlined,
+              label: l10n.edit,
+              onTap: _startEdit,
+            ),
           _PreviewAction(
             icon: Icons.format_size,
             label: l10n.fontSize,
             onTap: _showReaderSettings,
           ),
         ],
+        if (_isPdf)
+          _PreviewAction(
+            icon: Icons.open_in_new,
+            label: l10n.open,
+            onTap: _openExternal,
+          ),
         _PreviewAction(
           icon: Icons.download_outlined,
           label: l10n.download,
           onTap: _downloadCurrent,
         ),
         if (_isImage || _isVideo) ...[
-          _PreviewAction(
-            icon: Icons.share_outlined,
-            label: l10n.share,
-            onTap: _shareCurrent,
-          ),
+          if (!_current.isShortcut)
+            _PreviewAction(
+              icon: Icons.share_outlined,
+              label: l10n.share,
+              onTap: _shareCurrent,
+            ),
           _PreviewAction(
             icon: Icons.delete_outline,
             label: l10n.delete,
