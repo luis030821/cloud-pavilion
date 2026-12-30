@@ -10,7 +10,10 @@ Future<bool> addShareLink(BuildContext context, String folderUri) async {
   final messenger = ScaffoldMessenger.of(context);
   void show(String text) => messenger.showSnackBar(appSnack(text));
 
-  final input = await showInputDialog(l10n.addShareLink, l10n.shareLinkHint);
+  final input = await showAppInput(
+      context: context,
+      title: l10n.addShareLink,
+      label: l10n.shareLinkHint);
   if (input == null || input.trim().isEmpty) return false;
   final link = ShareApi.parseLink(input);
   if (link == null) {
@@ -21,9 +24,12 @@ Future<bool> addShareLink(BuildContext context, String folderUri) async {
   try {
     var info = await ShareApi.getShareInfo(link.id, password: password);
     if (info['unlocked'] == false) {
-      final typed = await showInputDialog(
-          l10n.accessPassword, l10n.accessPassword,
-          initial: password ?? '');
+      if (!context.mounted) return false;
+      final typed = await showAppInput(
+          context: context,
+          title: l10n.accessPassword,
+          label: l10n.accessPassword,
+          initial: password);
       if (typed == null || typed.isEmpty) return false;
       password = typed.trim();
       info = await ShareApi.getShareInfo(link.id, password: password);
