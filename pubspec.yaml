@@ -65,6 +65,8 @@ dependencies:
   url_launcher: ^6.0.10
   # 读取当前应用版本号（更新检查用）
   package_info_plus: ^8.0.2
+  # 更新包 sha256 校验
+  crypto: ^3.0.3
   # 网络类型监听（WiFi / 移动数据，用于省流策略）
   connectivity_plus: ^6.0.0
   # Linux 系统托盘图标

@@ -439,5 +439,9 @@
   "wrongSharePassword": "Wrong link password",
   "shortcutCreated": "Shortcut to “{name}” created",
   "shortcut": "Shortcut",
-  "shortcutUnsupported": "Not available for shortcuts"
+  "shortcutUnsupported": "Not available for shortcuts",
+  "autoUpdate": "Automatic updates",
+  "restartNow": "Restart now",
+  "updateOnClose": "The update will be installed when you close the app",
+  "updateFailed": "Couldn't update; download it manually"
 }

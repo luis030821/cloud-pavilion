@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/util/Updater.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
@@ -34,12 +37,22 @@ class UpdateChecker {
     receiveTimeout: const Duration(seconds: 10),
   ));
 
+  /// 已安排在退出时安装的更新，避免重复下载
+  static bool _installOnExit = false;
+
   /// 检查更新。
   /// [manual] 手动检查（设置页）：忽略冷却，无更新/失败时 toast 提示；
   /// [context] 用于弹窗与 toast，为 null 时仅静默检查。
   static Future<void> check({bool manual = false, BuildContext? context}) async {
     // Web is updated by redeploying the server, so there is nothing to prompt.
     if (kIsWeb && !manual) return;
+    if (_installOnExit) {
+      if (manual && context != null && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.updateOnClose));
+      }
+      return;
+    }
     // 自动检查：冷却期内直接跳过，避免一天多次打扰
     if (!manual) {
       final last = await SpUtils.getInt(_lastPromptKey);
@@ -61,7 +74,20 @@ class UpdateChecker {
         SpUtils.setInt(
             _lastPromptKey, DateTime.now().millisecondsSinceEpoch);
         if (context == null || !context.mounted) return;
-        await _showUpdateDialog(context, data, tag, current);
+        final asset = Updater.supported
+            ? Updater.asset(data, windows: Platform.isWindows)
+            : null;
+        Directory? staged;
+        // 自动更新：后台下载好再提示；选「稍后」则在退出应用时安装
+        if (asset != null && await SpUtils.getBool(Updater.autoKey)) {
+          staged = await Updater.download(_dio, asset);
+          if (!context.mounted) {
+            await _install(staged, restart: false);
+            return;
+          }
+        }
+        if (!context.mounted) return;
+        await _showUpdateDialog(context, data, tag, current, asset, staged);
       } else if (manual && context != null && context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(appSnack(l10n.alreadyLatestVersion(current)));
@@ -73,6 +99,13 @@ class UpdateChecker {
             .showSnackBar(appSnack(l10n.checkUpdatesFailed));
       }
     }
+  }
+
+  static Future<void> _install(Directory staged,
+      {required bool restart}) async {
+    await Updater.installAfterExit(staged, relaunch: restart);
+    _installOnExit = true;
+    if (restart) exit(0);
   }
 
   /// tag（如 v1.1.0）是否比当前版本（如 1.0.0）新
@@ -117,12 +150,18 @@ class UpdateChecker {
 
   /// 更新提示弹窗（居中弹窗，与全局弹窗风格统一）
   static Future<void> _showUpdateDialog(
-      BuildContext context, Map data, String tag, String current) async {
+      BuildContext context,
+      Map data,
+      String tag,
+      String current,
+      ({String url, String sha256})? asset,
+      Directory? staged) async {
     final body = (data['body']?.toString() ?? '').trim();
     final apkUrl = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? _apkUrl(data)
         : null;
     final target = apkUrl ?? _releasesPage;
+    int? percent; // 非 null 表示正在下载
 
     await showDialog<void>(
       context: context,
@@ -197,7 +236,8 @@ class UpdateChecker {
                 ),
               ],
               const SizedBox(height: 18),
-              Row(
+              StatefulBuilder(
+                builder: (_, setState) => Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
@@ -217,20 +257,55 @@ class UpdateChecker {
                         backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        launchUrl(Uri.parse(target),
-                            mode: LaunchMode.externalApplication);
-                      },
-                      child: Text(l10n.updateNow),
+                      onPressed: percent != null
+                          ? null
+                          : () async {
+                              if (asset == null) {
+                                Navigator.pop(ctx);
+                                launchUrl(Uri.parse(target),
+                                    mode: LaunchMode.externalApplication);
+                                return;
+                              }
+                              try {
+                                if (staged == null) {
+                                  setState(() => percent = 0);
+                                  staged = await Updater.download(_dio, asset,
+                                      onProgress: (done, total) {
+                                    if (ctx.mounted && total > 0) {
+                                      setState(() =>
+                                          percent = done * 100 ~/ total);
+                                    }
+                                  });
+                                }
+                                // 下载期间关掉了弹窗：视为取消
+                                if (!ctx.mounted) return;
+                                await _install(staged!, restart: true);
+                              } catch (_) {
+                                if (!ctx.mounted) return;
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    appSnack(l10n.updateFailed));
+                                launchUrl(Uri.parse(_releasesPage),
+                                    mode: LaunchMode.externalApplication);
+                              }
+                            },
+                      child: Text(percent != null
+                          ? '$percent%'
+                          : staged != null
+                              ? l10n.restartNow
+                              : l10n.updateNow),
                     ),
                   ),
                 ],
+              ),
               ),
             ],
           ),
         ),
       ),
     );
+    if (staged != null && !_installOnExit) {
+      await _install(staged!, restart: false);
+    }
   }
 }

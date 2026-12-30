@@ -1510,4 +1510,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shortcutUnsupported => '快捷方式不支持此操作';
+
+  @override
+  String get autoUpdate => '自动更新';
+
+  @override
+  String get restartNow => '立即重启';
+
+  @override
+  String get updateOnClose => '更新将在退出应用后安装';
+
+  @override
+  String get updateFailed => '更新失败，请手动下载';
 }

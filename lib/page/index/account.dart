@@ -25,6 +25,7 @@ import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
 import 'package:cloudpavilion/util/UpdateChecker.dart';
+import 'package:cloudpavilion/util/Updater.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/util/WifiOnly.dart';
 import 'package:intl/intl.dart';
@@ -99,6 +100,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
   }
 
   bool _wifiOnly = false;
+  bool _autoUpdate = false;
 
   Future<void> _toggleWifiOnly() async {
     final value = !_wifiOnly;
@@ -111,6 +113,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
   Future<void> _loadDownloadMode() async {
     final mode = await SpUtils.getString('downloadDirMode', 'system');
     final wifiOnly = await SpUtils.getBool(WifiOnly.key);
+    _autoUpdate = await SpUtils.getBool(Updater.autoKey);
     if (mounted) setState(() => _wifiOnly = wifiOnly);
     if (mounted && mode != _downloadMode) {
       setState(() => _downloadMode = mode);
@@ -420,6 +423,18 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   onTap: () =>
                       UpdateChecker.check(manual: true, context: context),
                 ),
+                if (Updater.supported)
+                  SettingRow(
+                    icon: Icons.autorenew,
+                    iconColor: AppColors.primary,
+                    iconBg: AppColors.primarySoft,
+                    label: l10n.autoUpdate,
+                    value: _autoUpdate ? l10n.optionOn : l10n.optionOff,
+                    onTap: () {
+                      setState(() => _autoUpdate = !_autoUpdate);
+                      SpUtils.setBool(Updater.autoKey, _autoUpdate);
+                    },
+                  ),
                 SettingRow(
                   icon: Icons.cleaning_services_outlined,
                   iconColor: FileType.DOC.fg,

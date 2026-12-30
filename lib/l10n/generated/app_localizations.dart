@@ -2739,6 +2739,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No disponible para accesos directos'**
   String get shortcutUnsupported;
+
+  /// No description provided for @autoUpdate.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualización automática'**
+  String get autoUpdate;
+
+  /// No description provided for @restartNow.
+  ///
+  /// In es, this message translates to:
+  /// **'Reiniciar ahora'**
+  String get restartNow;
+
+  /// No description provided for @updateOnClose.
+  ///
+  /// In es, this message translates to:
+  /// **'La actualización se instalará al cerrar la app'**
+  String get updateOnClose;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo actualizar; descárgala manualmente'**
+  String get updateFailed;
 }
 
 class _AppLocalizationsDelegate

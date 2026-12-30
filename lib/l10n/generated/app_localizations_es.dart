@@ -1668,4 +1668,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get shortcutUnsupported => 'No disponible para accesos directos';
+
+  @override
+  String get autoUpdate => 'Actualización automática';
+
+  @override
+  String get restartNow => 'Reiniciar ahora';
+
+  @override
+  String get updateOnClose => 'La actualización se instalará al cerrar la app';
+
+  @override
+  String get updateFailed => 'No se pudo actualizar; descárgala manualmente';
 }
