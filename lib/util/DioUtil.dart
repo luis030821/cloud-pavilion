@@ -32,7 +32,7 @@ class DioUtil {
   static DioUtil? get instance => _instance ?? DioUtil._internal();
 
   /// 连接超时时间
-  static const Duration connectTimeout = Duration(milliseconds: 3 * 1000);
+  static const Duration connectTimeout = Duration(seconds: 15);
 
   /// 响应超时时间
   static const Duration receiveTimeout = Duration(milliseconds: 60 * 1000);
@@ -324,7 +324,7 @@ class DioUtil {
       final biz = BusinessException.fromBody(body, checkCode: checkCode);
       if (biz != null) throw biz;
       return body;
-    } on DioException catch (e) {
+    } on DioException {
       rethrow;
     }
   }

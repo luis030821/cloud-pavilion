@@ -194,7 +194,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
       ),
       actions: [
         IconTile(
-          icon: Icons.checklist_rounded,
+          icon: Icons.checklist_rounded, tooltip: l10n.selectSongs,
           onTap: _svc.playlist.isEmpty
               ? null
               : () => setState(() => _managing = true),

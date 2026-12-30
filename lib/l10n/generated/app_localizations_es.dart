@@ -1680,4 +1680,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updateFailed => 'No se pudo actualizar; descárgala manualmente';
+
+  @override
+  String get addAccount => 'Añadir cuenta';
+
+  @override
+  String get transferSettings => 'Ajustes de transferencia';
+
+  @override
+  String get selectSongs => 'Seleccionar canciones';
 }

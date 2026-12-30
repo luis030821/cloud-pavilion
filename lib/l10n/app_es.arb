@@ -1100,5 +1100,8 @@
   "autoUpdate": "Actualización automática",
   "restartNow": "Reiniciar ahora",
   "updateOnClose": "La actualización se instalará al cerrar la app",
-  "updateFailed": "No se pudo actualizar; descárgala manualmente"
+  "updateFailed": "No se pudo actualizar; descárgala manualmente",
+  "addAccount": "Añadir cuenta",
+  "transferSettings": "Ajustes de transferencia",
+  "selectSongs": "Seleccionar canciones"
 }

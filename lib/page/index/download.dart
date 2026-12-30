@@ -36,8 +36,8 @@ class _DownloadState extends State<Download>
   /// 下拉刷新：重新触发下载 / 上传列表重建
   /// （本地任务实时更新，无需网络请求，仅重绘 UI）
   Future<void> _refresh() async {
-    DownloadManager.instance.notifyListeners();
-    UploadManager.instance.notifyListeners();
+    DownloadManager.instance.refresh();
+    UploadManager.instance.refresh();
   }
 
   /// 弹出「并行上传数量」设置弹窗（参考网页版的并发设置，1~20）
@@ -132,12 +132,12 @@ class _DownloadState extends State<Download>
               actions: [
                 // 并行上传数量设置（像网页版一样可自定义并发）
                 IconTile(
-                  icon: Icons.speed_outlined,
+                  icon: Icons.speed_outlined, tooltip: l10n.transferSettings,
                   onTap: _showConcurrencySheet,
                 ),
                 // 离线下载：服务器后台下载链接到云盘（任务列表页）
                 IconTile(
-                  icon: Icons.cloud_download_outlined,
+                  icon: Icons.cloud_download_outlined, tooltip: l10n.remoteDownload,
                   onTap: () => openPage(context, const OfflineDownloadPage(), maxWidth: 900),
                 ),
               ],

@@ -1669,4 +1669,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateFailed => 'Couldn\'t update; download it manually';
+
+  @override
+  String get addAccount => 'Add account';
+
+  @override
+  String get transferSettings => 'Transfer settings';
+
+  @override
+  String get selectSongs => 'Select songs';
 }

@@ -1522,4 +1522,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateFailed => '更新失败，请手动下载';
+
+  @override
+  String get addAccount => '添加账号';
+
+  @override
+  String get transferSettings => '传输设置';
+
+  @override
+  String get selectSongs => '选择歌曲';
 }

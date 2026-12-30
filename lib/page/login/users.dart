@@ -57,7 +57,7 @@ class _UsersState extends State<Users> {
               ),
               actions: [
                 IconTile(
-                  icon: Icons.add,
+                  icon: Icons.add, tooltip: l10n.addAccount,
                   onTap: () => Navigator.push(
                     context,
                     SlideUpPageRoute(const Login(showBack: true)),

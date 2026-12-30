@@ -153,13 +153,13 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                   title: l10n.myAccount,
                   actions: [
                     IconTile(
-                      icon: Icons.switch_account_outlined,
+                      icon: Icons.switch_account_outlined, tooltip: l10n.manageAccounts,
                       onTap: () =>
                           Navigator.of(context, rootNavigator: true)
                               .push(SlideUpPageRoute(Users())),
                     ),
                     IconTile(
-                      icon: Icons.logout,
+                      icon: Icons.logout, tooltip: l10n.logOut,
                       onTap: _confirmLogout,
                     ),
                   ],

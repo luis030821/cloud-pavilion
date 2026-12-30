@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,5 +44,24 @@ void main() {
     expect([paused, failed, partial].map((f) => f.existsSync()),
         everyElement(isTrue));
     expect([done, orphan].map((f) => f.existsSync()), everyElement(isFalse));
+  }, skip: !Platform.isLinux);
+
+  test('超限淘汰只删最旧文件，较新的缓存图片保留', () async {
+    final tmp = await Directory.systemTemp.createTemp('evict_test');
+    addTearDown(() => tmp.delete(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => tmp.path);
+    SharedPreferences.setMockInitialValues({});
+    final bytes = Uint8List(10);
+    final old = await DefaultCacheManager().putFile('http://s/old', bytes);
+    final recent = await DefaultCacheManager().putFile('http://s/new', bytes);
+    await old.setLastModified(DateTime(2000));
+
+    await AppCache.evictIfOverflow(limitBytes: 10);
+
+    expect(old.existsSync(), isFalse);
+    expect(recent.existsSync(), isTrue);
   }, skip: !Platform.isLinux);
 }
