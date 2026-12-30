@@ -71,5 +71,7 @@ void main() {
 
     expect(adapter.downloads, 1);
     expect(find.text(l10n.updateNow), findsOneWidget);
+    // 标签自带的 v 不与文案里的 v 重复
+    expect(find.text(l10n.newVersionFound('9.0.0')), findsOneWidget);
   }, skip: !(Platform.isLinux || Platform.isWindows));
 }

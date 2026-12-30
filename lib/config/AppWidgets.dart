@@ -195,7 +195,10 @@ class IconTile extends StatelessWidget {
       ),
       ),
     );
-    return label == null ? button : Tooltip(message: label, child: button);
+    return Semantics(
+      button: onTap != null,
+      child: label == null ? button : Tooltip(message: label, child: button),
+    );
   }
 }
 
