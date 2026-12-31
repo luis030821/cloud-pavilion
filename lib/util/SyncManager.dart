@@ -62,6 +62,7 @@ class SyncManager extends ChangeNotifier {
 
   static const _metaDir = '.cloudpavilion';
   static const _interval = Duration(minutes: 1);
+  static const _trashLife = Duration(days: 30);
 
   final List<SyncFolder> folders = [];
   final Dio _dio = Dio(BaseOptions(
@@ -184,6 +185,7 @@ class SyncManager extends ChangeNotifier {
       await _ensureActive(f, account);
       f.error = await _SyncPass(this, f, account).run();
       f.lastSync = DateTime.now();
+      if (f.error == null) await _purgeTrash(f);
     } on _SyncAborted {
       // 账号已切换或文件夹已移除：静默结束
     } catch (e) {
@@ -195,6 +197,28 @@ class SyncManager extends ChangeNotifier {
   }
 
   void _progress() => notifyListeners();
+
+  /// 清理超过保留期的回收目录。只动名称是毫秒时间戳的子目录（其它一概不碰），
+  /// 清理失败不算同步失败
+  Future<void> _purgeTrash(SyncFolder f) async {
+    final cutoff = DateTime.now().subtract(_trashLife).millisecondsSinceEpoch;
+    try {
+      final trash = Directory(_join(f.localPath, '$_metaDir/trash'));
+      await for (final e in trash.list(followLinks: false)) {
+        final name = e.path.split(Platform.pathSeparator).last;
+        if (e is! Directory ||
+            !RegExp(r'^\d{13}$').hasMatch(name) ||
+            int.parse(name) >= cutoff) {
+          continue;
+        }
+        try {
+          await e.delete(recursive: true);
+        } on FileSystemException catch (_) {}
+      }
+    } on FileSystemException catch (_) {
+      // 从未删除过文件时回收目录不存在
+    }
+  }
 
   // ---------- 快照 ----------
 
