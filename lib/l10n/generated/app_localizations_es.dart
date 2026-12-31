@@ -616,12 +616,43 @@ class AppLocalizationsEs extends AppLocalizations {
   String get resume => 'Reanudar';
 
   @override
+  String nameConflictMessage(String name) {
+    return '«$name» ya existe. Al reemplazar se sube una versión nueva; la anterior se conserva si el historial de versiones está activado.';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '«$name» ya existe como carpeta o acceso directo, así que no se puede reemplazar.';
+  }
+
+  @override
+  String get replaceFile => 'Reemplazar';
+
+  @override
+  String get keepBoth => 'Conservar ambos';
+
+  @override
+  String get skipFile => 'Omitir';
+
+  @override
+  String applyToAll(int count) {
+    return 'Aplicar a los $count conflictos';
+  }
+
+  @override
+  String get uploadNameConflict =>
+      'El nombre está ocupado o el archivo cambió en el servidor. Reanuda para elegir qué hacer';
+
+  @override
   String get uploadCompleted => 'Subida completada';
 
   @override
   String uploadFailed(Object error) {
     return 'Error al subir: $error';
   }
+
+  @override
+  String get pausedRestart => 'En pausa: al reanudar empieza de nuevo';
 
   @override
   String pausedProgress(Object done, Object total) {
@@ -654,6 +685,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get uploadFiles => 'Subir archivos';
+
+  @override
+  String get uploadFolder => 'Subir carpeta';
+
+  @override
+  String unreadableSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos no se pudieron leer y se omitieron',
+      one: '1 elemento no se pudo leer y se omitió',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get quickActions => 'Acciones rápidas';
@@ -740,6 +785,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String zipDownloadFailed(Object error) {
     return 'No se pudo descargar el ZIP: $error';
   }
+
+  @override
+  String get archiveIncomplete => 'El servidor no entregó un ZIP completo';
 
   @override
   String get compressTo => 'Comprimir en';

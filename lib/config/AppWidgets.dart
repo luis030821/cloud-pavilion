@@ -89,15 +89,12 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
-        bottom: 12,
+        top: MediaQuery.of(context).padding.top + 8,
+        bottom: 8,
       ),
       child: Row(
         children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: 10),
-          ],
+          if (leading != null) leading!,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,11 +122,7 @@ class PageHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (actions != null)
-            ...actions!.map((e) => Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: e,
-                )),
+          ...?actions,
         ],
       ),
     );
@@ -170,9 +163,15 @@ class IconTile extends StatelessWidget {
           _ => null,
         };
     final button = GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: MouseRegion(
         cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        // 触控区至少 48×48，外观仍为 40
+        child: Container(
+        width: 48,
+        height: 48,
+        alignment: compact ? Alignment.centerLeft : Alignment.center,
         child: Container(
         width: compact ? 32 : 40,
         height: 40,
@@ -193,6 +192,7 @@ class IconTile extends StatelessWidget {
             : null,
         child: child ??
             Icon(icon, size: compact ? 20 : 22, color: AppColors.ink),
+      ),
       ),
       ),
     );
@@ -838,7 +838,7 @@ class GhostButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 38,
+      height: 48,
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 16, color: AppColors.ink2),
@@ -1465,21 +1465,28 @@ class SortChip extends StatelessWidget {
           ),
         );
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.swap_vert, size: 14, color: AppColors.ink2),
-            const SizedBox(width: 4),
-            Text(_label,
-                style: TextStyle(fontSize: 12, color: AppColors.ink2)),
-          ],
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert, size: 14, color: AppColors.ink2),
+                const SizedBox(width: 4),
+                Text(_label,
+                    style: TextStyle(fontSize: 12, color: AppColors.ink2)),
+              ],
+            ),
+          ),
         ),
       ),
     );

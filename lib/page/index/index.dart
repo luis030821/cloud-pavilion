@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart' hide FileType;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/WorkflowApi.dart';
@@ -25,6 +24,7 @@ import 'package:cloudpavilion/page/tools/AddShareLink.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/page/tools/SyncFoldersPage.dart';
+import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import '../../util/AudioPlayerService.dart';
 import '../../util/DownloadManager.dart';
 import '../../util/ErrorText.dart';
@@ -37,8 +37,6 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 /// 存储主页（列表 / 网格 / 多选）
 /// 存储页视图：列表 / 网格 / 画廊（画廊为纯缩略图墙，全局共用）
 enum _View { list, grid, gallery }
-
-typedef _Upload = ({String name, String path, int size, Uint8List? bytes});
 
 class Index extends StatefulWidget {
   /// 多选状态变化回调（用于隐藏底部主导航栏）
@@ -451,7 +449,7 @@ class _IndexState extends State<Index>
     // 顶部两行布局：上行返回箭头 + 右侧功能图标；下行独立面包屑
     return Padding(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
+        top: MediaQuery.of(context).padding.top + 8,
         bottom: 8,
       ),
       child: Column(
@@ -478,9 +476,7 @@ class _IndexState extends State<Index>
                 ),
               const Spacer(),
               if (widget.computer && SyncManager.supported)
-                _headerAction(
-                  IconTile(icon: Icons.sync, tooltip: l10n.syncFolders, onTap: _openSyncFolders),
-                ),
+                IconTile(icon: Icons.sync, tooltip: l10n.syncFolders, onTap: _openSyncFolders),
               // 音乐悬浮入口：仅后台播放时显示，节省顶部空间
               ListenableBuilder(
                 listenable: AudioPlayerService.instance,
@@ -488,47 +484,37 @@ class _IndexState extends State<Index>
                   if (!AudioPlayerService.instance.isActive) {
                     return const SizedBox.shrink();
                   }
-                  return _headerAction(
-                    IconTile(
-                      icon: Icons.music_note, tooltip: l10n.musicPlayback,
-                      onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
-                      child: Icon(Icons.music_note,
-                          size: 22, color: AppColors.primary),
-                    ),
+                  return IconTile(
+                    icon: Icons.music_note, tooltip: l10n.musicPlayback,
+                    onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
+                    child: Icon(Icons.music_note,
+                        size: 22, color: AppColors.primary),
                   );
                 },
               ),
-              _headerAction(
-                IconTile(
-                  icon: Icons.search,
-                  onTap: () => openPage(context, SearchPage(folderUri: currentFolderUri)),
-                ),
+              IconTile(
+                icon: Icons.search,
+                onTap: () => openPage(context, SearchPage(folderUri: currentFolderUri)),
               ),
               if (!widget.computer)
-                _headerAction(
-                  IconTile(
-                    icon: Icons.import_export,
-                    tooltip: l10n.tabTransfers,
-                    onTap: _openTransfers,
-                  ),
+                IconTile(
+                  icon: Icons.import_export,
+                  tooltip: l10n.tabTransfers,
+                  onTap: _openTransfers,
                 ),
               // 视图切换：三态循环（列表→网格→画廊）
-              _headerAction(
-                IconTile(
-                  icon: _viewIcon, tooltip: l10n.changeView,
-                  onTap: _cycleView,
-                ),
+              IconTile(
+                icon: _viewIcon, tooltip: l10n.changeView,
+                onTap: _cycleView,
               ),
               // 回收站入口（原三点菜单功能已分散到排序胶囊 / 悬浮按钮）
-              _headerAction(
-                IconTile(
-                  icon: Icons.delete_outline, tooltip: l10n.trash,
-                  onTap: () => openPage(context, const TrashPage()),
-                ),
+              IconTile(
+                icon: Icons.delete_outline, tooltip: l10n.trash,
+                onTap: () => openPage(context, const TrashPage()),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           // 面包屑独立成行，单行可横向滑动查看完整路径
           _buildBreadcrumb(),
         ],
@@ -633,6 +619,13 @@ class _IndexState extends State<Index>
           onTap: onUpload,
           danger: false
         ),
+        if (isDesktopOS && !kIsWeb)
+          (
+            icon: Icons.drive_folder_upload_outlined,
+            label: l10n.uploadFolder,
+            onTap: onUploadFolder,
+            danger: false
+          ),
         (
           icon: Icons.create_new_folder_outlined,
           label: l10n.newFolder,
@@ -664,11 +657,6 @@ class _IndexState extends State<Index>
     final current = currentFolderUri;
     final folder = current.startsWith(FileApi.myRootUri) ? current : _rootUri;
     if (await addShareLink(context, folder) && mounted) _refresh();
-  }
-
-  /// 头部操作项（与 PageHeader 一致的行间距）
-  Widget _headerAction(Widget child) {
-    return Padding(padding: const EdgeInsets.only(left: 6), child: child);
   }
 
   /// 悬浮按钮快捷菜单
@@ -1377,11 +1365,26 @@ class _IndexState extends State<Index>
     return '${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
   }
 
-  /// 文件夹打包下载：服务器压缩为 zip → 任务完成后自动下载
+  /// 文件夹打包下载：服务端流式压缩；无权限时改为生成 zip 文件后下载
   Future<void> _downloadFolder(FileItemModel obj) async {
     final confirmed = await showConfirmDialog(
         l10n.downloadAsZip, l10n.downloadAsZipConfirm(obj.name));
     if (confirmed != true) return;
+    try {
+      // 优先流式下载；账号无此权限时才在网盘中生成压缩包
+      if (await DownloadManager.instance
+          .startArchiveDownload('${obj.name}.zip', obj.path)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.downloadStartedZip(obj.name)));
+        return;
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(
+          l10n.zipDownloadFailed(errorText(e, l10n.networkError))));
+      return;
+    }
     final dir = await SpUtils.getString(menuKey);
     if (dir.isEmpty) return;
     final zipUri = '$dir/${Uri.encodeComponent('${obj.name}.zip')}';
@@ -1479,9 +1482,16 @@ class _IndexState extends State<Index>
             name: f.name,
             path: kIsWeb ? '' : f.path!,
             size: f.size,
-            bytes: f.bytes
+            bytes: f.bytes,
+            dir: ''
           ),
     ]);
+  }
+
+  /// 选择一个本地文件夹整体上传（桌面端）
+  void onUploadFolder() async {
+    final path = await FilePicker.platform.getDirectoryPath();
+    if (path != null) await _upload(const [], folders: [path]);
   }
 
   /// 拖入窗口的文件上传到当前目录
@@ -1489,38 +1499,67 @@ class _IndexState extends State<Index>
     setState(() => _dragging = false);
     // 上层有页面 / 弹窗时不接收
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final files = <_Upload>[];
+    final files = <UploadFile>[];
+    final folders = <String>[];
     for (final f in details.files) {
-      if (f is DropItemDirectory) continue;
+      if (f is DropItemDirectory) {
+        folders.add(f.path);
+        continue;
+      }
       final bytes = kIsWeb ? await f.readAsBytes() : null;
       files.add((
         name: f.name,
         path: kIsWeb ? '' : f.path,
         size: bytes?.length ?? await f.length(),
-        bytes: bytes
+        bytes: bytes,
+        dir: ''
       ));
     }
-    if (files.isNotEmpty) await _upload(files);
-    if (mounted && details.files.any((f) => f is DropItemDirectory)) {
+    // Web 端无法遍历拖入的文件夹
+    await _upload(files, folders: kIsWeb ? const [] : folders);
+    if (kIsWeb && mounted && folders.isNotEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.dropFoldersSkipped));
     }
   }
 
-  Future<void> _upload(List<_Upload> files) async {
+  Future<void> _upload(List<UploadFile> files,
+      {List<String> folders = const []}) async {
+    if (files.isEmpty && folders.isEmpty) return;
     final menu = await SpUtils.getString(menuKey);
     if (menu.isEmpty) return;
-    for (final f in files) {
+    if (folders.isNotEmpty) {
+      final tree = await prepareFolders(menu, folders);
+      files = [...files, ...tree.files];
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        if (tree.error != null) {
+          messenger.showSnackBar(appSnack(l10n.createFolderFailed(
+              errorText(tree.error!, l10n.unknownError))));
+        }
+        if (tree.unreadable > 0) {
+          messenger.showSnackBar(
+              appSnack(l10n.unreadableSkipped(tree.unreadable)));
+        }
+        // 空文件夹没有上传任务来触发刷新
+        _refresh();
+      }
+    }
+    if (!mounted) return;
+    final planned = await planUploads(menu, files,
+        conflictDialog(context, applyToAll: folders.isNotEmpty));
+    for (final p in planned) {
       UploadManager.instance.startUpload(
-        name: f.name,
-        uri: '$menu/${Uri.encodeComponent(f.name)}',
-        sourcePath: f.path,
-        size: f.size,
-        bytes: f.bytes,
+        name: p.name,
+        uri: p.uri,
+        sourcePath: p.file.path,
+        size: p.file.size,
+        bytes: p.file.bytes,
+        previous: p.previous,
       );
     }
-    final added = files.length;
-    if (!mounted) return;
+    final added = planned.length;
+    if (added == 0 || !mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(appSnack(l10n.uploadsAdded(added)));
   }

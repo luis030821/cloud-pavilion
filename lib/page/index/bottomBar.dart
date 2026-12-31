@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
+import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import 'package:cloudpavilion/util/SharedFiles.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -75,23 +76,42 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
           confirmLabel: l10n.uploadHere);
       // 选择期间登出：保留文件，下次登录再问
       if (!mounted) return;
+      final ask = conflictDialog(context);
+      final planned = pick == null
+          ? <PlannedUpload>[]
+          : await planUploads(
+              pick.uri,
+              [
+                for (final file in files)
+                  (
+                    name: file.uri.pathSegments.last,
+                    path: file.path,
+                    size: await file.length(),
+                    bytes: null,
+                    dir: ''
+                  ),
+              ],
+              ask);
+      if (!mounted) return;
       for (final file in files) {
-        if (pick == null) {
+        final p = planned.where((p) => p.file.path == file.path).firstOrNull;
+        // 取消或选择跳过：丢弃副本
+        if (p == null) {
           await file.parent.delete(recursive: true);
           continue;
         }
         final queued = await claimShare(file);
-        final name = queued.uri.pathSegments.last;
         UploadManager.instance.startUpload(
-          name: name,
-          uri: '${pick.uri}/${Uri.encodeComponent(name)}',
+          name: p.name,
+          uri: p.uri,
           sourcePath: queued.path,
-          size: await queued.length(),
+          size: p.file.size,
+          previous: p.previous,
         );
       }
-      if (pick != null && mounted) {
+      if (planned.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack(l10n.uploadsAdded(files.length)));
+            .showSnackBar(appSnack(l10n.uploadsAdded(planned.length)));
       }
     } catch (e) {
       // 文件仍留在 shared/，下次回到应用时重试

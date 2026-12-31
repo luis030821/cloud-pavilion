@@ -201,9 +201,15 @@ class UploadManager extends ChangeNotifier {
   /// 上传时会同时调用 _persist。串行化避免整表 JSON 交错写入导致数据损坏。
   Future<void> _persistChain = Future.value();
 
+  bool _persistQueued = false;
+
   /// 持久化全部任务记录
   Future<void> _persist() {
+    // 整个文件夹入队时合并写入，避免每个文件都序列化一次整表
+    if (_persistQueued) return _persistChain;
+    _persistQueued = true;
     _persistChain = _persistChain.then((_) async {
+      _persistQueued = false;
       try {
         await SpUtils.setString(await _tasksKey(),
             jsonEncode(tasks.map((t) => t.toJson()).toList()));
@@ -255,13 +261,14 @@ class UploadManager extends ChangeNotifier {
     required String sourcePath,
     required int size,
     Uint8List? bytes,
+    String? previous,
   }) async {
     final task = UploadTaskModel(
       name: name,
       uri: uri,
       sourcePath: sourcePath,
       size: size,
-    );
+    )..previous = previous;
     tasks.add(task);
     if (bytes != null) _bytes[task] = bytes;
     _queue.add(task);
@@ -331,6 +338,7 @@ class UploadManager extends ChangeNotifier {
     if (!available || task.status == UploadStatus.uploading) return;
     task.status = UploadStatus.uploading;
     task.error = null;
+    task.conflict = false;
     task.speed = 0;
     // 会话过期则重置进度；仍有效则保留 uploadedChunks 以便续传
     if (!task.canResume) {
@@ -517,7 +525,7 @@ class UploadManager extends ChangeNotifier {
   /// 创建上传会话（含过期时间解析）
   Future<UploadSessionInfo> _createSession(UploadTaskModel task) async {
     final raw = await FileApi.createUploadSession(task.uri, task.size,
-        lastModified: task.modifiedAt);
+        lastModified: task.modifiedAt, previous: task.previous);
     final expiresRaw = raw['expires'];
     // 服务端 expires 可能是秒级 unix 时间戳或毫秒时间戳，统一归一到毫秒
     int expiresAtMs = 0;
@@ -628,6 +636,11 @@ class UploadManager extends ChangeNotifier {
     }
     // 其它失败（断网、超时）**不释放会话**：保留 session_id + 已传分片，
     // 用户点重试即可从断点继续，而不是从头再传一遍。
+    // 40004 同名对象已存在；40076 覆盖目标在此期间已变化
+    if (e is BusinessException && (e.code == 40004 || e.code == 40076)) {
+      task.conflict = true;
+      task.error = l10n.uploadNameConflict;
+    }
     final canResume = task.canResume;
     // 已传字节 = 已完成分片 + 中断时本片已发部分。
     // 注意：本片未完成时服务端未接收，重试需整片重传，这里仅用于展示。

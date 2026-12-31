@@ -613,12 +613,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resume => 'Resume';
 
   @override
+  String nameConflictMessage(String name) {
+    return '“$name” already exists. Replacing uploads a new version; the old one is kept if version history is on.';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '“$name” already exists as a folder or shortcut, so it can\'t be replaced.';
+  }
+
+  @override
+  String get replaceFile => 'Replace';
+
+  @override
+  String get keepBoth => 'Keep both';
+
+  @override
+  String get skipFile => 'Skip';
+
+  @override
+  String applyToAll(int count) {
+    return 'Apply to all $count conflicts';
+  }
+
+  @override
+  String get uploadNameConflict =>
+      'The name is taken or the file changed on the server. Resume to choose what to do';
+
+  @override
   String get uploadCompleted => 'Upload completed';
 
   @override
   String uploadFailed(Object error) {
     return 'Upload failed: $error';
   }
+
+  @override
+  String get pausedRestart => 'Paused: resuming starts over';
 
   @override
   String pausedProgress(Object done, Object total) {
@@ -651,6 +682,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uploadFiles => 'Upload files';
+
+  @override
+  String get uploadFolder => 'Upload folder';
+
+  @override
+  String unreadableSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items couldn\'t be read and were skipped',
+      one: '1 item couldn\'t be read and was skipped',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get quickActions => 'Quick actions';
@@ -736,6 +781,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String zipDownloadFailed(Object error) {
     return 'Couldn\'t download the ZIP: $error';
   }
+
+  @override
+  String get archiveIncomplete => 'The server didn\'t deliver a complete ZIP';
 
   @override
   String get compressTo => 'Compress to';
