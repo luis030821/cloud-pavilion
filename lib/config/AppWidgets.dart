@@ -1550,7 +1550,8 @@ class SettingRow extends StatelessWidget {
   final Color iconColor;
   final Color iconBg;
   final String label;
-  final String? value;
+  /// 非空时为开关行：右侧显示开关而非箭头
+  final bool? toggled;
   final VoidCallback? onTap;
   final bool danger;
 
@@ -1560,55 +1561,60 @@ class SettingRow extends StatelessWidget {
     required this.iconColor,
     required this.iconBg,
     required this.label,
-    this.value,
+    this.toggled,
     this.onTap,
     this.danger = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.line)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 18, color: iconColor),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w500,
-                  color: danger ? AppColors.danger : AppColors.ink,
+    return MergeSemantics(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.line)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
                 ),
+                child: Icon(icon, size: 18, color: iconColor),
               ),
-            ),
-            if (value != null) ...[
-              const SizedBox(width: 8),
-              Flexible(
+              const SizedBox(width: 12),
+              Expanded(
                 child: Text(
-                  value!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
+                  label,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: danger ? AppColors.danger : AppColors.ink,
+                  ),
                 ),
               ),
+              if (toggled == null)
+                Icon(Icons.chevron_right, size: 20, color: AppColors.ink3)
+              else
+                SizedBox(
+                  height: 34,
+                  child: Switch(
+                    value: toggled!,
+                    onChanged: onTap == null ? null : (_) => onTap!(),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: AppColors.primary,
+                    inactiveThumbColor: Colors.white,
+                    inactiveTrackColor: AppColors.line,
+                  ),
+                ),
             ],
-            Icon(Icons.chevron_right, size: 20, color: AppColors.ink3),
-          ],
+          ),
         ),
       ),
     );

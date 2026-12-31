@@ -33,6 +33,7 @@ The target is one app on every platform: Android, iOS, Linux, Windows, macOS and
 - **Drag and drop upload** (desktop and web)
 - **Music player**: background playback, system media notification, loop modes, cover cache
 - **Computer sync**: two-way folder sync on Linux and Windows, viewable and editable from the phone
+- **Status emblems in GNOME Files** (Linux): synced, pending and error icons on synced files. Needs `nautilus-python`; run `nautilus -q` once after the first launch
 - **Photo backup** (Android): automatically uploads selected albums; it never deletes
 - **Transfers**: background uploads and downloads with retry
 - **Trash**: restore, delete permanently, empty

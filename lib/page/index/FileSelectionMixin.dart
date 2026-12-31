@@ -623,7 +623,8 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   Future<void> batchShare(List<FileItemModel> items) async {
     if (rejectShortcuts(items)) return;
-    final share = await showShareDialog(context, l10n.fileCount(items.length));
+    final share = await showShareDialog(context,
+        items.length == 1 ? items.first.name : l10n.fileCount(items.length));
     if (share == null) return;
     final siteUrl = await SpUtils.getString('CurrentBaseUrl');
     final links = <String>[];

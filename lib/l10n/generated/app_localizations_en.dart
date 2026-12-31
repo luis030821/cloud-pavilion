@@ -1780,12 +1780,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifiOnly => 'Transfer on WiFi only';
 
   @override
-  String get optionOn => 'On';
-
-  @override
-  String get optionOff => 'Off';
-
-  @override
   String get uploadTo => 'Upload to';
 
   @override

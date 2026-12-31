@@ -63,41 +63,60 @@ Future<ShareParams?> showShareDialog(BuildContext context, String fileName) {
                   ),
                 ),
                 const SizedBox(height: 14),
-                DropdownButtonFormField<int?>(
-                  initialValue: null,
-                  decoration: appFieldDecoration(l10n.expiry, hint: l10n.shareNoExpiry),
-                  items: [
-                    DropdownMenuItem<int?>(value: null, child: Text(l10n.expiryNever)),
-                    DropdownMenuItem<int?>(value: 86400, child: Text(l10n.expiryOneDay)),
-                    DropdownMenuItem<int?>(
-                        value: 604800, child: Text(l10n.expirySevenDays)),
-                    DropdownMenuItem<int?>(
-                        value: 2592000, child: Text(l10n.expiryThirtyDays)),
+                Text(l10n.expiry,
+                    style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (seconds, label) in [
+                      (null, l10n.expiryNever),
+                      (86400, l10n.expiryOneDay),
+                      (604800, l10n.expirySevenDays),
+                      (2592000, l10n.expiryThirtyDays),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: expireSeconds == seconds,
+                        showCheckmark: false,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppColors.surface,
+                        side: BorderSide(color: AppColors.line),
+                        shape: const StadiumBorder(),
+                        labelStyle: TextStyle(
+                          fontSize: 13,
+                          color: expireSeconds == seconds
+                              ? Colors.white
+                              : AppColors.ink2,
+                        ),
+                        onSelected: (_) =>
+                            setState(() => expireSeconds = seconds),
+                      ),
                   ],
-                  onChanged: (v) => setState(() => expireSeconds = v),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 TextField(
                   controller: passwordController,
-                  decoration: appFieldDecoration(l10n.accessPassword, hint: l10n.accessPasswordHint),
+                  decoration: appFieldDecoration(l10n.accessPassword).copyWith(
+                    prefixIcon: Icon(Icons.lock_outline,
+                        size: 18, color: AppColors.ink3),
+                    helperText: l10n.accessPasswordHint,
+                    helperStyle:
+                        TextStyle(fontSize: 12, color: AppColors.ink3),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(l10n.expireAfterDownloads,
-                          style: TextStyle(
-                              fontSize: 14, color: AppColors.ink)),
-                    ),
-                    Switch(
-                      value: autoExpire,
-                      activeTrackColor: AppColors.primary,
-                      onChanged: (v) => setState(() => autoExpire = v),
-                    ),
-                  ],
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.expireAfterDownloads,
+                      style: TextStyle(fontSize: 14, color: AppColors.ink)),
+                  value: autoExpire,
+                  activeTrackColor: AppColors.primary,
+                  onChanged: (v) => setState(() => autoExpire = v),
                 ),
                 if (autoExpire) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: remainController,
                     keyboardType: TextInputType.number,

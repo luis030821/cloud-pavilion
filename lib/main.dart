@@ -13,6 +13,7 @@ import 'package:cloudpavilion/util/DioUtil.dart';
 import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/util/NautilusExtension.dart';
 import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TrayIcon.dart';
@@ -78,6 +79,7 @@ Future<Widget> bootstrap() async {
   WorkflowTaskManager.instance.restore();
   // 电脑端：恢复同步文件夹并开始定时同步（移动端不执行）
   SyncManager.instance.start();
+  installNautilusExtension();
   if (DesktopBackground.supported) startTrayIcon();
   // 上次在外部应用中修改、尚未传回云端的文件
   uploadEdits();

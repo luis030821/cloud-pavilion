@@ -38,6 +38,9 @@ class SyncFolder {
   /// 用户确认过的删除清单，只供下一轮使用
   Set<String>? approvedDeletes;
 
+  /// 上一轮中传输失败的相对路径
+  final Set<String> failed = {};
+
   /// 上一轮结束时刻（无论成败）
   DateTime? endedAt;
 
@@ -76,7 +79,10 @@ class SyncManager extends ChangeNotifier {
   SyncManager._() {
     // 登出（含 token 失效）时不会调用 switchAccount
     AuthState.isLoggedIn.addListener(() {
-      if (!AuthState.isLoggedIn.value) _watch('');
+      if (!AuthState.isLoggedIn.value) {
+        _watch('');
+        folders.forEach(_clearStatus);
+      }
     });
   }
   static final SyncManager instance = SyncManager._();
@@ -122,6 +128,7 @@ class SyncManager extends ChangeNotifier {
   /// 切换账号后重新加载该账号的文件夹（进行中的同步会自行中止）
   Future<void> switchAccount() async {
     if (!supported) return;
+    folders.forEach(_clearStatus);
     folders.clear();
     _watch('');
     final account = await currentAccount();
@@ -130,6 +137,7 @@ class SyncManager extends ChangeNotifier {
       folders.addAll((jsonDecode(raw) as List)
           .map((e) => SyncFolder.fromJson(e as Map<String, dynamic>)));
     }
+    folders.forEach(_writeStatus);
     _watch(account);
     notifyListeners();
     unawaited(syncNow());
@@ -166,6 +174,7 @@ class SyncManager extends ChangeNotifier {
     // 必须从空快照开始：残留的旧快照会把「云端没有」误判为「云端已删除」
     await _saveBase(folder, account, {});
     folders.add(folder);
+    _writeStatus(folder);
     await _persist();
     _watch(account);
     notifyListeners();
@@ -175,6 +184,7 @@ class SyncManager extends ChangeNotifier {
   /// 停止同步；两端文件均保留
   Future<void> removeFolder(SyncFolder folder) async {
     folders.remove(folder);
+    _clearStatus(folder);
     _events.remove(folder)?.close();
     _hints.remove(folder)?.cancel();
     await _persist();
@@ -183,6 +193,7 @@ class SyncManager extends ChangeNotifier {
 
   Future<void> setExclude(SyncFolder folder, List<String> names) async {
     folder.exclude = names;
+    _writeStatus(folder);
     await _persist();
     notifyListeners();
     await syncNow();
@@ -294,11 +305,38 @@ class SyncManager extends ChangeNotifier {
     } finally {
       f.syncing = false;
       f.endedAt = DateTime.now();
+      if (folders.contains(f)) _writeStatus(f);
       notifyListeners();
     }
   }
 
   void _progress() => notifyListeners();
+
+  File _statusFile(SyncFolder f) =>
+      File(_join(f.localPath, '$_metaDir/status.json'));
+
+  /// 供文件管理器角标读取。同步写入，避免并发写互相覆盖；元数据目录不存在
+  /// （磁盘未挂载等）时不创建，写失败不影响同步
+  void _writeStatus(SyncFolder f) {
+    try {
+      final file = _statusFile(f);
+      final tmp = File('${file.path}.tmp')
+        ..writeAsStringSync(jsonEncode({
+          'busy': f.syncing && f.total > 0,
+          'failed': f.error != null || f.pendingDeletes != null,
+          'errors': f.failed.toList(),
+          'exclude': f.exclude,
+        }));
+      tmp.renameSync(file.path);
+    } on FileSystemException catch (_) {}
+  }
+
+  /// 不再同步的文件夹去掉角标
+  void _clearStatus(SyncFolder f) {
+    try {
+      _statusFile(f).deleteSync();
+    } on FileSystemException catch (_) {}
+  }
 
   /// 清理超过保留期的回收目录。只动名称是毫秒时间戳的子目录（其它一概不碰），
   /// 清理失败不算同步失败
@@ -474,6 +512,8 @@ class _SyncPass {
         if (a.op == SyncOp.deleteRemote) a.path
     };
     folder.total = actions.length;
+    folder.failed.clear();
+    if (actions.isNotEmpty) manager._writeStatus(folder);
 
     String? firstError;
     var lastSave = DateTime.now();
@@ -488,6 +528,7 @@ class _SyncPass {
           } catch (e) {
             // 断网：后续操作同样会失败，整轮中止
             if (e is DioException && e.response == null) rethrow;
+            folder.failed.add(a.path);
             firstError ??= '${a.path}: ${errorText(e, l10n.unknownError)}';
           }
         }

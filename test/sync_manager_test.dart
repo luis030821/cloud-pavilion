@@ -437,6 +437,53 @@ void main() {
     }
   });
 
+  group('Nautilus 角标', () {
+    // 用真实的扩展脚本读真实的状态文件（gi 用空壳代替），核对两边签名一致
+    Future<List<String>> emblems(List<String> paths) async {
+      final r = await Process.run('python3', [
+        '-I',
+        '-c',
+        '''
+import runpy, sys, types
+gi = types.ModuleType('gi.repository')
+gi.Gio = None
+gi.GObject = types.SimpleNamespace(GObject=type('O', (), {}))
+gi.Nautilus = types.SimpleNamespace(InfoProvider=type('P', (), {}))
+sys.modules['gi.repository'] = gi
+ext = runpy.run_path(sys.argv[1])
+for p in sys.argv[2:]:
+    print(ext['emblem_for'](p))
+''',
+        'assets/nautilus/cloudpavilion.py',
+        for (final p in paths)
+          p.isEmpty ? folder.localPath : '${folder.localPath}/$p',
+      ]);
+      expect(r.stderr, '');
+      return (r.stdout as String).trim().split('\n');
+    }
+
+    test('已同步、待同步、出错、排除', () async {
+      await synced(['d/a', 'b', 'skip/c'], dirs: ['d', 'skip']);
+      folder.exclude = ['skip'];
+      await manager.syncNow();
+      expect(await emblems(['', 'd', 'd/a', 'b', 'skip', 'skip/c']),
+          ['synced', 'synced', 'synced', 'synced', 'None', 'None']);
+
+      await local('d/a').writeAsString('changed');
+      expect(await emblems(['', 'd', 'd/a', 'b']),
+          ['pending', 'pending', 'pending', 'synced']);
+
+      // 上传接口在假服务端返回错误
+      await manager.syncNow();
+      expect(folder.error, isNotNull);
+      expect(await emblems(['', 'd', 'd/a', 'b']),
+          ['error', 'error', 'error', 'synced']);
+
+      await manager.removeFolder(folder);
+      expect(await emblems(['', 'b']), ['None', 'None']);
+    }, skip: !Platform.isLinux);
+  });
+
   group('回收目录清理', () {
     String stamp(int daysAgo) => DateTime.now()
         .subtract(Duration(days: daysAgo))

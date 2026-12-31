@@ -270,7 +270,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
   Widget _buildProfile(String nickname, String avatar, String siteName) {
     return Row(
       children: [
-        _Avatar(nickname: nickname, avatar: avatar, size: 64),
+        UserAvatar(nickname: nickname, avatar: avatar, size: 64),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -421,7 +421,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                     iconColor: AppColors.primary,
                     iconBg: AppColors.primarySoft,
                     label: l10n.wifiOnly,
-                    value: _wifiOnly ? l10n.optionOn : l10n.optionOff,
+                    toggled: _wifiOnly,
                     onTap: _toggleWifiOnly,
                   ),
                 SettingRow(
@@ -438,7 +438,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
                     iconColor: AppColors.primary,
                     iconBg: AppColors.primarySoft,
                     label: l10n.autoUpdate,
-                    value: _autoUpdate ? l10n.optionOn : l10n.optionOff,
+                    toggled: _autoUpdate,
                     onTap: () {
                       setState(() => _autoUpdate = !_autoUpdate);
                       SpUtils.setBool(Updater.autoKey, _autoUpdate);
@@ -792,12 +792,13 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
 }
 
 /// 头像（网络图失败时回退为首字渐变）
-class _Avatar extends StatelessWidget {
+class UserAvatar extends StatelessWidget {
   final String nickname;
   final String avatar;
   final double size;
 
-  const _Avatar({
+  const UserAvatar({
+    super.key,
     required this.nickname,
     required this.avatar,
     required this.size,

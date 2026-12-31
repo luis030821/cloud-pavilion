@@ -2929,18 +2929,6 @@ abstract class AppLocalizations {
   /// **'Transferir solo con WiFi'**
   String get wifiOnly;
 
-  /// No description provided for @optionOn.
-  ///
-  /// In es, this message translates to:
-  /// **'Activado'**
-  String get optionOn;
-
-  /// No description provided for @optionOff.
-  ///
-  /// In es, this message translates to:
-  /// **'Desactivado'**
-  String get optionOff;
-
   /// No description provided for @uploadTo.
   ///
   /// In es, this message translates to:

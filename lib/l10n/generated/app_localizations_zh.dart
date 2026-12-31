@@ -1622,12 +1622,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wifiOnly => '仅 WiFi 传输';
 
   @override
-  String get optionOn => '已开启';
-
-  @override
-  String get optionOff => '已关闭';
-
-  @override
   String get uploadTo => '上传到';
 
   @override

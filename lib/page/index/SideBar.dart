@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/UserApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/page/index/account.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/Pins.dart';
+import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 
 typedef SideBarItem = ({IconData icon, String label, int page});
@@ -42,16 +46,18 @@ class PinMenu extends StatelessWidget {
       );
 }
 
-/// 宽屏侧边导航：平板仅图标，桌面带文字与容量
+/// 宽屏侧边导航：平板仅图标，桌面带文字与容量；底部为账号入口
 class SideBar extends StatefulWidget {
   final List<SideBarItem> items;
   final int selected;
+  final int accountPage;
   final ValueChanged<int> onSelect;
 
   const SideBar({
     super.key,
     required this.items,
     required this.selected,
+    required this.accountPage,
     required this.onSelect,
   });
 
@@ -62,10 +68,14 @@ class SideBar extends StatefulWidget {
 class _SideBarState extends State<SideBar> {
   int _used = 0;
   int _total = 0;
+  String _nickname = '';
+  String _userName = '';
+  String _avatar = '';
 
   @override
   void initState() {
     super.initState();
+    _loadUser();
     _loadCapacity();
     UploadManager.instance.listChanged.addListener(_loadCapacity);
   }
@@ -74,6 +84,17 @@ class _SideBarState extends State<SideBar> {
   void dispose() {
     UploadManager.instance.listChanged.removeListener(_loadCapacity);
     super.dispose();
+  }
+
+  Future<void> _loadUser() async {
+    final raw = await SpUtils.getString('userInfo');
+    if (!mounted || raw.isEmpty) return;
+    final info = jsonDecode(raw);
+    setState(() {
+      _nickname = info['data']?['nickname']?.toString() ?? '';
+      _avatar = info['data']?['avatar']?.toString() ?? '';
+      _userName = info['userName']?.toString() ?? '';
+    });
   }
 
   Future<void> _loadCapacity() async {
@@ -158,7 +179,7 @@ class _SideBarState extends State<SideBar> {
             ),
             if (expanded && _total > 0)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -178,10 +199,65 @@ class _SideBarState extends State<SideBar> {
                   ],
                 ),
               ),
+            const Divider(height: 1),
+            _account(expanded),
           ],
         ),
       ),
     );
+  }
+
+  Widget _account(bool expanded) {
+    final active = widget.selected == widget.accountPage;
+    final name = _nickname.isEmpty ? l10n.tabAccount : _nickname;
+    final avatar = UserAvatar(nickname: _nickname, avatar: _avatar, size: 36);
+    final tile = Padding(
+      padding: const EdgeInsets.all(10),
+      child: Material(
+        color: active ? AppColors.primarySoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => widget.onSelect(widget.accountPage),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: expanded
+                ? Row(
+                    children: [
+                      avatar,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: active
+                                        ? AppColors.primary
+                                        : AppColors.ink)),
+                            if (_userName.isNotEmpty)
+                              Text(_userName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12, color: AppColors.ink3)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right,
+                          size: 18, color: AppColors.ink3),
+                    ],
+                  )
+                : Center(child: Semantics(label: name, child: avatar)),
+          ),
+        ),
+      ),
+    );
+    return expanded ? tile : Tooltip(message: name, child: tile);
   }
 
   Widget _item(IconData icon, String label, bool expanded,
