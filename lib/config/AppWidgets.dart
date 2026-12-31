@@ -1764,9 +1764,17 @@ class _FileDetailsState extends State<FileDetails> {
     final ext = widget.name.contains('.')
         ? widget.name.split('.').last.toUpperCase()
         : '';
+    // 文件夹自身 size 恒为 0，实际大小在 folder_summary
+    final summary = info['folder_summary'];
+    var size = formatBytes((info['size'] ?? 0) as int);
+    if (isDir && summary is Map) {
+      size = formatBytes((summary['size'] ?? 0) as int);
+      // 子项过多时服务端只统计了一部分
+      if (summary['completed'] == false) size = '≥ $size';
+    }
     final rows = <(String, String)>[
       (l10n.type, isDir ? l10n.folder : (ext.isNotEmpty ? l10n.fileOfType(ext) : l10n.file)),
-      (l10n.size, formatBytes((info['size'] ?? 0) as int)),
+      (l10n.size, size),
       (l10n.createdTime, formatTime(info['created_at'])),
       (l10n.modifiedTime, formatTime(info['updated_at'])),
       (l10n.path, info['path']?.toString() ?? widget.uri),

@@ -302,6 +302,16 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('文件夹显示汇总大小；统计不完整时标 ≥', (tester) async {
+    info = {'type': 1, 'size': 0, 'path': uri};
+    for (final (completed, text) in [(true, '3.0 KB'), (false, '≥ 3.0 KB')]) {
+      info['folder_summary'] = {'size': 3072, 'completed': completed};
+      await open(tester);
+      expect(find.text(text), findsOneWidget);
+      await close(tester);
+    }
+  });
+
   testWidgets('直链：确认后请求并复制到剪贴板', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger

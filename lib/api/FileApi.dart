@@ -228,7 +228,7 @@ class FileApi {
   }
 
   /// 获取单个文件信息（含 metadata，如 music:title / music:artist 等）
-  /// [extended] 为 true 时请求扩展信息（所有者 / 共享状态 / 存储实体等），用于详情展示
+  /// [extended] 为 true 时请求扩展信息（所有者 / 共享状态 / 存储实体 / 文件夹大小等），用于详情展示
   static Future<Map<String, dynamic>> getFileInfo(String uri,
       {bool extended = false, bool useCache = true}) async {
     final key = '$uri|extended:$extended';
@@ -236,7 +236,10 @@ class FileApi {
     if (cached != null && !cached.isExpired) return cached.data;
     var result = await DioUtil().request('/api/v4/file/info',
         method: DioMethod.get,
-        params: {'uri': uri, if (extended) 'extended': 'true'});
+        params: {
+          'uri': uri,
+          if (extended) ...{'extended': 'true', 'folder_summary': 'true'},
+        });
     final data = result['data'];
     final map = data is Map
         ? Map<String, dynamic>.from(data)
