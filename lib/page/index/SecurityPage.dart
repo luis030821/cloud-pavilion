@@ -429,7 +429,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
       Navigator.of(context, rootNavigator: true)
           .pushNamedAndRemoveUntil('/home', (route) => false);
     } catch (e) {
-      final msg = e.toString().replaceAll('Exception: ', '');
+      final msg = errorText(e, l10n.unknownError);
       if (mounted) setState(() => _error = l10n.passwordChangeFailed(msg));
     } finally {
       if (mounted) setState(() => _changingPwd = false);

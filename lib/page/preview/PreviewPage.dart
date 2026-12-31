@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -270,7 +271,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.saveFailed(e)));
+          .showSnackBar(appSnack(l10n.saveFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -286,7 +287,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.downloadFailed(e)));
+          .showSnackBar(appSnack(l10n.downloadFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -311,7 +312,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.createShareFailed(e)));
+          .showSnackBar(appSnack(l10n.createShareFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -333,7 +334,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.deleteFailed(e)));
+          .showSnackBar(appSnack(l10n.deleteFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -496,7 +497,7 @@ class _PreviewPageState extends State<PreviewPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.renameFailed(e)));
+          .showSnackBar(appSnack(l10n.renameFailed(errorText(e, l10n.unknownError))));
     }
   }
 

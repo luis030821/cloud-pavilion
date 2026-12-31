@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -59,6 +60,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   late String _currentUri = widget.startUri;
   List<FileItemModel> _folders = [];
   bool _loading = true;
+  String? _error;
   bool _copy = false;
 
   @override
@@ -87,7 +89,10 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final data = await FileApi.listFiles(_currentUri);
       final files = (data['files'] as List? ?? [])
@@ -100,9 +105,12 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
         _folders = files;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _error = errorText(e, l10n.requestFailed);
+      });
     }
   }
 
@@ -170,6 +178,21 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                 height: 260,
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(l10n.loadFailed(_error!),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.ink3)),
+                                TextButton(
+                                    onPressed: _load, child: Text(l10n.retry)),
+                              ],
+                            ),
+                          )
                     : _folders.isEmpty
                         ? Center(
                             child: Column(

@@ -676,7 +676,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     }
     exitSelection();
     if (links.isNotEmpty) {
-      await Clipboard.setData(ClipboardData(text: links.first));
+      await Clipboard.setData(ClipboardData(text: links.join('\n')));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(appSnack(failed > 0
           ? l10n.sharesCreatedPartial(links.length, failed, firstError ?? l10n.unknownError)

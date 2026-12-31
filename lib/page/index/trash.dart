@@ -21,6 +21,7 @@ class TrashPage extends StatefulWidget {
 class _TrashPageState extends State<TrashPage> {
   List<FileItemModel> _items = [];
   bool _loading = true;
+  String? _error;
   // 排序
   String _orderBy = '';
   String _orderDirection = '';
@@ -39,7 +40,12 @@ class _TrashPageState extends State<TrashPage> {
   }
 
   Future<void> _load({bool showLoading = true, bool useCache = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (showLoading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await FileApi.listFiles(FileApi.trashUri,
           orderBy: _orderBy, orderDirection: _orderDirection, useCache: useCache);
@@ -49,10 +55,19 @@ class _TrashPageState extends State<TrashPage> {
         _items = page.items;
         _nextToken = page.nextToken;
         _loading = false;
+        _error = null;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      final message = errorText(e, l10n.requestFailed);
+      setState(() {
+        _loading = false;
+        _error = message;
+      });
+      if (_items.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.loadFailed(message)));
+      }
     }
   }
 
@@ -202,7 +217,7 @@ class _TrashPageState extends State<TrashPage> {
             ),
           ),
           // 第二行：列表头 + 排序（顶栏保持标题 + 清空，信息下沉）
-          if (!_loading)
+          if (!_loading && (_error == null || _items.isNotEmpty))
             Padding(
               padding: EdgeInsets.fromLTRB(pagePad, 0, pagePad, 6),
               child: SectionHeader(
@@ -232,7 +247,14 @@ class _TrashPageState extends State<TrashPage> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _items.isEmpty
+                : _items.isEmpty && _error != null
+                    ? EmptyState(
+                        icon: Icons.cloud_off,
+                        title: l10n.loadFailed(_error!),
+                        actionLabel: l10n.retry,
+                        onAction: () => _load(useCache: false),
+                      )
+                    : _items.isEmpty
                     ? EmptyState(
                         icon: Icons.delete_outline,
                         title: l10n.trashIsEmpty,
@@ -270,7 +292,7 @@ class _TrashPageState extends State<TrashPage> {
                             return FileRow(
                               type: obj.type,
                               name: obj.name,
-                              meta: '${formatBytes(obj.size)} · ${_dateOf(obj)}',
+                              meta: '${formatBytes(obj.size)} · ${formatDate(obj.updatedAt ?? obj.createdAt)}',
                               leading: Opacity(
                                 opacity: 0.55,
                                 child: FileTile(
@@ -300,14 +322,5 @@ class _TrashPageState extends State<TrashPage> {
         ],
       ),
     );
-  }
-
-  String _dateOf(FileItemModel obj) {
-    final t = obj.updatedAt ?? obj.createdAt;
-    if (t == null || t.isEmpty) return '';
-    final dt = DateTime.tryParse(t);
-    if (dt == null) return '';
-    final local = dt.toLocal();
-    return '${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
   }
 }

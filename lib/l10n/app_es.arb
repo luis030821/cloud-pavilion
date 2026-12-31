@@ -142,7 +142,7 @@
       }
     }
   },
-  "sharesCreatedPartial": "{count, plural, =1{1 enlace creado} other{{count} enlaces creados}}, {failed} con error ({error}). Se copió el primero",
+  "sharesCreatedPartial": "{count, plural, =1{1 enlace creado} other{{count} enlaces creados}}, {failed} con error ({error}). Copiado al portapapeles",
   "@sharesCreatedPartial": {
     "placeholders": {
       "count": {
@@ -156,7 +156,7 @@
       }
     }
   },
-  "sharesCreated": "{count, plural, =1{Enlace creado y copiado} other{{count} enlaces creados. Se copió el primero}}",
+  "sharesCreated": "{count, plural, =1{Enlace creado y copiado} other{{count} enlaces creados y copiados}}",
   "@sharesCreated": {
     "placeholders": {
       "count": {
@@ -654,6 +654,8 @@
   "emailHint": "Correo electrónico",
   "password": "Contraseña",
   "passwordHint": "Tu contraseña",
+  "showPassword": "Mostrar contraseña",
+  "hidePassword": "Ocultar contraseña",
   "manageAccounts": "Administrar cuentas",
   "logInWithBrowser": "Entrar con passkey (navegador)",
   "browserLoginDone": "Listo. Ya puedes volver a la app.",

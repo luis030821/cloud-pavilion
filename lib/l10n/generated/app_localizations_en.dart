@@ -305,7 +305,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count links created',
       one: '1 link created',
     );
-    return '$_temp0, $failed failed ($error). The first one was copied';
+    return '$_temp0, $failed failed ($error). Copied to the clipboard';
   }
 
   @override
@@ -313,7 +313,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count links created. The first one was copied',
+      other: '$count links created and copied',
       one: 'Link created and copied',
     );
     return '$_temp0';
@@ -1106,6 +1106,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordHint => 'Your password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
 
   @override
   String get manageAccounts => 'Manage accounts';

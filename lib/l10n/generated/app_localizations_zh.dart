@@ -272,12 +272,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sharesCreatedPartial(int count, int failed, Object error) {
-    return '已创建 $count 个分享，$failed 个失败（$error），第一个链接已复制';
+    return '已创建 $count 个分享，$failed 个失败（$error），链接已复制';
   }
 
   @override
   String sharesCreated(int count) {
-    return '已创建 $count 个分享，第一个链接已复制';
+    return '已创建 $count 个分享，链接已复制';
   }
 
   @override
@@ -998,6 +998,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get passwordHint => '登录密码';
+
+  @override
+  String get showPassword => '显示密码';
+
+  @override
+  String get hidePassword => '隐藏密码';
 
   @override
   String get manageAccounts => '多账号管理';

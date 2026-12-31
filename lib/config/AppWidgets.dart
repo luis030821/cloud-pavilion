@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:intl/intl.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1826,6 +1827,17 @@ class _FileDetailsState extends State<FileDetails> {
       ],
     );
   }
+}
+
+/// 列表用的短日期：按界面语言排版，非今年时带年份
+String formatDate(String? time) {
+  final d = DateTime.tryParse(time ?? '')?.toLocal();
+  if (d == null) return '';
+  final locale = l10n.localeName;
+  return (d.year == DateTime.now().year
+          ? DateFormat.MMMd(locale)
+          : DateFormat.yMMMd(locale))
+      .format(d);
 }
 
 /// ISO8601 → 本地可读时间

@@ -18,6 +18,7 @@ class SharesPage extends StatefulWidget {
 class _SharesPageState extends State<SharesPage> {
   List<dynamic> _shares = [];
   bool _loading = true;
+  String? _error;
 
   /// 排序方式：time（创建时间）/ views（访问量）/ expired（是否过期）
   String _sortBy = 'time';
@@ -29,7 +30,12 @@ class _SharesPageState extends State<SharesPage> {
   }
 
   Future<void> _load({bool showLoading = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (showLoading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       // 是否过期后端不支持排序，用默认顺序拉取后在本地重排
       String? orderBy;
@@ -56,10 +62,19 @@ class _SharesPageState extends State<SharesPage> {
       setState(() {
         _shares = shares;
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      final message = errorText(e, l10n.requestFailed);
+      setState(() {
+        _loading = false;
+        _error = message;
+      });
+      if (_shares.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.loadFailed(message)));
+      }
     }
   }
 
@@ -255,7 +270,7 @@ class _SharesPageState extends State<SharesPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.loadShareFailed(e)));
+          .showSnackBar(appSnack(l10n.loadShareFailed(errorText(e, l10n.unknownError))));
       return;
     }
     final sourceUri = info['source_uri']?.toString();
@@ -298,7 +313,7 @@ class _SharesPageState extends State<SharesPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.editFailed(e)));
+          .showSnackBar(appSnack(l10n.editFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -347,7 +362,14 @@ class _SharesPageState extends State<SharesPage> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _shares.isEmpty
+                : _shares.isEmpty && _error != null
+                    ? EmptyState(
+                        icon: Icons.cloud_off,
+                        title: l10n.loadFailed(_error!),
+                        actionLabel: l10n.retry,
+                        onAction: _load,
+                      )
+                    : _shares.isEmpty
                     ? EmptyState(
                         icon: Icons.link,
                         title: l10n.noShares,

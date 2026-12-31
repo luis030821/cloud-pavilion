@@ -76,8 +76,24 @@ class _IndexState extends State<Index>
   /// 首次加载尚无任何内容：显示加载中而不是「空文件夹」
   bool _loading = true;
 
+  /// 目录从未加载成功时的错误：显示错误与重试而不是「空文件夹」
+  String? _loadError;
+
   /// 目录切换序号：丢弃切换前发出的请求结果
   int _nav = 0;
+
+  /// 当前列表所属的目录与层级（切换时播放过渡动画，层级决定方向）
+  String _shownUri = '';
+  int _shownDepth = 0;
+  bool _forward = true;
+
+  void _markShown() {
+    final uri = currentFolderUri;
+    if (uri == _shownUri) return;
+    _forward = _folderStack.length >= _shownDepth;
+    _shownUri = uri;
+    _shownDepth = _folderStack.length;
+  }
 
   String get _order => '$_orderBy|$_orderDirection';
 
@@ -320,6 +336,10 @@ class _IndexState extends State<Index>
               },
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
+                child: _FolderTransition(
+                // 加载完成后内容同样淡入
+                key: ValueKey((_shownUri, currentList.isEmpty && _loading)),
+                forward: _forward,
                 child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -340,6 +360,16 @@ class _IndexState extends State<Index>
                     const SliverFillRemaining(
                       hasScrollBody: false,
                       child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (currentList.isEmpty && _loadError != null)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyState(
+                        icon: Icons.cloud_off,
+                        title: l10n.loadFailed(_loadError!),
+                        actionLabel: l10n.retry,
+                        onAction: getRootFileList,
+                      ),
                     )
                   else if (currentList.isEmpty)
                     SliverFillRemaining(
@@ -416,6 +446,7 @@ class _IndexState extends State<Index>
                       ),
                     ),
                 ],
+              ),
               ),
               ),
             ),
@@ -902,7 +933,9 @@ class _IndexState extends State<Index>
   void _showPage(Map<String, dynamic> data) {
     final page = FileListPage.fromData(data);
     setState(() {
+      _markShown();
       _loading = false;
+      _loadError = null;
       currentList = page.items;
       _nextToken = page.nextToken;
       _totalItems = page.totalItems;
@@ -939,7 +972,9 @@ class _IndexState extends State<Index>
       _showPage(snapshot);
     } else {
       setState(() {
+        _markShown();
         _loading = true;
+        _loadError = null;
         currentList = [];
         _nextToken = '';
         _totalItems = 0;
@@ -953,8 +988,7 @@ class _IndexState extends State<Index>
       reselect(currentList);
     } catch (e) {
       if (!mounted || nav != _nav) return;
-      setState(() => _loading = false);
-      _showLoadError(e);
+      _failLoad(e);
     }
   }
 
@@ -969,8 +1003,7 @@ class _IndexState extends State<Index>
       _showFresh(menu, data);
       reselect(currentList);
     } catch (e) {
-      if (mounted) setState(() => _loading = false);
-      _showLoadError(e);
+      if (mounted && nav == _nav) _failLoad(e);
     }
   }
 
@@ -1009,6 +1042,18 @@ class _IndexState extends State<Index>
       }
     } finally {
       _loadingMore = false;
+    }
+  }
+
+  /// 还没有可显示的内容时展示错误状态，否则保留列表只弹提示
+  void _failLoad(Object e) {
+    if (_loading || _loadError != null) {
+      setState(() {
+        _loading = false;
+        _loadError = errorText(e, l10n.pullToRetry);
+      });
+    } else {
+      _showLoadError(e);
     }
   }
 
@@ -1208,12 +1253,12 @@ class _IndexState extends State<Index>
 
   String _metaOf(FileItemModel obj) {
     if (obj.isShortcut) {
-      return '${l10n.shortcut} · ${_formatTime(obj.updatedAt)}';
+      return '${l10n.shortcut} · ${formatDate(obj.updatedAt)}';
     }
     if (obj.isDir) {
-      return l10n.folderWithTime(_formatTime(obj.updatedAt));
+      return l10n.folderWithTime(formatDate(obj.updatedAt));
     }
-    return '${formatBytes(obj.size)} · ${_formatTime(obj.updatedAt)}';
+    return '${formatBytes(obj.size)} · ${formatDate(obj.updatedAt)}';
   }
 
   /// 打开文件（文件夹进入，文件预览；音频进入播放页）
@@ -1431,14 +1476,6 @@ class _IndexState extends State<Index>
     return false;
   }
 
-  String _formatTime(String? time) {
-    if (time == null || time.isEmpty) return '';
-    final dt = DateTime.tryParse(time);
-    if (dt == null) return '';
-    final local = dt.toLocal();
-    return '${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
-  }
-
   /// 文件夹打包下载：服务端流式压缩；无权限时改为生成 zip 文件后下载
   Future<void> _downloadFolder(FileItemModel obj) async {
     final confirmed = await showConfirmDialog(
@@ -1486,7 +1523,7 @@ class _IndexState extends State<Index>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.zipDownloadFailed(e)));
+          .showSnackBar(appSnack(l10n.zipDownloadFailed(errorText(e, l10n.unknownError))));
     }
   }
 
@@ -1516,7 +1553,7 @@ class _IndexState extends State<Index>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.compressFailed(e)));
+          .showSnackBar(appSnack(l10n.compressFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _refresh();
@@ -1651,7 +1688,7 @@ class _IndexState extends State<Index>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.createFileFailed(e)));
+          .showSnackBar(appSnack(l10n.createFileFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _refresh();
@@ -1803,4 +1840,30 @@ class _QuickAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 进入 / 返回目录时的过渡：淡入并沿导航方向轻微滑入
+class _FolderTransition extends StatelessWidget {
+  const _FolderTransition(
+      {super.key, required this.forward, required this.child});
+
+  final bool forward;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: child,
+        builder: (_, t, child) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset((forward ? 24 : -24) * (1 - t), 0),
+            child: child,
+          ),
+        ),
+      );
 }

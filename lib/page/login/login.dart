@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,7 @@ class _LoginState extends State<Login> {
   TextEditingController _emailController = TextEditingController();
   TextEditingController _passwordController = TextEditingController();
   final _captchaController = TextEditingController();
+  bool _showPassword = false;
 
   /// 当前验证码及其所属站点；null 表示无需验证码（或尚未查询）
   Future<({String ticket, Uint8List image})>? _captcha;
@@ -161,7 +163,21 @@ class _LoginState extends State<Login> {
                             icon: Icons.lock_outline,
                             hintText: l10n.passwordHint,
                             controller: _passwordController,
-                            obscure: true,
+                            obscure: !_showPassword,
+                            suffixIcon: IconButton(
+                              tooltip: _showPassword
+                                  ? l10n.hidePassword
+                                  : l10n.showPassword,
+                              icon: Icon(
+                                  _showPassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: AppColors.ink3,
+                                  size: 22),
+                              onPressed: () => setState(
+                                  () => _showPassword = !_showPassword),
+                            ),
+                            onSubmitted: (_) => login(context),
                             keyboardType: TextInputType.visiblePassword,
                             autofillHints: const [AutofillHints.password],
                           ),
@@ -417,7 +433,7 @@ class _LoginState extends State<Login> {
         }
       }
     } else {
-      msg = l10n.operationFailed(e);
+      msg = l10n.operationFailed(errorText(e, l10n.unknownError));
     }
     ScaffoldMessenger.of(context)
         .showSnackBar(appSnack(msg));
@@ -516,6 +532,7 @@ class _LoginField extends StatelessWidget {
   final String hintText;
   final TextEditingController controller;
   final bool obscure;
+  final Widget? suffixIcon;
   final TextInputType keyboardType;
   final Iterable<String>? autofillHints; // null: campo fuera del autofill
   final ValueChanged<String>? onSubmitted;
@@ -525,6 +542,7 @@ class _LoginField extends StatelessWidget {
     required this.hintText,
     required this.controller,
     this.obscure = false,
+    this.suffixIcon,
     this.keyboardType = TextInputType.text,
     this.autofillHints,
     this.onSubmitted,
@@ -551,6 +569,7 @@ class _LoginField extends StatelessWidget {
           hintStyle: TextStyle(color: AppColors.ink3),
           border: InputBorder.none,
           prefixIcon: Icon(icon, color: AppColors.ink3, size: 22),
+          suffixIcon: suffixIcon,
           contentPadding:
               const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         ),

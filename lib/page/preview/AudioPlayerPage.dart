@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/ShareApi.dart';
@@ -109,7 +110,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.deleteFailed(e)));
+          .showSnackBar(appSnack(l10n.deleteFailed(errorText(e, l10n.unknownError))));
       return;
     }
     _svc.removeFromPlaylist(items);

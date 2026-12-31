@@ -535,7 +535,7 @@ class DownloadManager extends ChangeNotifier {
     } catch (e) {
       // 目录创建失败（通常为「所有文件访问」权限未开启）：标记失败并引导授权
       task.status = DownloadStatus.failed;
-      task.error = e.toString();
+      task.error = errorText(e, l10n.cannotCreateDownloadFolder);
       _tokens.remove(task);
       if (e is _StoragePermissionException) {
         _downloadsChannel.invokeMethod('openAllFilesAccess');

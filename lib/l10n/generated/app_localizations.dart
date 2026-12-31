@@ -580,13 +580,13 @@ abstract class AppLocalizations {
   /// No description provided for @sharesCreatedPartial.
   ///
   /// In es, this message translates to:
-  /// **'{count, plural, =1{1 enlace creado} other{{count} enlaces creados}}, {failed} con error ({error}). Se copió el primero'**
+  /// **'{count, plural, =1{1 enlace creado} other{{count} enlaces creados}}, {failed} con error ({error}). Copiado al portapapeles'**
   String sharesCreatedPartial(int count, int failed, Object error);
 
   /// No description provided for @sharesCreated.
   ///
   /// In es, this message translates to:
-  /// **'{count, plural, =1{Enlace creado y copiado} other{{count} enlaces creados. Se copió el primero}}'**
+  /// **'{count, plural, =1{Enlace creado y copiado} other{{count} enlaces creados y copiados}}'**
   String sharesCreated(int count);
 
   /// No description provided for @createShareFailed.
@@ -1854,6 +1854,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tu contraseña'**
   String get passwordHint;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar contraseña'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocultar contraseña'**
+  String get hidePassword;
 
   /// No description provided for @manageAccounts.
   ///
