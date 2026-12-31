@@ -160,7 +160,7 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l10n.syncPaused(pending.length),
-                    style: TextStyle(color: AppColors.danger)),
+                    style: const TextStyle(color: AppColors.danger)),
                 Wrap(
                   spacing: 8,
                   children: [

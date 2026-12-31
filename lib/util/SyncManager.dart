@@ -10,9 +10,11 @@ import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
+import 'AuthState.dart';
 import 'ErrorText.dart';
 import 'ExternalOpener.dart';
 import 'SpUtils.dart';
+import 'SyncEvents.dart';
 import 'SyncPlan.dart';
 import 'UploadManager.dart';
 
@@ -35,6 +37,9 @@ class SyncFolder {
 
   /// 用户确认过的删除清单，只供下一轮使用
   Set<String>? approvedDeletes;
+
+  /// 上一轮结束时刻（无论成败）
+  DateTime? endedAt;
 
   SyncFolder(this.localPath, this.remoteUri, {this.exclude = const []});
 
@@ -62,10 +67,18 @@ class _SyncError implements Exception {
 /// `.cloudpavilion` 存放上次同步快照与回收目录：云端删除的文件在本地只会
 /// 移入 `.cloudpavilion/trash`，不会直接抹除。
 ///
-/// shortcut: 每分钟全量扫描两端且逐个传输，文件夹数量达到数千时应改用
-/// 服务端 /file/events 推送与并行传输。
+/// 云端变更由 /file/events 推送提示；推送连通时每分钟只扫描本地，云端每
+/// 15 分钟全量核对一次，推送不可用时退回每分钟全量扫描。本地用扫描而非
+/// Directory.watch：Linux 上它不支持递归监听。
+///
+/// shortcut: 逐个传输，文件数量达到数千时应改为并行传输。
 class SyncManager extends ChangeNotifier {
-  SyncManager._();
+  SyncManager._() {
+    // 登出（含 token 失效）时不会调用 switchAccount
+    AuthState.isLoggedIn.addListener(() {
+      if (!AuthState.isLoggedIn.value) _watch('');
+    });
+  }
   static final SyncManager instance = SyncManager._();
 
   static bool get supported =>
@@ -74,6 +87,8 @@ class SyncManager extends ChangeNotifier {
   static const _metaDir = '.cloudpavilion';
   static const _interval = Duration(minutes: 1);
   static const _trashLife = Duration(days: 30);
+  static const _remoteInterval = Duration(minutes: 15);
+  static const _hintDelay = Duration(seconds: 2);
 
   final List<SyncFolder> folders = [];
   final Dio _dio = Dio(BaseOptions(
@@ -83,6 +98,8 @@ class SyncManager extends ChangeNotifier {
   Timer? _timer;
   bool _running = false;
   bool _again = false;
+  final Map<SyncFolder, SyncEvents> _events = {};
+  final Map<SyncFolder, Timer> _hints = {};
 
   /// 当前账号标识（站点+用户名）；未登录时为空
   static Future<String> currentAccount() async {
@@ -96,7 +113,7 @@ class SyncManager extends ChangeNotifier {
   Future<void> start() async {
     if (!supported) return;
     _timer ??= Timer.periodic(_interval, (_) {
-      syncNow();
+      syncNow(periodic: true);
       uploadEdits();
     });
     await switchAccount();
@@ -106,12 +123,14 @@ class SyncManager extends ChangeNotifier {
   Future<void> switchAccount() async {
     if (!supported) return;
     folders.clear();
+    _watch('');
     final account = await currentAccount();
     final raw = await SpUtils.getString('syncFolders_$account');
     if (account.isNotEmpty && raw.isNotEmpty) {
       folders.addAll((jsonDecode(raw) as List)
           .map((e) => SyncFolder.fromJson(e as Map<String, dynamic>)));
     }
+    _watch(account);
     notifyListeners();
     unawaited(syncNow());
   }
@@ -148,6 +167,7 @@ class SyncManager extends ChangeNotifier {
     await _saveBase(folder, account, {});
     folders.add(folder);
     await _persist();
+    _watch(account);
     notifyListeners();
     unawaited(syncNow());
   }
@@ -155,6 +175,8 @@ class SyncManager extends ChangeNotifier {
   /// 停止同步；两端文件均保留
   Future<void> removeFolder(SyncFolder folder) async {
     folders.remove(folder);
+    _events.remove(folder)?.close();
+    _hints.remove(folder)?.cancel();
     await _persist();
     notifyListeners();
   }
@@ -166,10 +188,46 @@ class SyncManager extends ChangeNotifier {
     await syncNow();
   }
 
-  /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮
-  Future<void> syncNow() async {
+  /// 为 [account] 订阅各文件夹的事件；账号为空时全部断开
+  void _watch(String account) {
+    if (account.isEmpty) {
+      for (final e in _events.values) {
+        e.close();
+      }
+      for (final t in _hints.values) {
+        t.cancel();
+      }
+      _events.clear();
+      _hints.clear();
+      return;
+    }
+    for (final f in folders) {
+      _events[f] ??= SyncEvents(f.remoteUri,
+          () async => await currentAccount() == account, () => _hint(f));
+    }
+  }
+
+  /// 合并短时间内的事件后同步。自己的上传同样会产生事件：成功的一轮之后
+  /// 只会多跑一轮空扫描；失败的一轮则限制为每分钟重试，避免「失败的上传
+  /// 产生事件 → 立即重试」的死循环
+  void _hint(SyncFolder f, [Duration wait = _hintDelay]) {
+    _hints[f] ??= Timer(wait, () {
+      _hints.remove(f);
+      if (f.syncing) return _hint(f);
+      final ended = f.endedAt;
+      if (f.error != null && ended != null) {
+        final left = _interval - DateTime.now().difference(ended);
+        if (left > Duration.zero) return _hint(f, left);
+      }
+      syncNow();
+    });
+  }
+
+  /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮。
+  /// [periodic] 为定时触发：事件推送连通且本地无变化的文件夹本次跳过
+  Future<void> syncNow({bool periodic = false}) async {
     if (_running) {
-      _again = true;
+      if (!periodic) _again = true;
       return;
     }
     _running = true;
@@ -179,8 +237,10 @@ class SyncManager extends ChangeNotifier {
         final account = await currentAccount();
         if (account.isEmpty) return;
         for (final f in List.of(folders)) {
+          if (periodic && await _canSkip(f, account)) continue;
           await _syncFolder(f, account);
         }
+        periodic = false;
       } while (_again);
     } finally {
       _running = false;
@@ -192,6 +252,22 @@ class SyncManager extends ChangeNotifier {
   Future<void> confirmDeletes(SyncFolder folder, Set<String> plan) {
     folder.approvedDeletes = plan;
     return syncNow();
+  }
+
+  Future<bool> _canSkip(SyncFolder f, String account) async {
+    final last = f.lastSync;
+    if (_events[f]?.connected != true ||
+        f.error != null ||
+        f.pendingDeletes != null ||
+        last == null ||
+        DateTime.now().difference(last) >= _remoteInterval) {
+      return false;
+    }
+    try {
+      return !await _SyncPass(this, f, account).localChanged();
+    } catch (_) {
+      return false; // 由完整的一轮报告错误
+    }
   }
 
   Future<void> _ensureActive(SyncFolder f, String account) async {
@@ -217,6 +293,7 @@ class SyncManager extends ChangeNotifier {
       f.error = errorText(e, l10n.unknownError);
     } finally {
       f.syncing = false;
+      f.endedAt = DateTime.now();
       notifyListeners();
     }
   }
@@ -443,6 +520,14 @@ class _SyncPass {
         !(approved?.containsAll(files) ?? false);
     folder.pendingDeletes = pause ? files : null;
     return pause;
+  }
+
+  /// 只扫描本地，与快照比对
+  Future<bool> localChanged() async {
+    _base = await manager._loadBase(folder, account);
+    await _scanLocal();
+    return _base.length != _local.length ||
+        _local.entries.any((e) => _base[e.key]?.local != e.value);
   }
 
   Future<void> _scanLocal([String dir = '']) async {

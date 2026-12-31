@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloudpavilion/util/AuthState.dart';
 import 'package:cloudpavilion/util/SyncManager.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,9 +31,33 @@ void main() {
         'primary_entity': remote[p]! ? '' : 'e-$p',
       };
 
+  /// 事件流：为 false 时模拟未开启推送的服务端
+  var events = false;
+  final streams = <Socket>[];
+  final closed = <Socket>[];
+  final clientIds = <String?>[];
+  var lists = 0;
+
+  Future<void> send(Socket socket, String name) async {
+    socket.write('event:$name\ndata:null\n\n');
+    await socket.flush();
+  }
+
   Future<void> handle(HttpRequest req) async {
     final res = req.response;
     final path = req.uri.path;
+    if (path == '/api/v4/file/events' && events) {
+      clientIds.add(req.headers.value('X-Cr-Client-Id'));
+      // 取走裸套接字：只有这样才能察觉客户端断开
+      final socket = await res.detachSocket(writeHeaders: false);
+      socket.listen((_) {},
+          onDone: () => closed.add(socket), onError: (_) => closed.add(socket));
+      streams.add(socket);
+      socket.write('HTTP/1.1 200 OK\r\n'
+          'content-type: text/event-stream\r\n'
+          'connection: close\r\n\r\n');
+      return send(socket, 'subscribed');
+    }
     if (path.startsWith('/f/')) {
       res.add(utf8.encode(Uri.decodeComponent(path.substring(3))));
       return res.close();
@@ -41,6 +66,7 @@ void main() {
     var code = 0;
     final body = await utf8.decoder.bind(req).join();
     if (path == '/api/v4/file' && req.method == 'GET') {
+      lists++;
       final dir = rel(req.uri.queryParameters['uri']!);
       data = {
         'files': [
@@ -113,6 +139,12 @@ void main() {
         {'isLogin': true, 'CurrentBaseUrl': base, 'currentUserName': 'u'});
     account = '$base|u';
     remote.clear();
+    events = false;
+    streams.clear();
+    closed.clear();
+    clientIds.clear();
+    lists = 0;
+    AuthState.isLoggedIn.value = true;
     tmp = await Directory.systemTemp.createTemp('sync_test');
     folder = SyncFolder(tmp.path, root);
     manager.folders
@@ -121,7 +153,11 @@ void main() {
   });
 
   tearDown(() async {
+    AuthState.isLoggedIn.value = false;
     manager.folders.clear();
+    for (final s in streams) {
+      s.destroy();
+    }
     await server.close(force: true);
     await tmp.delete(recursive: true);
   });
@@ -285,6 +321,108 @@ void main() {
       old.exclude = ['.git'];
       expect(SyncFolder.fromJson(old.toJson()).exclude, ['.git']);
     });
+  });
+
+  group('事件推送', () {
+    Future<void> until(bool Function() done, [String? what]) async {
+      final end = DateTime.now().add(const Duration(seconds: 10));
+      while (!done()) {
+        if (DateTime.now().isAfter(end)) fail('超时：$what');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    /// 走真实入口：读出持久化的文件夹并订阅，等首轮及订阅补同步结束
+    Future<void> open() async {
+      await synced(['a']);
+      await (await SharedPreferences.getInstance()).setString(
+          'syncFolders_$account', jsonEncode([folder.toJson()]));
+      await manager.switchAccount();
+      folder = manager.folders.single;
+      await until(() => folder.lastSync != null, '首轮同步');
+      if (events) {
+        await until(() => streams.isNotEmpty, '订阅');
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    }
+
+    test('事件只触发一次同步，内容从服务端重新读取', () async {
+      events = true;
+      await open();
+      expect(clientIds.single,
+          matches(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'));
+      final before = lists;
+      remote['b'] = false;
+      for (var i = 0; i < 3; i++) {
+        await send(streams.single, 'event');
+      }
+      await send(streams.single, 'keep-alive');
+      await until(() => lists > before, '事件触发');
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(lists, before + 1);
+      expect(await local('b').readAsString(), 'b');
+    });
+
+    test('连通时定时轮只在本地有变化时访问云端', () async {
+      events = true;
+      await open();
+      var before = lists;
+      await manager.syncNow(periodic: true);
+      expect(lists, before);
+
+      await local('a').delete();
+      await manager.syncNow(periodic: true);
+      expect(lists, before + 1);
+      expect(remote, isEmpty);
+
+      // 超过 15 分钟仍全量核对
+      before = lists;
+      folder.lastSync =
+          DateTime.now().subtract(const Duration(minutes: 16));
+      await manager.syncNow(periodic: true);
+      expect(lists, before + 1);
+    });
+
+    test('服务端不支持时定时轮照旧全量扫描', () async {
+      await open();
+      final before = lists;
+      await manager.syncNow(periodic: true);
+      expect(lists, before + 1);
+    });
+
+    test('失败的一轮之后，事件不会立即重试', () async {
+      events = true;
+      await open();
+      // 上传接口返回 404，模拟持续失败的上传（它同样会让服务端产生事件）
+      await local('new').writeAsString('1');
+      await manager.syncNow();
+      expect(folder.error, isNotNull);
+      final before = lists;
+      await send(streams.single, 'event');
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(lists, before);
+    });
+
+    for (final (name, stop) in <(String, Future<void> Function())>[
+      ('移除文件夹', () => manager.removeFolder(manager.folders.single)),
+      ('登出', () async => AuthState.isLoggedIn.value = false),
+      (
+        '切换账号',
+        () async {
+          await (await SharedPreferences.getInstance())
+              .setString('currentUserName', 'other');
+          await manager.switchAccount();
+        }
+      ),
+    ]) {
+      test('$name时断开事件流', () async {
+        events = true;
+        await open();
+        expect(closed, isEmpty);
+        await stop();
+        await until(() => closed.isNotEmpty, '断开');
+      });
+    }
   });
 
   group('回收目录清理', () {
