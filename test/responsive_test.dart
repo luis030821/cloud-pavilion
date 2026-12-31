@@ -12,14 +12,14 @@ import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show kSecondaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const names = ['Fotos', 'a.txt', 'b.pdf', 'c.zip', 'd.docx'];
+final names = ['Fotos', 'a.txt', 'b.pdf', 'c.zip', 'd.docx'];
 
 /// 假服务器保存的收藏文件夹
 List<Map<String, dynamic>> fakePins = [];
@@ -210,6 +210,51 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.delete);
     await settle(t, 3);
     expect(find.byType(Dialog), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
+  testWidgets('桌面：按住右键拖动框选', (t) async {
+    await openApp(t, 1280);
+    final g = await t.startGesture(t.getCenter(row('a.txt')),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await g.moveTo(t.getCenter(row('c.zip')));
+    await t.pump();
+    expect(selectedRows(t), ['a.txt', 'b.pdf', 'c.zip']);
+    await g.moveTo(t.getCenter(row('b.pdf'))); // 缩小框选范围
+    await g.up();
+    await settle(t, 6);
+    expect(selectedRows(t), ['a.txt', 'b.pdf']);
+    expect(find.text(l10n.compressToZip), findsNothing);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    final add = await t.startGesture(t.getCenter(row('d.docx')),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await add.moveBy(const Offset(40, 0));
+    await add.up();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(t, 2);
+    expect(selectedRows(t), ['a.txt', 'b.pdf', 'd.docx']);
+    await closeApp(t);
+  }, variant: linux);
+
+  testWidgets('桌面：框选拖到边缘时自动滚动，滚出的项目保持选中', (t) async {
+    final original = [...names];
+    names.addAll([for (var i = 0; i < 60; i++) 'f$i.txt']);
+    addTearDown(() => names
+      ..clear()
+      ..addAll(original));
+    await openApp(t, 1280);
+    final g = await t.startGesture(t.getCenter(row('a.txt')),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await g.moveTo(const Offset(700, 799));
+    for (var i = 0; i < 300; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(row('a.txt'), findsNothing);
+    expect(row('f59.txt'), findsOneWidget);
+    await g.up();
+    await settle(t, 2);
+    expect(find.text(l10n.selectedCount(names.length - 1)), findsWidgets);
     await closeApp(t);
   }, variant: linux);
 

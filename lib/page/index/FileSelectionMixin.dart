@@ -1,5 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kDoubleTapTimeout, kSecondaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -145,17 +148,20 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// 文件项的统一手势（列表 / 表格 / 网格 / 画廊共用）
-  Widget itemGestures(FileItemModel obj, Widget child) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => tapItem(obj),
-        onSecondaryTapUp: (d) => showItemMenu(obj, d.globalPosition),
-        onLongPressStart: isDesktopOS
-            ? null
-            : (_) {
-                if (!selectionMode) setSelectionMode(true);
-                toggleSelect(obj);
-              },
-        child: child,
+  Widget itemGestures(FileItemModel obj, Widget child) => MetaData(
+        metaData: obj, // 供右键框选识别
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => tapItem(obj),
+          onSecondaryTapUp: (d) => showItemMenu(obj, d.globalPosition),
+          onLongPressStart: isDesktopOS
+              ? null
+              : (_) {
+                  if (!selectionMode) setSelectionMode(true);
+                  toggleSelect(obj);
+                },
+          child: child,
+        ),
       );
 
   Widget buildTableRow(FileItemModel obj) => itemGestures(
@@ -317,7 +323,14 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                         if (selectionMode) exitSelection();
                       }
                     : null,
-                child: child,
+                child: _DragSelect(
+                  selected: selected,
+                  onSelect: (items) {
+                    pageFocus.requestFocus();
+                    _select(items);
+                  },
+                  child: child,
+                ),
               ),
             ),
             if (hasDetailsPanel(context))
@@ -791,6 +804,185 @@ class ActionItem extends StatelessWidget {
                     color: danger ? AppColors.danger : AppColors.ink2)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 鼠标按住右键拖动框选（按住 Ctrl 时追加到已选项）。
+/// 不移动则仍是普通右键菜单。
+/// 拖到列表上下边缘时自动滚动。
+class _DragSelect extends StatefulWidget {
+  final Set<FileItemModel> selected;
+  final ValueChanged<Iterable<FileItemModel>> onSelect;
+  final Widget child;
+
+  const _DragSelect({
+    required this.selected,
+    required this.onSelect,
+    required this.child,
+  });
+
+  @override
+  State<_DragSelect> createState() => _DragSelectState();
+}
+
+class _DragSelectState extends State<_DragSelect> {
+  static const _edge = 40.0;
+
+  Offset? _start;
+  Offset _pointer = Offset.zero;
+  Rect? _rect;
+  Set<FileItemModel> _base = {};
+  /// 框内的项目；滚出缓存区（未构建）的保持原状态
+  final Set<FileItemModel> _hits = {};
+  ScrollPosition? _scroll;
+  double _startPixels = 0;
+  Timer? _timer;
+
+  void _down(PointerDownEvent e) {
+    if (e.kind != PointerDeviceKind.mouse || e.buttons != kSecondaryButton) {
+      return;
+    }
+    final keys = HardwareKeyboard.instance;
+    _base = keys.isControlPressed || keys.isMetaPressed
+        ? widget.selected.toSet()
+        : {};
+    _start = e.localPosition;
+  }
+
+  void _move(PointerMoveEvent e) {
+    final start = _start;
+    if (start == null) return;
+    _pointer = e.localPosition;
+    if (_timer == null) {
+      // 与点击手势的容差一致：超过后右键菜单手势已取消
+      if ((_pointer - start).distance <= kTouchSlop) return;
+      _hits.clear();
+      _scroll = _findScroll();
+      _startPixels = _scroll?.pixels ?? 0;
+      _timer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+        _autoScroll();
+        _update();
+      });
+    }
+    _update();
+  }
+
+  /// 文件列表的纵向滚动位置（忽略收藏栏等横向滚动）
+  ScrollPosition? _findScroll() {
+    ScrollPosition? found;
+    void visit(Element el) {
+      if (found != null) return;
+      if (el is StatefulElement && el.state is ScrollableState) {
+        final position = (el.state as ScrollableState).position;
+        if (position.axis == Axis.vertical) {
+          found = position;
+          return;
+        }
+      }
+      el.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  Rect _bounds(BuildContext c) {
+    final box = c.findRenderObject() as RenderBox;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// 列表视口（本组件坐标）
+  Rect get _viewport {
+    final own = _bounds(context);
+    final scroll = _scroll?.context.notificationContext;
+    return (scroll == null ? own : _bounds(scroll)).shift(-own.topLeft);
+  }
+
+  /// 指针靠近或超出上下边缘时滚动，越靠外越快
+  void _autoScroll() {
+    final scroll = _scroll;
+    if (scroll == null) return;
+    final view = _viewport;
+    final over = _pointer.dy < view.top + _edge
+        ? _pointer.dy - view.top - _edge
+        : _pointer.dy > view.bottom - _edge
+            ? _pointer.dy - view.bottom + _edge
+            : 0.0;
+    if (over == 0) return;
+    final to = (scroll.pixels + (over / 3).clamp(-24.0, 24.0))
+        .clamp(scroll.minScrollExtent, scroll.maxScrollExtent);
+    if (to != scroll.pixels) scroll.jumpTo(to);
+  }
+
+  void _update() {
+    final view = _viewport;
+    Offset clamp(Offset p) => Offset(p.dx.clamp(view.left, view.right),
+        p.dy.clamp(view.top, view.bottom));
+    // 起点随内容一起滚动
+    final scrolled = (_scroll?.pixels ?? 0) - _startPixels;
+    final area =
+        Rect.fromPoints(clamp(_start!).translate(0, -scrolled), clamp(_pointer));
+    _collect(area.shift(_bounds(context).topLeft));
+    final visible = area.intersect(view);
+    if (visible != _rect) setState(() => _rect = visible);
+    final next = {..._base, ..._hits};
+    if (!setEquals(next, widget.selected)) widget.onSelect(next);
+  }
+
+  void _collect(Rect area) {
+    void visit(Element el) {
+      final w = el.widget;
+      if (w is MetaData && w.metaData is FileItemModel) {
+        final item = w.metaData as FileItemModel;
+        _bounds(el).overlaps(area) ? _hits.add(item) : _hits.remove(item);
+        return;
+      }
+      el.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+  }
+
+  void _end(PointerEvent e) {
+    _timer?.cancel();
+    _timer = null;
+    _start = null;
+    if (_rect != null) setState(() => _rect = null);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _end,
+      onPointerCancel: _end,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          if (_rect != null)
+            Positioned.fromRect(
+              rect: _rect!,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    border: Border.all(color: AppColors.primary),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
