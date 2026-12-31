@@ -326,10 +326,7 @@ class AudioPlayerService extends ChangeNotifier {
         sources.add(ProgressiveAudioSource(Uri.parse(urls[i]), tag: item));
         mediaItems.add(item);
       }
-      await _player.setAudioSource(
-        ConcatenatingAudioSource(children: sources),
-        initialIndex: currentIndex,
-      );
+      await _player.setAudioSources(sources, initialIndex: currentIndex);
       await _player.setVolume(volume);
       await _player.setLoopMode(_loopModeFor(loop));
       // 先同步通知栏队列与曲目信息，再开始播放：

@@ -49,7 +49,7 @@ class ReveAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> skipToPrevious() => _skipRelative(-1);
 
   Future<void> _skipRelative(int delta) async {
-    final len = _player.sequence?.length ?? 0;
+    final len = _player.sequence.length;
     final idx = _player.currentIndex;
     if (len == 0 || idx == null) return;
     await _player.seek(Duration.zero, index: (idx + delta + len) % len);

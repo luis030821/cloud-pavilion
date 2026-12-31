@@ -40,7 +40,7 @@ dependencies:
   # 视频/音频预览
   video_player: ^2.8.0
   # 后台播放 + 系统媒体通知栏（锁屏/退出后持续播放，通知栏暂停/切歌）
-  just_audio: ^0.9.0
+  just_audio: ^0.10.0
   audio_service: ^0.18.0
   # Linux / Windows 的视频与音频播放后端（libmpv；Linux 需安装系统包 mpv）
   video_player_media_kit: ^2.0.0
@@ -79,7 +79,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0
+  flutter_lints: ^6.0.0
   # 一键生成各密度 App 图标（dart run flutter_launcher_icons）
   flutter_launcher_icons: ^0.14.1
 
