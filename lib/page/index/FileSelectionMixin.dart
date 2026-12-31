@@ -36,6 +36,9 @@ ValueNotifier<bool> _loadDetailsPanel() {
 bool hasDetailsPanel(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= 1200;
 
+// 比选中延迟长，慢一点的双击也能打开（GNOME 默认 400ms，Windows 500ms）
+const _doubleClickWindow = Duration(milliseconds: 400);
+
 /// 文件多选与批量操作（存储页 / 分类页共用）
 ///
 /// 提供：多选状态、底部操作条（下载 / 分享 / 删除 / 更多）、
@@ -78,14 +81,17 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   FileItemModel? _anchor;
   String? _lastTapPath;
   DateTime _lastTapAt = DateTime(0);
+  Timer? _selectTimer; // 单击选中延后执行，给双击留时间
 
   @override
   void dispose() {
+    _selectTimer?.cancel();
     pageFocus.dispose();
     super.dispose();
   }
 
   void _select(Iterable<FileItemModel> items) {
+    _selectTimer?.cancel();
     final next = items.toSet();
     setState(() {
       selected
@@ -111,11 +117,13 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       return;
     }
     pageFocus.requestFocus();
+    final pending = _selectTimer?.isActive ?? false;
+    _selectTimer?.cancel();
     final keys = HardwareKeyboard.instance;
     final ctrl = keys.isControlPressed || keys.isMetaPressed;
     final now = DateTime.now();
     final isDouble = _lastTapPath == obj.path &&
-        now.difference(_lastTapAt) < kDoubleTapTimeout;
+        now.difference(_lastTapAt) < _doubleClickWindow;
     _lastTapPath = obj.path;
     _lastTapAt = now;
     final items = visibleItems;
@@ -127,6 +135,8 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       _select(items.sublist(from < to ? from : to, (from < to ? to : from) + 1));
       return;
     }
+    // Ctrl 加选时，上一个尚未生效的单击先生效
+    if (ctrl && pending) _select([_anchor!]);
     _anchor = obj;
     if (ctrl) {
       _select(selected.contains(obj)
@@ -137,12 +147,16 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       exitSelection();
       openItem(obj);
     } else {
-      _select([obj]);
+      // 延后选中，双击打开时不会先闪一下选中状态
+      _selectTimer = Timer(kDoubleTapTimeout, () {
+        if (visibleItems.contains(obj)) _select([obj]);
+      });
     }
   }
 
   /// 弹出 [obj] 的操作菜单；若它已在选中项内，则作用于全部选中项
   void showItemMenu(FileItemModel obj, Offset position) {
+    _selectTimer?.cancel();
     if (!selected.contains(obj)) _select([obj]);
     showActionMenu(context, position, fileActions());
   }
@@ -320,6 +334,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                 onTap: isDesktopOS
                     ? () {
                         pageFocus.requestFocus();
+                        _selectTimer?.cancel();
                         if (selectionMode) exitSelection();
                       }
                     : null,
@@ -387,6 +402,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       );
 
   void setSelectionMode(bool value) {
+    _selectTimer?.cancel();
     setState(() {
       selectionMode = value;
       if (!value) selected.clear();
