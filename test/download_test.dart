@@ -19,6 +19,9 @@ void main() {
   late String base;
   var entity = 'v1';
   final ranges = <String?>[];
+  // 正在处理的下载请求数及其峰值
+  var active = 0;
+  var peak = 0;
 
   setUp(() async {
     HttpOverrides.global = null;
@@ -45,6 +48,15 @@ void main() {
         ranges.add(range);
         if (body == 'expired') {
           res.statusCode = 403;
+        } else if (body.startsWith('slow')) {
+          active++;
+          if (active > peak) peak = active;
+          await Future.delayed(const Duration(milliseconds: 30));
+          active--;
+          res.write(body);
+        } else if (range == 'bytes=${body.length}-') {
+          res.statusCode = 416;
+          res.headers.set('content-range', 'bytes */${body.length}');
         } else if (range != null) {
           final from = int.parse(RegExp(r'\d+').firstMatch(range)![0]!);
           res.statusCode = 206;
@@ -167,6 +179,41 @@ void main() {
     manager.tasks.add(task);
     return task;
   }
+
+  test('已下完但未转存：续传时直接转存', () async {
+    final task = await interrupted();
+    File(task.savePath).writeAsStringSync('abcdef');
+    task.totalSize = 0; // 进程被杀时未保存总大小
+    await manager.retry(task);
+    expect(task.error, isNull);
+    expect(task.status, DownloadStatus.finished);
+    expect(ranges, ['bytes=6-']);
+    expect(File(task.savePath).readAsStringSync(), 'abcdef');
+  });
+
+  test('同时下载数有上限，全部完成', () async {
+    peak = 0;
+    await Future.wait([
+      for (var i = 0; i < 20; i++)
+        manager.startDownload('$i.txt', '$base/f/slow$i'),
+    ]);
+    expect(manager.tasks.map((t) => t.status).toSet(),
+        {DownloadStatus.finished});
+    expect(peak, DownloadManager.maxConcurrent);
+  });
+
+  test('下载中暂停后立即继续：最终完成', () async {
+    final first = manager.startDownload('p.txt', '$base/f/slowpause');
+    final task = manager.tasks.single;
+    while (active == 0) {
+      await Future.delayed(const Duration(milliseconds: 1));
+    }
+    manager.cancel(task);
+    await Future.wait([manager.retry(task), first]);
+    expect(task.error, isNull);
+    expect(task.status, DownloadStatus.finished);
+    expect(File(task.savePath).readAsStringSync(), 'slowpause');
+  });
 
   test('链接过期后换新链接续传', () async {
     final task = await interrupted();

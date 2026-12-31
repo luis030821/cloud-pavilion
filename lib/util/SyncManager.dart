@@ -250,28 +250,32 @@ String conflictName(String path) {
       '(${l10n.syncConflictTag} $stamp)${path.substring(cut)}';
 }
 
-/// 上传整个文件；[previous] 为被覆盖的云端版本。
+/// 上传整个文件；[previous] 为被覆盖的云端版本，[modified] 默认取文件的修改时间。
 /// 返回上传前的本地签名（上传期间又被修改时可据此察觉）与新的云端信息
 Future<({String sig, FileItemModel item})> uploadFile(File file, String uri,
-    {String? previous}) async {
+    {String? previous, DateTime? modified}) async {
   final stat = await file.stat();
   final session = await FileApi.createUploadSession(uri, stat.size,
-      lastModified: stat.modified.millisecondsSinceEpoch,
+      lastModified: (modified ?? stat.modified).millisecondsSinceEpoch,
       previous: previous);
   final sessionId = session['session_id'] as String;
   final uploader = StorageUploader(session, stat.size);
   try {
     final chunkSize = (session['chunk_size'] as num?)?.toInt() ?? 0;
-    final size = chunkSize > 0 ? chunkSize : stat.size;
-    final raf = await file.open();
-    try {
-      // 空文件也需发送一个空分片，服务端才会完成上传
-      for (var i = 0; i == 0 || i * size < stat.size; i++) {
-        final left = stat.size - i * size;
-        await uploader.sendChunk(i, await raf.read(left < size ? left : size));
+    if (chunkSize <= 0) {
+      await uploader.sendChunk(0, file);
+    } else {
+      final raf = await file.open();
+      try {
+        // 空文件也需发送一个空分片，服务端才会完成上传
+        for (var i = 0; i == 0 || i * chunkSize < stat.size; i++) {
+          final left = stat.size - i * chunkSize;
+          await uploader.sendChunk(
+              i, await raf.read(left < chunkSize ? left : chunkSize));
+        }
+      } finally {
+        await raf.close();
       }
-    } finally {
-      await raf.close();
     }
     await uploader.finish();
   } catch (_) {

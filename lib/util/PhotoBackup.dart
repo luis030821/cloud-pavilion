@@ -10,16 +10,21 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'package:cloudpavilion/api/FileApi.dart';
-import 'package:cloudpavilion/api/StorageUploader.dart';
 import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'DioUtil.dart';
 import 'ErrorText.dart';
 import 'SpUtils.dart';
+import 'SyncManager.dart' show uploadFile;
 import 'WifiOnly.dart';
 
-/// 一个待备份的照片 / 视频
-typedef BackupItem = ({String id, String name, Future<File?> Function() file});
+/// 一个待备份的照片 / 视频；名称需逐个查询系统相册，仅在确实要上传时读取
+typedef BackupItem = ({
+  String id,
+  Future<String> Function() name,
+  DateTime taken,
+  Future<File?> Function() file
+});
 
 typedef BackupConfig = ({Set<String> albums, String dest});
 
@@ -152,7 +157,8 @@ class PhotoBackup {
             in await album.getAssetListRange(start: 0, end: count)) {
           items.add((
             id: asset.id,
-            name: await asset.titleAsync,
+            name: () => asset.titleAsync,
+            taken: asset.createDateTime,
             file: () => asset.originFile,
           ));
         }
@@ -205,16 +211,19 @@ class PhotoBackup {
   /// 云端已有同名同大小文件视为已备份；同名但内容不同则另存，绝不覆盖
   static Future<void> _uploadUnique(
       File file, int size, String dest, BackupItem item) async {
-    final dot = item.name.lastIndexOf('.');
-    final cut = dot < 0 ? item.name.length : dot;
+    final title = await item.name();
+    final dot = title.lastIndexOf('.');
+    final cut = dot < 0 ? title.length : dot;
     final names = [
-      item.name,
-      '${item.name.substring(0, cut)}_${item.id}${item.name.substring(cut)}',
+      title,
+      '${title.substring(0, cut)}_${item.id}${title.substring(cut)}',
     ];
     for (final name in names) {
       final uri = '$dest/${Uri.encodeComponent(name)}';
       try {
-        await _upload(file, size, uri);
+        // 原图可能是系统导出的副本，其修改时间不是拍摄时间
+        await uploadFile(file, uri, modified: item.taken);
+        FileApi.invalidateListCache();
         status.value = (
           running: true,
           uploaded: status.value.uploaded + 1,
@@ -228,32 +237,5 @@ class PhotoBackup {
         if (name == names.last) rethrow;
       }
     }
-  }
-
-  static Future<void> _upload(File file, int size, String uri) async {
-    final session = await FileApi.createUploadSession(uri, size);
-    final uploader = StorageUploader(session, size);
-    final chunk = (session['chunk_size'] as num?)?.toInt() ?? 0;
-    try {
-      final raf = await file.open();
-      try {
-        final total = chunk <= 0 || size == 0 ? 1 : (size + chunk - 1) ~/ chunk;
-        for (var i = 0; i < total; i++) {
-          final bytes = await raf.read(chunk <= 0 ? size : chunk);
-          await uploader.sendChunk(i, bytes);
-        }
-      } finally {
-        await raf.close();
-      }
-      await uploader.finish();
-    } catch (_) {
-      // 释放会话，否则目标名称一直被占用
-      try {
-        await FileApi.deleteUploadSession(
-            session['session_id'] as String, uri);
-      } catch (_) {}
-      rethrow;
-    }
-    FileApi.invalidateListCache();
   }
 }

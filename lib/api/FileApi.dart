@@ -495,21 +495,23 @@ class FileApi {
         data: {'id': sessionId, 'uri': uri});
   }
 
-  /// 上传分片（octet-stream，dio 自动设置 Content-Length）
+  /// 上传分片（octet-stream）；[data] 为字节或流，流须在 [headers] 中给出长度
   static Future<void> uploadChunk(
     String sessionId,
     int index,
-    Uint8List bytes, {
+    Object data, {
+    Map<String, dynamic>? headers,
     ProgressCallback? onSendProgress,
     CancelToken? cancelToken,
   }) async {
     await DioUtil().request('/api/v4/file/upload/$sessionId/$index',
         method: DioMethod.post,
-        data: bytes,
+        data: data,
         cancelToken: cancelToken,
         onSendProgress: onSendProgress,
         options: Options(
           contentType: 'application/octet-stream',
+          headers: headers,
         ));
   }
 

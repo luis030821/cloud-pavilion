@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -41,6 +42,14 @@ class DownloadManager extends ChangeNotifier {
   final List<DownloadTaskModel> tasks = [];
   final Dio _dio = Dio();
   final Map<DownloadTaskModel, CancelToken> _tokens = {};
+
+  /// 同时下载的任务数上限；其余排队，状态同为「下载中」
+  static const maxConcurrent = 5;
+  int _running = 0;
+  final List<Completer<void>> _waiting = [];
+
+  /// 每个任务最近一次执行：同一任务的执行依次进行，避免两次同时写一个文件
+  final Map<DownloadTaskModel, Future<void>> _runs = {};
 
   /// 原生保存到系统 Download 目录的通道
   static const MethodChannel _downloadsChannel =
@@ -292,7 +301,36 @@ class DownloadManager extends ChangeNotifier {
     );
     tasks.add(task);
     _notifyImmediate();
-    await _runDownload(task, systemDownloads: systemDownloads);
+    await _enqueue(task, freshLink: true);
+  }
+
+  /// 等待该任务上一次执行结束与空闲名额后开始下载
+  Future<void> _enqueue(DownloadTaskModel task, {bool freshLink = false}) async {
+    final previous = _runs[task];
+    final done = Completer<void>();
+    _runs[task] = done.future;
+    if (previous != null) await previous;
+    if (_running < maxConcurrent) {
+      _running++;
+    } else {
+      // 排队期间直链可能过期
+      freshLink = false;
+      final slot = Completer<void>();
+      _waiting.add(slot);
+      await slot.future;
+    }
+    try {
+      await _start(task, freshLink: freshLink);
+    } finally {
+      // 名额直接转交给下一个任务
+      if (_waiting.isNotEmpty) {
+        _waiting.removeAt(0).complete();
+      } else {
+        _running--;
+      }
+      if (_runs[task] == done.future) _runs.remove(task);
+      done.complete();
+    }
   }
 
   /// iOS 无法直接打开本地路径；Web 端没有任务记录
@@ -347,18 +385,28 @@ class DownloadManager extends ChangeNotifier {
   ///
   /// 已落盘的部分文件若仍存在，用 Range 从断点续传；否则从头下载。
   Future<void> retry(DownloadTaskModel task) async {
-    if (task.sourceUrl.isEmpty) return;
+    if (task.sourceUrl.isEmpty || task.status == DownloadStatus.downloading) {
+      return;
+    }
     task.status = DownloadStatus.downloading;
     task.error = null;
     task.speed = 0;
+    _notifyImmediate();
+    await _enqueue(task);
+  }
+
+  Future<void> _start(DownloadTaskModel task, {required bool freshLink}) async {
+    // 排队期间可能已被暂停或移除
+    if (!tasks.contains(task) || task.status != DownloadStatus.downloading) {
+      return;
+    }
     // 仅本任务写过数据的文件才算断点（downloaded 为 0 时同名文件可能是别人的）
     final partial = File(task.savePath);
     var resumeFrom =
         task.downloaded > 0 && partial.existsSync() ? partial.lengthSync() : 0;
-    _notifyImmediate();
 
     // 直链有时效：换新链接；云端版本已变（或无从确认）则丢弃断点从头下载
-    if (task.sourceUri.isNotEmpty) {
+    if (!freshLink && task.sourceUri.isNotEmpty) {
       // 换链接期间可被暂停 / 移除，届时 token 已不在
       final token = _tokens[task] = CancelToken();
       try {
@@ -473,15 +521,14 @@ class DownloadManager extends ChangeNotifier {
       task.status = DownloadStatus.finished;
       _notifyImmediate();
     } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) {
-        task.status = DownloadStatus.paused;
-      } else {
-        task.status = DownloadStatus.failed;
-        task.error = errorText(e, l10n.networkError);
-        SmartDialog.showToast(l10n.itemDownloadFailed(task.name, task.error ?? l10n.unknownError));
-      }
+      // 已被暂停 / 移除：状态由取消方设置，此时可能已点了「继续」，不可改动
+      if (_tokens[task] != token) return;
+      task.status = DownloadStatus.failed;
+      task.error = errorText(e, l10n.networkError);
+      SmartDialog.showToast(l10n.itemDownloadFailed(task.name, task.error ?? l10n.unknownError));
       _notifyImmediate();
     } catch (e) {
+      if (_tokens[task] != token) return;
       task.status = DownloadStatus.failed;
       task.error = errorText(e, l10n.saveFileFailed);
       SmartDialog.showToast(l10n.itemDownloadFailed(task.name, task.error ?? l10n.unknownError));
@@ -510,20 +557,33 @@ class DownloadManager extends ChangeNotifier {
       options: Options(
         headers: {'Range': 'bytes=$resumeFrom-'},
         responseType: ResponseType.stream,
+        validateStatus: (s) => s == 200 || s == 206 || s == 416,
       ),
     );
 
     final status = response.statusCode ?? 0;
+    if (status != 206) {
+      // 正文不再需要：立即关闭连接
+      unawaited(response.data!.stream.listen((_) {}).cancel());
+    }
+    // 416 且总大小与本地一致：上次已下完，只差转存（Content-Range: bytes */总大小）
+    if (status == 416) {
+      final range = response.headers.value('content-range') ?? '';
+      final total =
+          int.tryParse(range.split('/').last.trim()) ?? task.totalSize;
+      if (total == resumeFrom) {
+        task.totalSize = total;
+        return;
+      }
+    }
     // 206 = 部分内容，符合续传预期
     if (status != 206) {
       // 服务端不支持 Range（或直链已变更）：退回整体重下
-      final total = int.tryParse(
-              response.headers.value(Headers.contentLengthHeader) ?? '') ??
-          0;
       await _dio.download(
         task.sourceUrl,
         path,
         cancelToken: token,
+        deleteOnError: false,
         onReceiveProgress: (received, t) {
           task.totalSize = t;
           task.progress = t > 0 ? received / t : 0;
@@ -531,7 +591,7 @@ class DownloadManager extends ChangeNotifier {
           _notifyThrottled();
         },
       );
-      if (total == 0) {
+      if (task.totalSize <= 0) {
         task.totalSize = File(path).lengthSync();
       }
       return;

@@ -55,8 +55,8 @@ class UploadManager extends ChangeNotifier {
   /// 待处理（含排队等待）的上传任务
   final List<UploadTaskModel> _queue = [];
 
-  /// 当前正在并发上传的任务数
-  int _running = 0;
+  /// 正在执行的任务；暂停后旧的执行可能尚未退出，此时「继续」须等它结束
+  final Set<UploadTaskModel> _running = {};
 
   /// 最大并行上传数量（默认 5，可自定义 1~20）
   int _maxConcurrent = 5;
@@ -328,7 +328,7 @@ class UploadManager extends ChangeNotifier {
     final available = kIsWeb
         ? _bytes.containsKey(task)
         : File(task.sourcePath).existsSync();
-    if (!available) return;
+    if (!available || task.status == UploadStatus.uploading) return;
     task.status = UploadStatus.uploading;
     task.error = null;
     task.speed = 0;
@@ -346,13 +346,15 @@ class UploadManager extends ChangeNotifier {
   /// 并行分发队列：在未达到并发上限时，从队列取出任务开始上传。
   /// 每个任务上传结束（含失败 / 取消）后自动补跑一次，继续填满并发额度。
   void _pump() {
-    while (_queue.isNotEmpty && _running < _maxConcurrent) {
-      final task = _queue.removeAt(0);
+    for (final task in List.of(_queue)) {
+      if (_running.length >= _maxConcurrent) break;
+      if (_running.contains(task)) continue;
+      _queue.remove(task);
       // 排队期间可能被取消（换个账号 / 用户主动取消），此时跳过
       if (task.status != UploadStatus.uploading) continue;
-      _running++;
+      _running.add(task);
       _runUpload(task).whenComplete(() {
-        _running--;
+        _running.remove(task);
         _pump();
       });
     }
@@ -412,6 +414,7 @@ class UploadManager extends ChangeNotifier {
     _speed[task] = _SpeedState();
     final memory = _bytes[task];
     try {
+      if (memory == null) await _checkSource(task);
       // 续传判定：会话仍有效则复用，跳过已上传分片；否则新建会话从头传
       UploadSessionInfo session;
       if (task.canResume) {
@@ -440,10 +443,9 @@ class UploadManager extends ChangeNotifier {
 
       if (session.chunkSize <= 0) {
         // 不分片：整文件作为 index 0 一次上传（该模式下无法按分片续传）
-        final bytes = memory ?? await File(task.sourcePath).readAsBytes();
         await session.uploader.sendChunk(
           0,
-          bytes,
+          memory ?? File(task.sourcePath),
           cancelToken: token,
           onSendProgress: (sent, total) {
             task.progress = total > 0 ? sent / total : 0;
@@ -466,17 +468,17 @@ class UploadManager extends ChangeNotifier {
       _deletePickedCopy(task);
       // 上传完成：文件列表缓存失效，返回目录时可见新文件
       FileApi.invalidateListCache();
-    } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) {
-        task.status = UploadStatus.paused;
-        // 用户主动取消 = 暂停：**保留**会话与已传分片，允许之后从断点续传。
-        // 会话本身有服务端 TTL，过期后 canResume 会自然失效并从头开始。
-        _sessions.remove(task);
-      } else {
-        await _handleFailure(task, e, errorText(e, l10n.networkError));
-      }
     } catch (e) {
-      await _handleFailure(task, e, errorText(e, l10n.unknownError));
+      // 用户主动取消 = 暂停：**保留**会话与已传分片，允许之后从断点续传。
+      // 会话本身有服务端 TTL，过期后 canResume 会自然失效并从头开始。
+      // 状态由取消方设置，此时可能已点了「继续」，不可改动
+      if (_tokens[task] == token) {
+        await _handleFailure(
+            task,
+            e,
+            errorText(
+                e, e is DioException ? l10n.networkError : l10n.unknownError));
+      }
     } finally {
       _tokens.remove(task);
       _speed.remove(task);
@@ -487,9 +489,35 @@ class UploadManager extends ChangeNotifier {
     }
   }
 
+  /// 记录源文件的大小与修改时间；与上次不同则丢弃断点，避免把两个版本拼在一起
+  Future<void> _checkSource(UploadTaskModel task) async {
+    final stat = await File(task.sourcePath).stat();
+    if (stat.type == FileSystemEntityType.notFound) {
+      throw FileSystemException('', task.sourcePath);
+    }
+    final modified = stat.modified.millisecondsSinceEpoch;
+    if (task.size != stat.size ||
+        (task.modifiedAt != null && task.modifiedAt != modified)) {
+      final sessionId = task.sessionId;
+      task.clearResumeContext();
+      if (sessionId != null && sessionId.isNotEmpty) {
+        // 须先释放：占位文件仍在时无法为同一名称新建会话
+        try {
+          await FileApi.deleteUploadSession(sessionId, task.uri);
+        } catch (_) {}
+      }
+      task
+        ..size = stat.size
+        ..progress = 0
+        ..uploaded = 0;
+    }
+    task.modifiedAt = modified;
+  }
+
   /// 创建上传会话（含过期时间解析）
   Future<UploadSessionInfo> _createSession(UploadTaskModel task) async {
-    final raw = await FileApi.createUploadSession(task.uri, task.size);
+    final raw = await FileApi.createUploadSession(task.uri, task.size,
+        lastModified: task.modifiedAt);
     final expiresRaw = raw['expires'];
     // 服务端 expires 可能是秒级 unix 时间戳或毫秒时间戳，统一归一到毫秒
     int expiresAtMs = 0;
@@ -539,13 +567,11 @@ class UploadManager extends ChangeNotifier {
         // 表现为进度条长期停留在 0% 直到最后直接变成「上传完成」。
         // 片内进度归零：本片即将从头发送
         task.currentChunkSent = 0;
-        await _uploadChunkWithRetry(
-          task,
-          session.uploader,
+        await session.uploader.sendChunk(
           index,
           bytes,
-          token,
-          onProgress: (sent) {
+          cancelToken: token,
+          onSendProgress: (sent, _) {
             // 记录片内进度：中断后重试时据此恢复显示，不让进度跳回 0%
             task.currentChunkSent = sent;
             // 用 offset + sent 折算全局已上传字节，保证整个上传过程实时刷新
@@ -582,74 +608,11 @@ class UploadManager extends ChangeNotifier {
             ? (task.size - offset)
             : session.chunkSize;
         final bytes = await read(offset, len);
-        await _uploadChunkWithRetry(
-          task,
-          session.uploader,
-          lastIndex,
-          bytes,
-          token,
-          onProgress: (_) {},
-        );
+        await session.uploader
+            .sendChunk(lastIndex, bytes, cancelToken: token);
       }
     } finally {
       await raf?.close();
-    }
-  }
-
-  /// 单个分片上传，失败时按指数退避重试（与官方 Web 端一致：最多 3 次）
-  Future<void> _uploadChunkWithRetry(
-    UploadTaskModel task,
-    StorageUploader uploader,
-    int index,
-    Uint8List bytes,
-    CancelToken token, {
-    required void Function(int sent) onProgress,
-  }) async {
-    const maxRetries = 3;
-    for (var attempt = 0;; attempt++) {
-      try {
-        await uploader.sendChunk(
-          index,
-          bytes,
-          cancelToken: token,
-          onSendProgress: (sent, _) => onProgress(sent),
-        );
-        return;
-      } catch (e) {
-        if (e is DioException && CancelToken.isCancel(e)) rethrow;
-        // 分片重试期间网络抖动：指数退避 1s / 2s / 4s
-        final retryable = _isRetryableChunkError(e);
-        if (!retryable || attempt >= maxRetries) rethrow;
-        await Future.delayed(Duration(seconds: 1 << attempt));
-        if (token.isCancelled) {
-          // 退避等待期间被取消：抛出可被上层识别的取消异常
-          throw DioException(
-            requestOptions: RequestOptions(path: ''),
-            type: DioExceptionType.cancel,
-            error: 'cancelled',
-          );
-        }
-      }
-    }
-  }
-
-  /// 分片错误是否值得重试：网络类错误重试；会话过期 / 分片越界等业务错误不重试，
-  /// 交由上层重建会话
-  bool _isRetryableChunkError(Object e) {
-    if (e is! DioException) return false;
-    switch (e.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-      case DioExceptionType.connectionError:
-      case DioExceptionType.unknown:
-        return true;
-      case DioExceptionType.badResponse:
-        // 5xx 可重试；4xx（会话过期 40011 / 分片越界 40012 等）不重试
-        final code = e.response?.statusCode ?? 0;
-        return code >= 500;
-      default:
-        return false;
     }
   }
 

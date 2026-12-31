@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -40,19 +41,60 @@ class StorageUploader {
 
   bool get isDirect => _type != 'local';
 
-  /// 上传第 [index] 个分片
-  Future<void> sendChunk(int index, Uint8List bytes,
+  /// 上传第 [index] 个分片；[data] 为 [Uint8List]，或（不分片时）整个 [File]，
+  /// 后者以流发送，不占用内存。
+  ///
+  /// 网络错误与 5xx 按指数退避重试（与官方 Web 端一致：最多 3 次）；会话过期 /
+  /// 分片越界等业务错误不重试，交由上层重建会话
+  Future<void> sendChunk(int index, Object data,
       {ProgressCallback? onSendProgress, CancelToken? cancelToken}) async {
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await _sendOnce(index, data, onSendProgress, cancelToken);
+      } on DioException catch (e) {
+        if (attempt >= 3 || !_isRetryable(e)) rethrow;
+        await Future.delayed(Duration(seconds: 1 << attempt));
+        // 退避等待期间被取消
+        final cancelled = cancelToken?.cancelError;
+        if (cancelled != null) throw cancelled;
+      }
+    }
+  }
+
+  static bool _isRetryable(DioException e) => switch (e.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.connectionError ||
+        DioExceptionType.unknown =>
+          true,
+        DioExceptionType.badResponse => (e.response?.statusCode ?? 0) >= 500,
+        _ => false,
+      };
+
+  Future<void> _sendOnce(int index, Object chunk,
+      ProgressCallback? onSendProgress, CancelToken? cancelToken) async {
+    final length =
+        chunk is File ? await chunk.length() : (chunk as Uint8List).length;
+    // 每次发送都重新打开：流只能读取一次
+    Object body([int from = 0]) => chunk is File
+        ? chunk.openRead(from)
+        : Uint8List.sublistView(chunk as Uint8List, from);
+    // 流没有长度信息，必须显式给出，否则会以 chunked 编码发送而被拒绝
+    Map<String, String> sized(int from) =>
+        {if (chunk is File) Headers.contentLengthHeader: '${length - from}'};
+
     Future<Response> send(String method, String url,
-            {Object? data, Map<String, String>? headers}) =>
+            {int from = 0, Map<String, String>? headers}) =>
         _send(method, url,
-            data: data ?? bytes,
-            headers: headers,
+            data: body(from),
+            headers: {...sized(from), ...?headers},
             onSendProgress: onSendProgress,
             cancelToken: cancelToken);
     switch (_type) {
       case 'local':
-        await FileApi.uploadChunk(_id, index, bytes,
+        await FileApi.uploadChunk(_id, index, body(),
+            headers: sized(0),
             onSendProgress: onSendProgress, cancelToken: cancelToken);
       case 'remote':
         final res = await send('POST', '${_urls[0]}?chunk=$index',
@@ -67,7 +109,7 @@ class StorageUploader {
             headers: {'Authorization': 'UpToken $_credential'});
         _etags['$index'] = res.data['etag'];
       case 'onedrive':
-        await _sendRange(index * _chunkSize, bytes, send, cancelToken);
+        await _sendRange(index * _chunkSize, length, send, cancelToken);
       default:
         // shortcut: 又拍云（upyun）等策略未实现，有用户需要时再补
         throw UnsupportedError('Storage policy: $_type');
@@ -77,16 +119,15 @@ class StorageUploader {
   /// OneDrive 只接受它期望的下一段：续传时先跳过已收到的部分
   Future<void> _sendRange(
       int start,
-      Uint8List bytes,
+      int length,
       Future<Response> Function(String, String,
-              {Object? data, Map<String, String>? headers})
+              {int from, Map<String, String>? headers})
           send,
       CancelToken? cancelToken) async {
     Future<void> put(int from) => send('PUT', _urls[0],
-            data: Uint8List.sublistView(bytes, from - start),
+            from: from - start,
             headers: {
-              'Content-Range':
-                  'bytes $from-${start + bytes.length - 1}/$size'
+              'Content-Range': 'bytes $from-${start + length - 1}/$size'
             });
     try {
       await put(start);
@@ -97,7 +138,7 @@ class StorageUploader {
       final next = int.parse(
           (status.data['nextExpectedRanges'][0] as String).split('-').first);
       if (next < start) rethrow;
-      if (next < start + bytes.length) await put(next);
+      if (next < start + length) await put(next);
     }
   }
 

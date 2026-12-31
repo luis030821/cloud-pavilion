@@ -15,6 +15,8 @@ void main() {
     // 云端已有：same.jpg 同大小，other.jpg 大小不同
     final remote = {'same.jpg': 3, 'other.jpg': 99};
     final uploaded = <String>[];
+    final named = <String>[];
+    final dates = <Object?>{};
     final methods = <String>{};
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
@@ -23,6 +25,7 @@ void main() {
       Object res = {'code': 0};
       if (req.uri.path == '/api/v4/file/upload') {
         final name = (jsonDecode(body)['uri'] as String).split('/').last;
+        dates.add(jsonDecode(body)['last_modified']);
         res = remote.containsKey(name)
             ? {'code': 40004, 'msg': 'exists'}
             : {
@@ -54,14 +57,26 @@ void main() {
         ('2', 'same.jpg'),
         ('3', 'other.jpg')
       ])
-        (id: id, name: name, file: () async => file),
+        (
+          id: id,
+          name: () async {
+            named.add(name);
+            return name;
+          },
+          taken: DateTime.fromMillisecondsSinceEpoch(1234567890000),
+          file: () async => file
+        ),
     ];
     expect(await PhotoBackup.backup(items, 'cloudreve://my/Backup'), isNull);
     expect(uploaded, ['new.jpg', 'other_3.jpg']);
 
+    expect(dates, {1234567890000}); // 拍摄时间，而非上传时间
+
     uploaded.clear();
+    named.clear();
     expect(await PhotoBackup.backup(items, 'cloudreve://my/Backup'), isNull);
     expect(uploaded, isEmpty);
+    expect(named, isEmpty); // 已备份的不再查询名称
     expect(methods, isNot(contains('DELETE')));
 
     await server.close(force: true);

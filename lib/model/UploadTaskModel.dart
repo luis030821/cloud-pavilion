@@ -8,7 +8,10 @@ class UploadTaskModel {
   final String name;
   final String uri; // 目标云端 URI
   final String sourcePath; // 本地源文件路径
-  final int size;
+  int size;
+
+  /// 源文件的修改时间（毫秒）：续传前据此确认文件未变；Web 端为 null
+  int? modifiedAt;
   double progress = 0;
 
   /// 已上传字节数（实时进度展示用）
@@ -106,6 +109,7 @@ class UploadTaskModel {
         'uri': uri,
         'sourcePath': sourcePath,
         'size': size,
+        'modifiedAt': modifiedAt,
         'progress': progress,
         'uploaded': uploaded,
         'status': status.name,
@@ -125,7 +129,9 @@ class UploadTaskModel {
         uri: json['uri'] as String? ?? '',
         sourcePath: json['sourcePath'] as String? ?? '',
         size: json['size'] as int? ?? 0,
-      )..progress = (json['progress'] as num?)?.toDouble() ?? 0
+      )
+        ..modifiedAt = json['modifiedAt'] as int?
+        ..progress = (json['progress'] as num?)?.toDouble() ?? 0
         ..uploaded = (json['uploaded'] as num?)?.toInt() ?? 0
         ..status = UploadStatus.values.asNameMap()[json['status'] as String?] ??
             UploadStatus.failed
