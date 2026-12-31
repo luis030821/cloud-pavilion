@@ -557,6 +557,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resume => 'Resume';
 
   @override
+  String nameConflictMessage(String name) {
+    return '“$name” already exists. Replacing uploads a new version; the old one is kept if version history is on.';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '“$name” already exists as a folder or shortcut, so it can\'t be replaced.';
+  }
+
+  @override
+  String get replaceFile => 'Replace';
+
+  @override
+  String get keepBoth => 'Keep both';
+
+  @override
+  String get skipFile => 'Skip';
+
+  @override
+  String applyToAll(int count) {
+    return 'Apply to all $count conflicts';
+  }
+
+  @override
+  String get uploadNameConflict =>
+      'The name is taken or the file changed on the server. Resume to choose what to do';
+
+  @override
   String get uploadCompleted => 'Upload completed';
 
   @override

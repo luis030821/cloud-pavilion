@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart' hide FileType;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/WorkflowApi.dart';
@@ -25,6 +24,7 @@ import 'package:cloudpavilion/page/tools/AddShareLink.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/page/tools/SyncFoldersPage.dart';
+import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import '../../util/AudioPlayerService.dart';
 import '../../util/DownloadManager.dart';
 import '../../util/ErrorText.dart';
@@ -37,8 +37,6 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 /// 存储主页（列表 / 网格 / 多选）
 /// 存储页视图：列表 / 网格 / 画廊（画廊为纯缩略图墙，全局共用）
 enum _View { list, grid, gallery }
-
-typedef _Upload = ({String name, String path, int size, Uint8List? bytes});
 
 class Index extends StatefulWidget {
   /// 多选状态变化回调（用于隐藏底部主导航栏）
@@ -1489,7 +1487,7 @@ class _IndexState extends State<Index>
     setState(() => _dragging = false);
     // 上层有页面 / 弹窗时不接收
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final files = <_Upload>[];
+    final files = <UploadFile>[];
     for (final f in details.files) {
       if (f is DropItemDirectory) continue;
       final bytes = kIsWeb ? await f.readAsBytes() : null;
@@ -1507,20 +1505,23 @@ class _IndexState extends State<Index>
     }
   }
 
-  Future<void> _upload(List<_Upload> files) async {
+  Future<void> _upload(List<UploadFile> files) async {
     final menu = await SpUtils.getString(menuKey);
-    if (menu.isEmpty) return;
-    for (final f in files) {
+    if (menu.isEmpty || !mounted) return;
+    final planned =
+        await planUploads(menu, files, conflictDialog(context));
+    for (final p in planned) {
       UploadManager.instance.startUpload(
-        name: f.name,
-        uri: '$menu/${Uri.encodeComponent(f.name)}',
-        sourcePath: f.path,
-        size: f.size,
-        bytes: f.bytes,
+        name: p.name,
+        uri: p.uri,
+        sourcePath: p.file.path,
+        size: p.file.size,
+        bytes: p.file.bytes,
+        previous: p.previous,
       );
     }
-    final added = files.length;
-    if (!mounted) return;
+    final added = planned.length;
+    if (added == 0 || !mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(appSnack(l10n.uploadsAdded(added)));
   }

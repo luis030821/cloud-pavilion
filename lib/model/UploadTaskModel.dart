@@ -5,8 +5,8 @@ enum UploadStatus { uploading, finished, failed, paused }
 
 /// 后台上传任务模型
 class UploadTaskModel {
-  final String name;
-  final String uri; // 目标云端 URI
+  String name;
+  String uri; // 目标云端 URI
   final String sourcePath; // 本地源文件路径
   int size;
 
@@ -21,6 +21,12 @@ class UploadTaskModel {
   double speed = 0;
   UploadStatus status = UploadStatus.uploading;
   String? error;
+
+  /// 被覆盖文件的当前版本 ID；非空表示以新版本覆盖同名文件
+  String? previous;
+
+  /// 因目标重名（或覆盖目标已变化）而失败：重试前需让用户选择
+  bool conflict = false;
 
   // ---------- 断点续传上下文 ----------
   //
@@ -114,6 +120,8 @@ class UploadTaskModel {
         'uploaded': uploaded,
         'status': status.name,
         'error': error,
+        'previous': previous,
+        'conflict': conflict,
         'sessionId': sessionId,
         'sessionExpiresAt': sessionExpiresAt,
         'uploadedChunks': uploadedChunks,
@@ -136,6 +144,8 @@ class UploadTaskModel {
         ..status = UploadStatus.values.asNameMap()[json['status'] as String?] ??
             UploadStatus.failed
         ..error = json['error'] as String?
+        ..previous = json['previous'] as String?
+        ..conflict = json['conflict'] as bool? ?? false
         ..sessionId = json['sessionId'] as String?
         ..sessionExpiresAt = (json['sessionExpiresAt'] as num?)?.toInt()
         ..uploadedChunks =

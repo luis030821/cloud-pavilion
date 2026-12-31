@@ -560,6 +560,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get resume => 'Reanudar';
 
   @override
+  String nameConflictMessage(String name) {
+    return '«$name» ya existe. Al reemplazar se sube una versión nueva; la anterior se conserva si el historial de versiones está activado.';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '«$name» ya existe como carpeta o acceso directo, así que no se puede reemplazar.';
+  }
+
+  @override
+  String get replaceFile => 'Reemplazar';
+
+  @override
+  String get keepBoth => 'Conservar ambos';
+
+  @override
+  String get skipFile => 'Omitir';
+
+  @override
+  String applyToAll(int count) {
+    return 'Aplicar a los $count conflictos';
+  }
+
+  @override
+  String get uploadNameConflict =>
+      'El nombre está ocupado o el archivo cambió en el servidor. Reanuda para elegir qué hacer';
+
+  @override
   String get uploadCompleted => 'Subida completada';
 
   @override

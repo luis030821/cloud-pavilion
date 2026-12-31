@@ -1012,6 +1012,48 @@ abstract class AppLocalizations {
   /// **'Reanudar'**
   String get resume;
 
+  /// No description provided for @nameConflictMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'«{name}» ya existe. Al reemplazar se sube una versión nueva; la anterior se conserva si el historial de versiones está activado.'**
+  String nameConflictMessage(String name);
+
+  /// No description provided for @nameConflictFolderMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'«{name}» ya existe como carpeta o acceso directo, así que no se puede reemplazar.'**
+  String nameConflictFolderMessage(String name);
+
+  /// No description provided for @replaceFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar'**
+  String get replaceFile;
+
+  /// No description provided for @keepBoth.
+  ///
+  /// In es, this message translates to:
+  /// **'Conservar ambos'**
+  String get keepBoth;
+
+  /// No description provided for @skipFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Omitir'**
+  String get skipFile;
+
+  /// No description provided for @applyToAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar a los {count} conflictos'**
+  String applyToAll(int count);
+
+  /// No description provided for @uploadNameConflict.
+  ///
+  /// In es, this message translates to:
+  /// **'El nombre está ocupado o el archivo cambió en el servidor. Reanuda para elegir qué hacer'**
+  String get uploadNameConflict;
+
   /// No description provided for @uploadCompleted.
   ///
   /// In es, this message translates to:

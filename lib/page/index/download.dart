@@ -4,6 +4,7 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:cloudpavilion/model/UploadTaskModel.dart';
+import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
@@ -617,7 +618,7 @@ class _UploadRow extends StatelessWidget {
                   icon: Icons.play_arrow,
                   label: l10n.resume,
                   primary: true,
-                  onTap: () => UploadManager.instance.retry(task),
+                  onTap: () => retryUpload(task, conflictDialog(context)),
                 ),
                 const SizedBox(width: 6),
                 _TaskActionButton(

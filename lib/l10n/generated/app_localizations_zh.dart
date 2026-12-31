@@ -505,6 +505,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resume => '继续';
 
   @override
+  String nameConflictMessage(String name) {
+    return '“$name”已存在。覆盖会上传新版本；启用版本保留时旧版本会保留。';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '“$name”已是文件夹或快捷方式，无法覆盖。';
+  }
+
+  @override
+  String get replaceFile => '覆盖';
+
+  @override
+  String get keepBoth => '保留两者';
+
+  @override
+  String get skipFile => '跳过';
+
+  @override
+  String applyToAll(int count) {
+    return '应用到全部 $count 个重名项';
+  }
+
+  @override
+  String get uploadNameConflict => '名称已被占用或服务器上的文件已变化，点击继续选择处理方式';
+
+  @override
   String get uploadCompleted => '上传完成';
 
   @override
