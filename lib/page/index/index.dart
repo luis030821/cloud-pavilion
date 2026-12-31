@@ -631,6 +631,13 @@ class _IndexState extends State<Index>
           onTap: onUpload,
           danger: false
         ),
+        if (isDesktopOS && !kIsWeb)
+          (
+            icon: Icons.drive_folder_upload_outlined,
+            label: l10n.uploadFolder,
+            onTap: onUploadFolder,
+            danger: false
+          ),
         (
           icon: Icons.create_new_folder_outlined,
           label: l10n.newFolder,
@@ -1477,9 +1484,16 @@ class _IndexState extends State<Index>
             name: f.name,
             path: kIsWeb ? '' : f.path!,
             size: f.size,
-            bytes: f.bytes
+            bytes: f.bytes,
+            dir: ''
           ),
     ]);
+  }
+
+  /// 选择一个本地文件夹整体上传（桌面端）
+  void onUploadFolder() async {
+    final path = await FilePicker.platform.getDirectoryPath();
+    if (path != null) await _upload(const [], folders: [path]);
   }
 
   /// 拖入窗口的文件上传到当前目录
@@ -1488,28 +1502,54 @@ class _IndexState extends State<Index>
     // 上层有页面 / 弹窗时不接收
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final files = <UploadFile>[];
+    final folders = <String>[];
     for (final f in details.files) {
-      if (f is DropItemDirectory) continue;
+      if (f is DropItemDirectory) {
+        folders.add(f.path);
+        continue;
+      }
       final bytes = kIsWeb ? await f.readAsBytes() : null;
       files.add((
         name: f.name,
         path: kIsWeb ? '' : f.path,
         size: bytes?.length ?? await f.length(),
-        bytes: bytes
+        bytes: bytes,
+        dir: ''
       ));
     }
-    if (files.isNotEmpty) await _upload(files);
-    if (mounted && details.files.any((f) => f is DropItemDirectory)) {
+    // Web 端无法遍历拖入的文件夹
+    await _upload(files, folders: kIsWeb ? const [] : folders);
+    if (kIsWeb && mounted && folders.isNotEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.dropFoldersSkipped));
     }
   }
 
-  Future<void> _upload(List<UploadFile> files) async {
+  Future<void> _upload(List<UploadFile> files,
+      {List<String> folders = const []}) async {
+    if (files.isEmpty && folders.isEmpty) return;
     final menu = await SpUtils.getString(menuKey);
-    if (menu.isEmpty || !mounted) return;
-    final planned =
-        await planUploads(menu, files, conflictDialog(context));
+    if (menu.isEmpty) return;
+    if (folders.isNotEmpty) {
+      final tree = await prepareFolders(menu, folders);
+      files = [...files, ...tree.files];
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        if (tree.error != null) {
+          messenger.showSnackBar(appSnack(l10n.createFolderFailed(
+              errorText(tree.error!, l10n.unknownError))));
+        }
+        if (tree.unreadable > 0) {
+          messenger.showSnackBar(
+              appSnack(l10n.unreadableSkipped(tree.unreadable)));
+        }
+        // 空文件夹没有上传任务来触发刷新
+        _refresh();
+      }
+    }
+    if (!mounted) return;
+    final planned = await planUploads(menu, files,
+        conflictDialog(context, applyToAll: folders.isNotEmpty));
     for (final p in planned) {
       UploadManager.instance.startUpload(
         name: p.name,

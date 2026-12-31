@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,8 +13,14 @@ import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
-/// 待上传的本地文件
-typedef UploadFile = ({String name, String path, int size, Uint8List? bytes});
+/// 待上传的本地文件；[dir] 为相对目标目录的子目录（`a/b`，空串即目标本身）
+typedef UploadFile = ({
+  String name,
+  String path,
+  int size,
+  Uint8List? bytes,
+  String dir
+});
 
 /// 处理过重名后可直接入队的上传；[previous] 非空表示覆盖（新增版本）
 typedef PlannedUpload = ({
@@ -68,28 +75,42 @@ String _freeName(String name, Set<String> taken) {
   return next;
 }
 
+/// [dest] 下相对目录 [dir] 的 URI
+String _dirUri(String dest, String dir) => dir.isEmpty
+    ? dest
+    : '$dest/${dir.split('/').map(Uri.encodeComponent).join('/')}';
+
 /// 入队前检查目标目录中的重名并逐一询问。
 /// 查询失败时照常上传：服务端拒绝后任务会记为重名，重试时再选择
 Future<List<PlannedUpload>> planUploads(
     String dest, List<UploadFile> files, AskConflict ask) async {
-  var remote = <String, FileItemModel>{};
-  try {
-    remote = await _listAll(dest);
-  } catch (e) {
-    debugPrint('upload conflicts: $e');
+  final remote = <String, Map<String, FileItemModel>>{};
+  for (final dir in {for (final f in files) f.dir}) {
+    try {
+      remote[dir] = await _listAll(_dirUri(dest, dir));
+    } catch (e) {
+      remote[dir] = {};
+      debugPrint('upload conflicts: $e');
+    }
   }
-  var remaining = files.where((f) => remote.containsKey(f.name)).length;
-  final taken = {...remote.keys, for (final f in files) f.name};
-  final claimed = <String>{};
+  var remaining =
+      files.where((f) => remote[f.dir]!.containsKey(f.name)).length;
+  final taken = <String, Set<String>>{
+    for (final e in remote.entries) e.key: {...e.value.keys}
+  };
+  for (final f in files) {
+    taken[f.dir]!.add(f.name);
+  }
+  final claimed = <(String, String)>{};
   final planned = <PlannedUpload>[];
   ConflictChoice? forAll;
   for (final file in files) {
     var name = file.name;
     String? previous;
-    final existing = remote[name];
-    if (claimed.contains(name)) {
+    final existing = remote[file.dir]![name];
+    if (claimed.contains((file.dir, name))) {
       // 同一批里的重名文件：都保留
-      name = _freeName(name, taken);
+      name = _freeName(name, taken[file.dir]!);
       if (existing != null) remaining--;
     } else if (existing != null) {
       var choice = forAll;
@@ -102,23 +123,103 @@ Future<List<PlannedUpload>> planUploads(
       }
       remaining--;
       if (choice == ConflictChoice.keepBoth) {
-        name = _freeName(name, taken);
+        name = _freeName(name, taken[file.dir]!);
       } else if (choice == ConflictChoice.replace && _replaceable(existing)) {
         previous = existing.primaryEntity;
       } else {
         continue;
       }
     }
-    claimed.add(name);
-    taken.add(name);
+    claimed.add((file.dir, name));
+    taken[file.dir]!.add(name);
     planned.add((
       file: file,
       name: name,
-      uri: '$dest/${Uri.encodeComponent(name)}',
+      uri: '${_dirUri(dest, file.dir)}/${Uri.encodeComponent(name)}',
       previous: previous,
     ));
   }
   return planned;
+}
+
+/// 本地文件夹的内容：[dirs] 父目录排在子目录之前
+typedef FolderScan = ({
+  List<String> dirs,
+  List<UploadFile> files,
+  int unreadable
+});
+
+String _baseName(FileSystemEntity e) =>
+    e.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+
+/// 遍历本地文件夹。不跟随符号链接；读不了的条目只计数
+Future<FolderScan> scanFolder(Directory root) async {
+  final queue = [(root, _baseName(root))];
+  final files = <UploadFile>[];
+  var unreadable = 0;
+  for (var i = 0; i < queue.length; i++) {
+    final (dir, relative) = queue[i];
+    try {
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is Directory) {
+          queue.add((e, '$relative/${_baseName(e)}'));
+        } else if (e is File) {
+          try {
+            final stat = await e.stat();
+            // 管道等特殊文件打开会一直阻塞
+            if (stat.type != FileSystemEntityType.file) {
+              unreadable++;
+              continue;
+            }
+            await (await e.open()).close();
+            files.add((
+              name: _baseName(e),
+              path: e.path,
+              size: stat.size,
+              bytes: null,
+              dir: relative
+            ));
+          } on FileSystemException {
+            unreadable++;
+          }
+        }
+      }
+    } on FileSystemException {
+      unreadable++;
+    }
+  }
+  return (
+    dirs: [for (final d in queue) d.$2],
+    files: files,
+    unreadable: unreadable
+  );
+}
+
+/// 扫描 [roots] 并在 [dest] 下建立对应的远端目录（已存在即沿用）。
+/// 建不了的目录连同其内容不上传，返回首个错误
+Future<({List<UploadFile> files, int unreadable, Object? error})>
+    prepareFolders(String dest, List<String> roots) async {
+  final files = <UploadFile>[];
+  var unreadable = 0;
+  Object? error;
+  for (final root in roots) {
+    final scan = await scanFolder(Directory(root));
+    unreadable += scan.unreadable;
+    final failed = <String>[];
+    bool blocked(String dir) =>
+        failed.any((f) => dir == f || dir.startsWith('$f/'));
+    for (final dir in scan.dirs) {
+      if (blocked(dir)) continue;
+      try {
+        await FileApi.createFile(_dirUri(dest, dir), 'folder');
+      } catch (e) {
+        failed.add(dir);
+        error ??= e;
+      }
+    }
+    files.addAll(scan.files.where((f) => !blocked(f.dir)));
+  }
+  return (files: files, unreadable: unreadable, error: error);
 }
 
 /// 重试上传；因重名失败的任务先让用户选择处理方式

@@ -1120,6 +1120,18 @@ abstract class AppLocalizations {
   /// **'Subir archivos'**
   String get uploadFiles;
 
+  /// No description provided for @uploadFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Subir carpeta'**
+  String get uploadFolder;
+
+  /// No description provided for @unreadableSkipped.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 elemento no se pudo leer y se omitió} other{{count} elementos no se pudieron leer y se omitieron}}'**
+  String unreadableSkipped(int count);
+
   /// No description provided for @quickActions.
   ///
   /// In es, this message translates to:

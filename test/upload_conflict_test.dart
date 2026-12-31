@@ -68,7 +68,7 @@ void main() {
   });
 
   UploadFile file(String name) =>
-      (name: name, path: source.path, size: 3, bytes: null);
+      (name: name, path: source.path, size: 3, bytes: null, dir: '');
 
   final asked = <(String, bool, int)>[];
   AskConflict answer(ConflictChoice choice, {bool all = false}) {

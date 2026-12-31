@@ -87,7 +87,8 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
                     name: file.uri.pathSegments.last,
                     path: file.path,
                     size: await file.length(),
-                    bytes: null
+                    bytes: null,
+                    dir: ''
                   ),
               ],
               ask);

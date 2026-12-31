@@ -170,6 +170,8 @@
   "emptyFolder": "这里空空如也",
   "emptyFolderHint": "上传你的第一个文件，开启云端之旅",
   "uploadFiles": "上传文件",
+  "uploadFolder": "上传文件夹",
+  "unreadableSkipped": "有 {count} 项无法读取，已跳过",
   "quickActions": "快速操作",
   "newFolder": "新建文件夹",
   "newFile": "新建文件",

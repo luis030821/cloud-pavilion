@@ -571,6 +571,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadFiles => '上传文件';
 
   @override
+  String get uploadFolder => '上传文件夹';
+
+  @override
+  String unreadableSkipped(int count) {
+    return '有 $count 项无法读取，已跳过';
+  }
+
+  @override
   String get quickActions => '快速操作';
 
   @override

@@ -628,6 +628,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get uploadFiles => 'Subir archivos';
 
   @override
+  String get uploadFolder => 'Subir carpeta';
+
+  @override
+  String unreadableSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos no se pudieron leer y se omitieron',
+      one: '1 elemento no se pudo leer y se omitió',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get quickActions => 'Acciones rápidas';
 
   @override

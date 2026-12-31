@@ -201,9 +201,15 @@ class UploadManager extends ChangeNotifier {
   /// 上传时会同时调用 _persist。串行化避免整表 JSON 交错写入导致数据损坏。
   Future<void> _persistChain = Future.value();
 
+  bool _persistQueued = false;
+
   /// 持久化全部任务记录
   Future<void> _persist() {
+    // 整个文件夹入队时合并写入，避免每个文件都序列化一次整表
+    if (_persistQueued) return _persistChain;
+    _persistQueued = true;
     _persistChain = _persistChain.then((_) async {
+      _persistQueued = false;
       try {
         await SpUtils.setString(await _tasksKey(),
             jsonEncode(tasks.map((t) => t.toJson()).toList()));
