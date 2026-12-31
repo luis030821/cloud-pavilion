@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -12,6 +13,7 @@ import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/PhotoTimeline.dart';
 import '../../util/SpUtils.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -264,9 +266,30 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
   /// 是否还有更多文件可加载
   bool get _hasMore => _nextToken.isNotEmpty;
 
+  bool get _canGallery =>
+      widget.category == 'image' || widget.category == 'video';
+
+  /// 画廊按月分组；按名称 / 大小排序时不分组
+  bool get _isTimeline =>
+      _currentView == _CatView.gallery &&
+      (_orderBy.isEmpty || _orderBy == 'updated_at');
+  List<MonthGroup> _months = [];
+  final _timelineKey = GlobalKey();
+
+  /// 各月标题相对时间线起点的偏移，用于跳转
+  final Map<DateTime, double> _monthOffsets = {};
+
+  /// 更新列表；时间线按拍摄时间重排，使预览时的左右滑动顺序与画面一致
+  void _setItems(List<FileItemModel> items) {
+    _months = _isTimeline
+        ? groupByMonth(items, ascending: _orderDirection == 'asc')
+        : [];
+    _items = _isTimeline ? [for (final m in _months) ...m.files] : items;
+  }
+
   /// 当前生效的视图
   _CatView get _currentView {
-    if (_isGallery) return _CatView.gallery;
+    if (_isGallery && _canGallery) return _CatView.gallery;
     return _isGridView ? _CatView.grid : _CatView.list;
   }
 
@@ -276,7 +299,9 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
       case _CatView.list:
         return Icons.grid_view_outlined;
       case _CatView.grid:
-        return Icons.photo_library_outlined;
+        return _canGallery
+            ? Icons.photo_library_outlined
+            : Icons.view_list_outlined;
       case _CatView.gallery:
         return Icons.view_list_outlined;
     }
@@ -295,8 +320,10 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
   @override
   void initState() {
     super.initState();
-    _loadView();
-    _load();
+    // 先确定视图：时间线的每页数量与排序都取决于它
+    _loadView().then((_) {
+      if (mounted) _load();
+    });
   }
 
   /// 恢复全局文件视图模式 + 分类画廊模式
@@ -327,12 +354,20 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
           _isGallery = false;
           _isGridView = false;
         });
-        SpUtils.setBool('galleryView', false);
+        SpUtils.setBool('categoryGallery', false);
         SpUtils.setBool('gridView', false);
+        // 恢复服务端顺序
+        _load(showLoading: false);
+      case _CatView.grid when !_canGallery:
+        _setGridView(false);
       case _CatView.grid:
         // 网格 → 画廊
-        setState(() => _isGallery = true);
-        SpUtils.setBool('galleryView', true);
+        setState(() {
+          _isGallery = true;
+          _setItems(_items);
+        });
+        SpUtils.setBool('categoryGallery', true);
+        _load(showLoading: false);
       case _CatView.list:
         // 列表 → 网格
         _setGridView(true);
@@ -353,18 +388,19 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
     try {
       final uri = '${FileApi.myRootUri}?category=${widget.category}';
       final data = await FileApi.listFiles(uri,
-          pageSize: 200,
+          pageSize: _pageSize,
           orderBy: _orderBy,
           orderDirection: _orderDirection,
           useCache: useCache);
       if (!mounted) return;
       final page = FileListPage.fromData(data);
       setState(() {
-        _items = page.items;
+        _setItems(page.items);
         _nextToken = page.nextToken;
         _loading = false;
       });
       reselect(_items);
+      if (_isTimeline) _loadMore();
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -377,34 +413,42 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
     }
   }
 
-  /// 加载下一页（滚动到底部时触发）
+  /// 时间线需要全部取齐才能正确排序，每页多取一些
+  int get _pageSize => _isTimeline ? 500 : 200;
+
+  /// 加载下一页（滚动到底部时触发；时间线会自动取到末页）
   Future<void> _loadMore() async {
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
+    final items = _items;
     try {
       final uri = '${FileApi.myRootUri}?category=${widget.category}';
       final data = await FileApi.listFiles(uri,
-          pageSize: 200,
+          pageSize: _pageSize,
           orderBy: _orderBy,
           orderDirection: _orderDirection,
           nextPageToken: _nextToken,
           useCache: false);
       if (!mounted) return;
-      final page =
-          FileListPage.fromData(data, loadedBefore: _items.length);
-      setState(() {
-        _items = [..._items, ...page.items];
-        _nextToken = page.nextToken;
-      });
-      if (page.items.isEmpty) setState(() => _nextToken = '');
+      // 期间列表已刷新或重排：丢弃这一页，避免重复或缺页
+      if (identical(items, _items)) {
+        final page =
+            FileListPage.fromData(data, loadedBefore: _items.length);
+        setState(() {
+          _setItems([..._items, ...page.items]);
+          _nextToken = page.items.isEmpty ? '' : page.nextToken;
+        });
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(appSnack(l10n.loadMoreFailedRetry));
       }
+      return; // 不自动重试；滚动到底部时再试
     } finally {
       _loadingMore = false;
     }
+    if (_isTimeline) _loadMore();
   }
 
   /// 滚动到底部时自动加载下一页
@@ -561,7 +605,8 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                             _load(showLoading: false, useCache: false),
                         child: NotificationListener<ScrollNotification>(
                           onNotification: _onScroll,
-                          child: CustomScrollView(
+                          child: LayoutBuilder(
+                            builder: (context, box) => CustomScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
                             if (!wide)
@@ -572,7 +617,14 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                                 child: _buildSectionHeader(),
                               ),
                             ),
-                            if (_currentView == _CatView.gallery)
+                            // 刚切换排序、尚未分组时先按普通画廊显示
+                            if (_isTimeline && _months.isNotEmpty)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                    4, 6, 4, MediaQuery.of(context).padding.bottom + 16),
+                                sliver: _buildTimeline(box.maxWidth - 8),
+                              )
+                            else if (_currentView == _CatView.gallery)
                               SliverPadding(
                                 padding: EdgeInsets.fromLTRB(
                                     4, 6, 4, MediaQuery.of(context).padding.bottom + 16),
@@ -683,6 +735,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
                           ],
                         ),
                         ),
+                        ),
                       ),
           ),
         ],
@@ -734,6 +787,97 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
         ),
       ),
     );
+  }
+
+  /// 按月分组的画廊。逐行构建且行高已知：上万张照片也能直接跳到任意月份
+  Widget _buildTimeline(double width) {
+    const gap = 4.0;
+    const headerHeight = 48.0;
+    final columns = isCompact(context) ? 3 : (width / (190 + gap)).ceil();
+    final tile = (width - gap * (columns - 1)) / columns;
+    final rows = <({MonthGroup group, int? start})>[];
+    _monthOffsets.clear();
+    var offset = 0.0;
+    for (final group in _months) {
+      _monthOffsets[group.month] = offset;
+      rows.add((group: group, start: null));
+      offset += headerHeight;
+      for (var i = 0; i < group.files.length; i += columns) {
+        rows.add((group: group, start: i));
+        offset += tile + gap;
+      }
+    }
+    return SliverVariedExtentList(
+      key: _timelineKey,
+      itemExtentBuilder: (i, _) => i >= rows.length
+          ? null
+          : rows[i].start == null
+              ? headerHeight
+              : tile + gap,
+      delegate: _ExactExtentDelegate(offset, childCount: rows.length,
+          (context, i) {
+        final (:group, :start) = rows[i];
+        if (start == null) return _buildMonthHeader(group);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: gap),
+          child: Row(
+            spacing: gap,
+            children: [
+              for (final f in group.files.skip(start).take(columns))
+                SizedBox(width: tile, height: tile, child: _buildGalleryItem(f)),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  String _monthLabel(DateTime month) =>
+      MaterialLocalizations.of(context).formatMonthYear(month);
+
+  /// 月份标题：点击选择要跳转的月份
+  Widget _buildMonthHeader(MonthGroup group) => Builder(
+        builder: (ctx) => Tooltip(
+          message: l10n.jumpToDate,
+          child: InkWell(
+            onTap: () => showActionMenu(context, menuAnchor(ctx), [
+              for (final m in _months)
+                (
+                  icon: Icons.calendar_month_outlined,
+                  label: '${_monthLabel(m.month)} · ${m.files.length}',
+                  danger: false,
+                  onTap: () => _jumpToMonth(m.month)
+                ),
+            ]),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(_monthLabel(group.month),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink)),
+                  ),
+                  Icon(Icons.calendar_month_outlined,
+                      size: 20, color: AppColors.ink3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  void _jumpToMonth(DateTime month) {
+    final timeline = _timelineKey.currentContext;
+    final offset = _monthOffsets[month];
+    if (timeline == null || offset == null) return;
+    final sliver = timeline.findRenderObject() as RenderSliver;
+    final position = Scrollable.of(timeline).position;
+    position.jumpTo((sliver.constraints.precedingScrollExtent + offset)
+        .clamp(0.0, position.maxScrollExtent));
   }
 
   /// 画廊项：方形大缩略图近全屏铺满、无文字；视频叠加小播放角标；支持多选
@@ -791,4 +935,15 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
       },
     );
   }
+}
+
+/// 提供准确的总高度：框架默认按已构建的行估算，会使跳转到靠后的月份时落点偏前
+class _ExactExtentDelegate extends SliverChildBuilderDelegate {
+  final double extent;
+  const _ExactExtentDelegate(this.extent, super.builder, {super.childCount});
+
+  @override
+  double? estimateMaxScrollOffset(int firstIndex, int lastIndex,
+          double leadingScrollOffset, double trailingScrollOffset) =>
+      extent;
 }

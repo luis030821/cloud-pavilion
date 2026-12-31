@@ -21,6 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const names = ['Fotos', 'a.txt', 'b.pdf', 'c.zip', 'd.docx'];
 
+/// 假服务器保存的收藏文件夹
+List<Map<String, dynamic>> fakePins = [];
+
 /// 本地假服务器：根目录返回 [names]，子目录返回一个文件
 Future<HttpServer> fakeServer() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -34,7 +37,15 @@ Future<HttpServer> fakeServer() async {
           'path': 'cloudreve://my/$name',
           'updated_at': '2026-12-0${i + 1}T10:00:00Z',
         };
+    final body = await utf8.decodeStream(req);
+    if (req.uri.path == '/api/v4/file/pin') {
+      final pin = jsonDecode(body) as Map<String, dynamic>;
+      req.method == 'PUT'
+          ? fakePins.add(pin)
+          : fakePins.removeWhere((p) => p['uri'] == pin['uri']);
+    }
     final Object data = switch (req.uri.path) {
+      '/api/v4/user/me' => {'pined': fakePins},
       '/api/v4/user/capacity' => {'used': 12 << 30, 'total': 50 << 30},
       '/api/v4/file/info' => file('a.txt', 1),
       '/api/v4/file' => {
@@ -44,7 +55,6 @@ Future<HttpServer> fakeServer() async {
         },
       _ => {},
     };
-    await req.drain<void>();
     req.response.headers.contentType = ContentType.json;
     req.response.write(jsonEncode({'code': 0, 'data': data}));
     await req.response.close();

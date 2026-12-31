@@ -15,6 +15,7 @@ import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
+import 'package:cloudpavilion/page/index/SideBar.dart';
 import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
@@ -28,6 +29,7 @@ import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import '../../util/AudioPlayerService.dart';
 import '../../util/DownloadManager.dart';
 import '../../util/ErrorText.dart';
+import '../../util/Pins.dart';
 import '../../util/SpUtils.dart';
 import '../../util/SyncManager.dart';
 import '../../util/UploadManager.dart';
@@ -186,6 +188,25 @@ class _IndexState extends State<Index>
     UploadManager.instance.listChanged.addListener(_onUploadChanged);
     // 服务器端压缩/解压任务完成时刷新当前目录列表
     WorkflowTaskManager.instance.addListener(_onWorkflowTaskChanged);
+    if (!widget.computer) {
+      Pins.open.addListener(_onOpenPin);
+      Pins.load();
+    }
+  }
+
+  /// 打开收藏的文件夹（来自侧边栏或根目录的收藏栏）
+  void _onOpenPin() {
+    final pin = Pins.open.value;
+    if (pin == null) return;
+    Pins.open.value = null;
+    exitSelection();
+    setState(() => _folderStack
+      ..clear()
+      ..addAll(Pins.trail(pin)));
+    final menu = currentFolderUri;
+    SpUtils.setString(menuKey, menu);
+    _showFolder(menu);
+    _saveFolderStack();
   }
 
   /// 恢复全局视图模式（列表 / 网格 / 画廊）
@@ -205,6 +226,7 @@ class _IndexState extends State<Index>
   void dispose() {
     UploadManager.instance.listChanged.removeListener(_onUploadChanged);
     _uploadRefresh?.cancel();
+    Pins.open.removeListener(_onOpenPin);
     WorkflowTaskManager.instance.removeListener(_onWorkflowTaskChanged);
     super.dispose();
   }
@@ -278,12 +300,20 @@ class _IndexState extends State<Index>
             ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _refresh,
+              onRefresh: () {
+                if (!widget.computer) Pins.load();
+                return _refresh();
+              },
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
                 child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  // 有侧边栏时收藏显示在侧边栏
+                  if (!widget.computer &&
+                      _folderStack.isEmpty &&
+                      isCompact(context))
+                    const SliverToBoxAdapter(child: _PinBar()),
                   if (currentList.isNotEmpty && !wide)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -1213,6 +1243,9 @@ class _IndexState extends State<Index>
   /// 低频操作弹窗：压缩 / 解压
   void showMoreActions() {
     final hasArchive = selected.any((e) => _isArchiveFile(e.name));
+    final pin = selected.length == 1 && selected.first.isDir
+        ? pinAction(selected.first)
+        : null;
     showAppSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -1253,6 +1286,17 @@ class _IndexState extends State<Index>
                   batchMove(selected.toList());
                 },
               ),
+              if (pin != null)
+                _QuickAction(
+                  icon: pin.icon,
+                  color: AppColors.primary,
+                  bg: AppColors.primarySoft,
+                  label: pin.label,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    pin.onTap();
+                  },
+                ),
               _QuickAction(
                 icon: Icons.archive_outlined,
                 color: FileType.DOC.fg,
@@ -1602,6 +1646,39 @@ class _IndexState extends State<Index>
   /// 保持页面状态
   @override
   bool get wantKeepAlive => true;
+}
+
+/// 手机根目录顶部的收藏栏
+class _PinBar extends StatelessWidget {
+  const _PinBar();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: Pins.list,
+        builder: (context, pins, _) => pins.isEmpty
+            ? const SizedBox.shrink()
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(pagePad, 8, pagePad, 0),
+                child: Row(
+                  children: [
+                    for (final pin in pins)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: PinMenu(
+                          pin: pin,
+                          child: ActionChip(
+                            avatar: Icon(Icons.star,
+                                size: 18, color: AppColors.primary),
+                            label: Text(pin.name),
+                            onPressed: () => Pins.open.value = pin,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+      );
 }
 
 /// 面包屑段（可点击跳转；当前层级为高亮不可点）

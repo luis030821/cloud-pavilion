@@ -17,6 +17,7 @@ import 'package:cloudpavilion/page/tools/ShareSheet.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
+import 'package:cloudpavilion/util/VideoPositions.dart';
 import 'package:cloudpavilion/util/unlockDelete.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
@@ -61,6 +62,13 @@ class _PreviewPageState extends State<PreviewPage> {
 
   /// 视频音量静音切换前记住的原音量
   double _lastVolume = 1.0;
+
+  /// 播放速度（切换视频后沿用）
+  double _speed = 1;
+
+  /// 正在记录进度的视频；开始播放前为空，避免把未就绪的 0 秒当作进度
+  String? _trackedPath;
+  Duration _savedPosition = Duration.zero;
 
   /// 是否有修改（重命名 / 删除），返回列表时通知刷新
   bool _changed = false;
@@ -158,6 +166,7 @@ class _PreviewPageState extends State<PreviewPage> {
   @override
   void dispose() {
     _openToken?.cancel();
+    _saveVideoPosition();
     _videoController?.dispose();
     _editController.dispose();
     _pageController.dispose();
@@ -166,17 +175,29 @@ class _PreviewPageState extends State<PreviewPage> {
 
   /// 为当前文件初始化视频播放器（切换文件时重建）
   void _setupVideo() {
+    _saveVideoPosition();
+    _trackedPath = null;
     _videoController?.dispose();
     _videoController = null;
     _dragValue = null;
     _videoFailed = false;
     if (!_isVideo) return;
+    final path = _current.path;
     _urlOf(_current.contentPath).then((url) {
-      if (!mounted) return;
+      if (!mounted || _current.path != path) return;
       final c = VideoPlayerController.networkUrl(Uri.parse(url));
       _videoController = c;
-      c.initialize().then((_) {
+      c.initialize().then((_) async {
+        final last = await VideoPositions.read(path);
         if (!mounted || _videoController != c) return;
+        if (last > Duration.zero && last < c.value.duration) {
+          await c.seekTo(last);
+        }
+        await c.setPlaybackSpeed(_speed);
+        if (!mounted || _videoController != c) return;
+        _trackedPath = path;
+        _savedPosition = last;
+        c.addListener(_onVideoTick);
         setState(() {});
         c.play();
       }).catchError((_) {
@@ -184,6 +205,23 @@ class _PreviewPageState extends State<PreviewPage> {
         setState(() => _videoFailed = true);
       });
     });
+  }
+
+  /// 每播放 5 秒记录一次进度，应用被系统结束时也能续播
+  void _onVideoTick() {
+    final position = _videoController?.value.position;
+    if (position != null &&
+        (position - _savedPosition).abs() >= const Duration(seconds: 5)) {
+      _saveVideoPosition();
+    }
+  }
+
+  void _saveVideoPosition() {
+    final path = _trackedPath;
+    final value = _videoController?.value;
+    if (path == null || value == null) return;
+    _savedPosition = value.position;
+    VideoPositions.save(path, value.position, value.duration);
   }
 
   /// 沉浸模式：仅收起 / 恢复应用内顶栏 + 操作栏（系统状态栏保持可见）
@@ -198,6 +236,7 @@ class _PreviewPageState extends State<PreviewPage> {
 
   /// 进入文本编辑模式（隐藏顶部栏，底部保留取消 / 保存）
   Future<void> _startEdit() async {
+    final path = _current.path;
     setState(() {
       _editing = true;
       _editLoading = true;
@@ -206,17 +245,25 @@ class _PreviewPageState extends State<PreviewPage> {
       final url = await _urlOf(_current.contentPath);
       final r = await Dio()
           .get(url, options: Options(responseType: ResponseType.plain));
+      if (!mounted || !_editing || _current.path != path) return;
       _editController.text = r.data?.toString() ?? '';
+      setState(() => _editLoading = false);
     } catch (_) {
-      _editController.text = '';
-    } finally {
-      if (mounted) setState(() => _editLoading = false);
+      if (!mounted || !_editing || _current.path != path) return;
+      // 读取失败绝不能进入编辑：保存空白内容会覆盖原文件
+      _exitEdit();
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.textLoadFailed));
     }
   }
 
   Future<void> _saveEdit() async {
+    if (_editLoading) return;
+    final item = _current;
     try {
-      await FileApi.updateFileContent(_current.path, _editController.text);
+      await FileApi.updateFileContent(item.path, _editController.text);
+      // 旧直链指向旧版本：不更换的话，再次编辑会以旧内容覆盖刚保存的
+      _urls[item.contentPath] = FileApi.getDownloadUrl(item.contentPath,
+          download: false, useCache: false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.saved));
       _exitEdit();
@@ -792,6 +839,7 @@ class _PreviewPageState extends State<PreviewPage> {
                             : Icons.volume_off,
                         onTap: _toggleVolume,
                       ),
+                      _buildSpeedButton(c),
                     ],
                   ),
                 );
@@ -799,6 +847,32 @@ class _PreviewPageState extends State<PreviewPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSpeedButton(VideoPlayerController c) {
+    String label(double v) =>
+        '${v == v.roundToDouble() ? v.toInt() : v}×';
+    return PopupMenuButton<double>(
+      tooltip: l10n.playbackSpeed,
+      initialValue: _speed,
+      onSelected: (v) {
+        setState(() => _speed = v);
+        c.setPlaybackSpeed(v);
+      },
+      itemBuilder: (_) => [
+        for (final v in const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
+          PopupMenuItem(value: v, child: Text(label(v))),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 28),
+        alignment: Alignment.center,
+        child: Text(label(_speed),
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
       ),
     );
   }

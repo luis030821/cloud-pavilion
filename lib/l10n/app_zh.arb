@@ -497,5 +497,16 @@
   "updateFailed": "更新失败，请手动下载",
   "addAccount": "添加账号",
   "transferSettings": "传输设置",
-  "selectSongs": "选择歌曲"
+  "selectSongs": "选择歌曲",
+  "playbackSpeed": "播放速度",
+  "pinFolder": "添加到收藏",
+  "unpinFolder": "取消收藏",
+  "pinnedFolders": "收藏",
+  "folderPinned": "已添加到收藏",
+  "folderUnpinned": "已取消收藏",
+  "jumpToDate": "跳转到日期",
+  "appLock": "应用锁",
+  "appLockDescription": "打开应用时，以及离开超过 2 分钟后返回时，需验证指纹或设备锁屏密码",
+  "appLockPrompt": "验证身份以继续",
+  "unlock": "解锁"
 }

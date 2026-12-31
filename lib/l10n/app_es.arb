@@ -1175,5 +1175,16 @@
   "updateFailed": "No se pudo actualizar; descárgala manualmente",
   "addAccount": "Añadir cuenta",
   "transferSettings": "Ajustes de transferencia",
-  "selectSongs": "Seleccionar canciones"
+  "selectSongs": "Seleccionar canciones",
+  "playbackSpeed": "Velocidad de reproducción",
+  "pinFolder": "Añadir a favoritas",
+  "unpinFolder": "Quitar de favoritas",
+  "pinnedFolders": "Favoritas",
+  "folderPinned": "Añadida a favoritas",
+  "folderUnpinned": "Quitada de favoritas",
+  "jumpToDate": "Ir a una fecha",
+  "appLock": "Bloquear la app",
+  "appLockDescription": "Pide la huella o el bloqueo del dispositivo al abrir la app y al volver después de 2 minutos",
+  "appLockPrompt": "Verifica tu identidad para continuar",
+  "unlock": "Desbloquear"
 }

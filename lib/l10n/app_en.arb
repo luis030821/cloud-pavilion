@@ -497,5 +497,16 @@
   "updateFailed": "Couldn't update; download it manually",
   "addAccount": "Add account",
   "transferSettings": "Transfer settings",
-  "selectSongs": "Select songs"
+  "selectSongs": "Select songs",
+  "playbackSpeed": "Playback speed",
+  "pinFolder": "Add to favorites",
+  "unpinFolder": "Remove from favorites",
+  "pinnedFolders": "Favorites",
+  "folderPinned": "Added to favorites",
+  "folderUnpinned": "Removed from favorites",
+  "jumpToDate": "Jump to date",
+  "appLock": "Lock the app",
+  "appLockDescription": "Ask for your fingerprint or device screen lock when opening the app and when coming back after 2 minutes",
+  "appLockPrompt": "Verify your identity to continue",
+  "unlock": "Unlock"
 }

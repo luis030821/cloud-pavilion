@@ -4,9 +4,43 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/Pins.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
 
 typedef SideBarItem = ({IconData icon, String label, int page});
+
+/// 收藏项的右键 / 长按菜单（侧边栏与手机收藏栏共用）
+class PinMenu extends StatelessWidget {
+  final Pin pin;
+  final Widget child;
+  const PinMenu({super.key, required this.pin, required this.child});
+
+  void _show(BuildContext context, Offset position) =>
+      showActionMenu(context, position, [
+        (
+          icon: Icons.star,
+          label: l10n.unpinFolder,
+          danger: false,
+          onTap: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              await Pins.remove(pin);
+            } catch (e) {
+              messenger.showSnackBar(
+                  appSnack(errorText(e, l10n.requestFailed)));
+            }
+          }
+        ),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onSecondaryTapUp: (d) => _show(context, d.globalPosition),
+        onLongPressStart: (d) => _show(context, d.globalPosition),
+        child: child,
+      );
+}
 
 /// 宽屏侧边导航：平板仅图标，桌面带文字与容量
 class SideBar extends StatefulWidget {
@@ -89,9 +123,37 @@ class _SideBarState extends State<SideBar> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                children: [for (final i in widget.items) _item(i, expanded)],
+              child: ValueListenableBuilder(
+                valueListenable: Pins.list,
+                builder: (context, pins, _) => ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  children: [
+                    for (final i in widget.items)
+                      _item(i.icon, i.label, expanded,
+                          active: i.page == widget.selected,
+                          onTap: () => widget.onSelect(i.page)),
+                    if (pins.isNotEmpty) ...[
+                      if (expanded)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
+                          child: Text(l10n.pinnedFolders,
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.ink3)),
+                        )
+                      else
+                        const Divider(),
+                      for (final pin in pins)
+                        PinMenu(
+                          pin: pin,
+                          child: _item(Icons.star_outline, pin.name, expanded,
+                              onTap: () {
+                            widget.onSelect(0);
+                            Pins.open.value = pin;
+                          }),
+                        ),
+                    ],
+                  ],
+                ),
               ),
             ),
             if (expanded && _total > 0)
@@ -122,8 +184,8 @@ class _SideBarState extends State<SideBar> {
     );
   }
 
-  Widget _item(SideBarItem item, bool expanded) {
-    final active = item.page == widget.selected;
+  Widget _item(IconData icon, String label, bool expanded,
+      {bool active = false, required VoidCallback onTap}) {
     final color = active ? AppColors.primary : AppColors.ink2;
     final tile = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -132,17 +194,17 @@ class _SideBarState extends State<SideBar> {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: () => widget.onSelect(item.page),
+          onTap: onTap,
           child: SizedBox(
             height: isDesktopOS ? 40 : 48,
             child: expanded
                 ? Row(
                     children: [
                       const SizedBox(width: 12),
-                      Icon(item.icon, size: 20, color: color),
+                      Icon(icon, size: 20, color: color),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(item.label,
+                        child: Text(label,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 14,
@@ -154,11 +216,11 @@ class _SideBarState extends State<SideBar> {
                       ),
                     ],
                   )
-                : Icon(item.icon, size: 22, color: color, semanticLabel: item.label),
+                : Icon(icon, size: 22, color: color, semanticLabel: label),
           ),
         ),
       ),
     );
-    return expanded ? tile : Tooltip(message: item.label, child: tile);
+    return expanded ? tile : Tooltip(message: label, child: tile);
   }
 }

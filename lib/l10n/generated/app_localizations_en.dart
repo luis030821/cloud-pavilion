@@ -1863,4 +1863,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectSongs => 'Select songs';
+
+  @override
+  String get playbackSpeed => 'Playback speed';
+
+  @override
+  String get pinFolder => 'Add to favorites';
+
+  @override
+  String get unpinFolder => 'Remove from favorites';
+
+  @override
+  String get pinnedFolders => 'Favorites';
+
+  @override
+  String get folderPinned => 'Added to favorites';
+
+  @override
+  String get folderUnpinned => 'Removed from favorites';
+
+  @override
+  String get jumpToDate => 'Jump to date';
+
+  @override
+  String get appLock => 'Lock the app';
+
+  @override
+  String get appLockDescription =>
+      'Ask for your fingerprint or device screen lock when opening the app and when coming back after 2 minutes';
+
+  @override
+  String get appLockPrompt => 'Verify your identity to continue';
+
+  @override
+  String get unlock => 'Unlock';
 }

@@ -19,14 +19,17 @@ class FingerprintService {
     }
   }
 
+  /// 设备是否有任何可用的验证方式（生物识别或锁屏密码）；平台未实现时抛出
+  static Future<bool> isSupported() => LocalAuthentication().isDeviceSupported();
+
   /// 弹出系统生物识别验证，成功返回 true；用户取消返回 false；
   /// 设备不支持 / 无已登记生物识别等真实错误会抛出，由调用方提示用户。
-  static Future<bool> verify(String reason) async {
+  static Future<bool> verify(String reason, {bool biometricOnly = true}) async {
     final auth = LocalAuthentication();
-    // 仅生物识别（不含锁屏 PIN 兜底）
+    // 默认仅生物识别（不含锁屏 PIN 兜底）
     return await auth.authenticate(
       localizedReason: reason,
-      biometricOnly: true,
+      biometricOnly: biometricOnly,
     );
   }
 }

@@ -1875,4 +1875,38 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get selectSongs => 'Seleccionar canciones';
+
+  @override
+  String get playbackSpeed => 'Velocidad de reproducción';
+
+  @override
+  String get pinFolder => 'Añadir a favoritas';
+
+  @override
+  String get unpinFolder => 'Quitar de favoritas';
+
+  @override
+  String get pinnedFolders => 'Favoritas';
+
+  @override
+  String get folderPinned => 'Añadida a favoritas';
+
+  @override
+  String get folderUnpinned => 'Quitada de favoritas';
+
+  @override
+  String get jumpToDate => 'Ir a una fecha';
+
+  @override
+  String get appLock => 'Bloquear la app';
+
+  @override
+  String get appLockDescription =>
+      'Pide la huella o el bloqueo del dispositivo al abrir la app y al volver después de 2 minutos';
+
+  @override
+  String get appLockPrompt => 'Verifica tu identidad para continuar';
+
+  @override
+  String get unlock => 'Desbloquear';
 }

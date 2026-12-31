@@ -17,6 +17,7 @@ import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/ShareSheet.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/Pins.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -195,12 +196,35 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       action(Icons.drive_file_move_outline, l10n.moveOrCopy,
           () => batchMove(items)),
       if (!kIsWeb) offlineAction(items, exitSelection),
+      if (items.length == 1 && items.first.isDir) pinAction(items.first),
       if (items.length == 1)
         action(Icons.info_outline, l10n.details,
             () => showFileDetailSheet(context, items.first.path, items.first.name)),
       action(Icons.delete_outline, l10n.delete, () => batchDelete(items),
           danger: true),
     ];
+  }
+
+  /// 文件夹菜单里的「添加到收藏 / 取消收藏」
+  MenuAction pinAction(FileItemModel dir) {
+    final pin = Pins.of(dir);
+    return (
+      icon: pin == null ? Icons.star_outline : Icons.star,
+      label: pin == null ? l10n.pinFolder : l10n.unpinFolder,
+      danger: false,
+      onTap: () async {
+        exitSelection();
+        String message;
+        try {
+          await (pin == null ? Pins.add(dir) : Pins.remove(pin));
+          message = pin == null ? l10n.folderPinned : l10n.folderUnpinned;
+        } catch (e) {
+          message = errorText(e, l10n.requestFailed);
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(appSnack(message));
+      },
+    );
   }
 
   /// 宽屏工具栏：高度固定，选中前后列表不会跳动

@@ -1702,4 +1702,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get selectSongs => '选择歌曲';
+
+  @override
+  String get playbackSpeed => '播放速度';
+
+  @override
+  String get pinFolder => '添加到收藏';
+
+  @override
+  String get unpinFolder => '取消收藏';
+
+  @override
+  String get pinnedFolders => '收藏';
+
+  @override
+  String get folderPinned => '已添加到收藏';
+
+  @override
+  String get folderUnpinned => '已取消收藏';
+
+  @override
+  String get jumpToDate => '跳转到日期';
+
+  @override
+  String get appLock => '应用锁';
+
+  @override
+  String get appLockDescription => '打开应用时，以及离开超过 2 分钟后返回时，需验证指纹或设备锁屏密码';
+
+  @override
+  String get appLockPrompt => '验证身份以继续';
+
+  @override
+  String get unlock => '解锁';
 }

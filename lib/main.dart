@@ -22,6 +22,7 @@ import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
 import 'package:flutter_smart_dialog/src/init_dialog.dart';
 import 'package:cloudpavilion/page/tools/customToast.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
+import 'package:cloudpavilion/util/AppLock.dart';
 import 'package:cloudpavilion/util/AuthState.dart';
 import 'package:cloudpavilion/page/login/login.dart';
 import 'package:cloudpavilion/page/login/users.dart';
@@ -61,6 +62,7 @@ Future<Widget> bootstrap() async {
     ),
   );
   var isLogin = await SpUtils.getBool("isLogin");
+  await AppLock.load();
   // 同步初始登录态到全局守卫（未登录进登录页，已登录进主界面）
   AuthState.isLoggedIn.value = isLogin;
   // 恢复已确认的 ModelScope 网关站点：首个请求即跳过 Authorization，避免冷启动 403
@@ -206,7 +208,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlay,
-          child: smartBuilder(context, child),
+          // 置于最外层：同时盖住弹窗与 toast
+          child: AppLock(child: smartBuilder(context, child)),
         );
       },
     );

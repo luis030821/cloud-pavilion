@@ -5,8 +5,11 @@ import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/SecurityApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/util/AppLock.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
 import 'package:cloudpavilion/util/AuthState.dart';
+import 'package:cloudpavilion/util/ErrorText.dart';
+import 'package:cloudpavilion/util/FingerprintService.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
 import 'package:cloudpavilion/util/TokenManager.dart';
@@ -15,6 +18,7 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 /// 隐私和安全页
 /// - 密码管理：重设密码
 /// - 指纹保护：账户切换时是否需指纹验证
+/// - 应用锁：打开应用时是否需验证身份
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key});
 
@@ -33,10 +37,25 @@ class _SecurityPageState extends State<SecurityPage> {
   static const String _guardKey = 'fingerprintGuard';
   bool _fpGuard = true;
 
+  /// 设备支持应用锁（Linux 与网页端没有系统验证）
+  bool _canLock = false;
+
   @override
   void initState() {
     super.initState();
     _loadGuard();
+    FingerprintService.isSupported().then((v) {
+      if (mounted) setState(() => _canLock = v);
+    }, onError: (_) {});
+  }
+
+  Future<void> _toggleLock(bool value) async {
+    try {
+      await AppLock.setEnabled(value);
+    } catch (e) {
+      _toast(errorText(e, l10n.unknownError));
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadGuard() async {
@@ -145,6 +164,17 @@ class _SecurityPageState extends State<SecurityPage> {
                 _buildPasswordSection(),
                 const SizedBox(height: 24),
                 _buildGuardSection(),
+                if (_canLock) ...[
+                  const SizedBox(height: 16),
+                  GroupCard(children: [
+                    _switchRow(Icons.lock_outline, l10n.appLock,
+                        AppLock.enabled, _toggleLock),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(l10n.appLockDescription,
+                      style:
+                          TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+                ],
               ],
             ),
           ),
@@ -201,6 +231,47 @@ class _SecurityPageState extends State<SecurityPage> {
     );
   }
 
+  Widget _switchRow(IconData icon, String label, bool value,
+          ValueChanged<bool> onChanged) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon,
+                  size: 18, color: AppColors.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.ink)),
+            ),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              // 选中态品牌蓝底白点，未选中浅灰底白点，与整体配色统一
+              activeThumbColor: Colors.white,
+              activeTrackColor: AppColors.primary,
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: AppColors.line,
+            ),
+          ],
+        ),
+      );
+
   /// 指纹保护（账户切换需指纹验证）
   Widget _buildGuardSection() {
     return Column(
@@ -214,44 +285,8 @@ class _SecurityPageState extends State<SecurityPage> {
         const SizedBox(height: 8),
         GroupCard(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.fingerprint,
-                        size: 18, color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(l10n.fingerprintForSwitch,
-                        style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.ink)),
-                  ),
-                  Switch(
-                    value: _fpGuard,
-                    onChanged: _toggleGuard,
-                    // 选中态品牌蓝底白点，未选中浅灰底白点，与整体配色统一
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: AppColors.primary,
-                    inactiveThumbColor: Colors.white,
-                    inactiveTrackColor: AppColors.line,
-                  ),
-                ],
-              ),
-            ),
+            _switchRow(Icons.fingerprint, l10n.fingerprintForSwitch, _fpGuard,
+                _toggleGuard),
           ],
         ),
         const SizedBox(height: 8),

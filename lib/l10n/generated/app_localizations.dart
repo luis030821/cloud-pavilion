@@ -3087,6 +3087,72 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Seleccionar canciones'**
   String get selectSongs;
+
+  /// No description provided for @playbackSpeed.
+  ///
+  /// In es, this message translates to:
+  /// **'Velocidad de reproducción'**
+  String get playbackSpeed;
+
+  /// No description provided for @pinFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir a favoritas'**
+  String get pinFolder;
+
+  /// No description provided for @unpinFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de favoritas'**
+  String get unpinFolder;
+
+  /// No description provided for @pinnedFolders.
+  ///
+  /// In es, this message translates to:
+  /// **'Favoritas'**
+  String get pinnedFolders;
+
+  /// No description provided for @folderPinned.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadida a favoritas'**
+  String get folderPinned;
+
+  /// No description provided for @folderUnpinned.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitada de favoritas'**
+  String get folderUnpinned;
+
+  /// No description provided for @jumpToDate.
+  ///
+  /// In es, this message translates to:
+  /// **'Ir a una fecha'**
+  String get jumpToDate;
+
+  /// No description provided for @appLock.
+  ///
+  /// In es, this message translates to:
+  /// **'Bloquear la app'**
+  String get appLock;
+
+  /// No description provided for @appLockDescription.
+  ///
+  /// In es, this message translates to:
+  /// **'Pide la huella o el bloqueo del dispositivo al abrir la app y al volver después de 2 minutos'**
+  String get appLockDescription;
+
+  /// No description provided for @appLockPrompt.
+  ///
+  /// In es, this message translates to:
+  /// **'Verifica tu identidad para continuar'**
+  String get appLockPrompt;
+
+  /// No description provided for @unlock.
+  ///
+  /// In es, this message translates to:
+  /// **'Desbloquear'**
+  String get unlock;
 }
 
 class _AppLocalizationsDelegate
