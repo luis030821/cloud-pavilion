@@ -18,6 +18,15 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+// 新版 androidx.lifecycle 自带的这条 lint 规则与 AGP 8.7.0 不兼容，会使 release 构建崩溃；
+// 升级 AGP 后可移除
+subprojects {
+    ["com.android.application", "com.android.library"].each { id ->
+        pluginManager.withPlugin(id) {
+            android.lint.disable.add("NullSafeMutableLiveData")
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(':app')
 }
