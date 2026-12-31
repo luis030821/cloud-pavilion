@@ -82,13 +82,6 @@ dev_dependencies:
   flutter_lints: ^2.0.0
   # 一键生成各密度 App 图标（dart run flutter_launcher_icons）
   flutter_launcher_icons: ^0.14.1
-  # 下拉按钮
-  pull_down_button: ^0.9.3
-  # 下拉选项
-  dropdown_button2: ^2.3.9
-  # 百分比饼图
-  percent_indicator: ^4.0.1
-  # dialog
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

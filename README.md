@@ -65,7 +65,7 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/Miriy-been/cloud-pavilion.git
+git clone https://github.com/luis030821/cloud-pavilion.git
 cd cloud-pavilion
 flutter pub get
 flutter run
@@ -81,12 +81,12 @@ flutter build apk --release
 
 APK 输出于 `build/app/outputs/flutter-apk/`。
 
-其他平台：`flutter build linux --release`、`flutter build web --release`。
-仓库也包含 Windows / iOS / macOS 工程，但发布流程不构建它们。
+其他平台：`flutter build linux --release`、`flutter build windows --release`、`flutter build web --release`。
+仓库也包含 iOS / macOS 工程，但发布流程不构建它们。
 
 ## 更新与发布
 
-新版本通过 GitHub Releases 分发，用户可直接从 Releases 页面下载 Android（APK）、Linux（tar.gz）与 Web（tar.gz）版本；Web 版另提供 Docker 镜像，见 `docker/compose.yaml`。
+新版本通过 GitHub Releases 分发，用户可直接从 Releases 页面下载 Android（APK）、Linux（tar.gz）、Windows（zip）与 Web（tar.gz）版本；Web 版另提供 Docker 镜像，见 `docker/compose.yaml`。
 
 ## 已知限制
 
