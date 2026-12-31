@@ -103,6 +103,60 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storagePolicy => '存储策略';
 
   @override
+  String get versionHistory => '历史版本';
+
+  @override
+  String get versionCurrent => '当前版本';
+
+  @override
+  String get versionActions => '版本操作';
+
+  @override
+  String get restoreVersion => '设为当前版本';
+
+  @override
+  String restoreVersionConfirm(Object time) {
+    return '$time 的版本将成为该文件的当前内容。';
+  }
+
+  @override
+  String get versionRestored => '已设为当前版本';
+
+  @override
+  String get deleteVersion => '删除版本';
+
+  @override
+  String deleteVersionConfirm(Object time) {
+    return '$time 的版本将被永久删除，且无法恢复。';
+  }
+
+  @override
+  String get versionDeleted => '版本已删除';
+
+  @override
+  String get tags => '标签';
+
+  @override
+  String get addTag => '添加标签';
+
+  @override
+  String get tagName => '标签名称';
+
+  @override
+  String removeTag(Object name) {
+    return '移除标签 $name';
+  }
+
+  @override
+  String get copyDirectLink => '复制直链';
+
+  @override
+  String get directLinkConfirm => '创建直链后，该文件将可被公开访问：任何拿到链接的人无需登录即可下载。';
+
+  @override
+  String get directLinkNotAllowed => '当前用户组不允许创建直链';
+
+  @override
   String requestFailedCode(Object code) {
     return '请求失败 (code: $code)';
   }

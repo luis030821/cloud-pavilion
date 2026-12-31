@@ -103,6 +103,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storagePolicy => 'Storage policy';
 
   @override
+  String get versionHistory => 'Version history';
+
+  @override
+  String get versionCurrent => 'Current version';
+
+  @override
+  String get versionActions => 'Version actions';
+
+  @override
+  String get restoreVersion => 'Restore as current';
+
+  @override
+  String restoreVersionConfirm(Object time) {
+    return 'The version from $time will become the current content of this file.';
+  }
+
+  @override
+  String get versionRestored => 'Version restored';
+
+  @override
+  String get deleteVersion => 'Delete version';
+
+  @override
+  String deleteVersionConfirm(Object time) {
+    return 'The version from $time will be permanently deleted. This cannot be undone.';
+  }
+
+  @override
+  String get versionDeleted => 'Version deleted';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get addTag => 'Add tag';
+
+  @override
+  String get tagName => 'Tag name';
+
+  @override
+  String removeTag(Object name) {
+    return 'Remove tag $name';
+  }
+
+  @override
+  String get copyDirectLink => 'Copy direct link';
+
+  @override
+  String get directLinkConfirm =>
+      'Creating a direct link makes this file publicly accessible: anyone who has the link can download it without signing in.';
+
+  @override
+  String get directLinkNotAllowed =>
+      'Your user group is not allowed to create direct links';
+
+  @override
   String requestFailedCode(Object code) {
     return 'The request failed (code: $code)';
   }
