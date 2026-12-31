@@ -875,6 +875,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get passwordRequired => '密码不能为空';
 
   @override
+  String get captchaHint => '图中的验证码';
+
+  @override
+  String get captchaRequired => '请输入图中的字符';
+
+  @override
+  String get captchaImageLabel => '图形验证码，点击换一张';
+
+  @override
+  String get captchaLoadFailed => '图片加载失败。';
+
+  @override
+  String get captchaUnsupported => '该站点使用了本应用不支持的验证码类型';
+
+  @override
   String get twoFactorTitle => '两步验证';
 
   @override

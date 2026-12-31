@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/AuthApi.dart';
@@ -37,6 +39,11 @@ class _LoginState extends State<Login> {
   TextEditingController _siteAddrController = TextEditingController();
   TextEditingController _emailController = TextEditingController();
   TextEditingController _passwordController = TextEditingController();
+  final _captchaController = TextEditingController();
+
+  /// 当前验证码及其所属站点；null 表示无需验证码（或尚未查询）
+  Future<({String ticket, Uint8List image})>? _captcha;
+  String? _captchaSite;
 
   // 控件被创建的时候，会执行 initState
   @override
@@ -155,6 +162,7 @@ class _LoginState extends State<Login> {
                             keyboardType: TextInputType.visiblePassword,
                             autofillHints: const [AutofillHints.password],
                           ),
+                          if (_captcha != null) ..._captchaSection(context),
                           const SizedBox(height: 18),
                           PillButton(
                             label: l10n.logIn,
@@ -188,6 +196,79 @@ class _LoginState extends State<Login> {
     );
   }
 
+  List<Widget> _captchaSection(BuildContext context) {
+    final retry = TextButton.icon(
+      onPressed: _loadCaptcha,
+      icon: const Icon(Icons.refresh),
+      label: Text('${l10n.captchaLoadFailed} ${l10n.retry}'),
+    );
+    return [
+      const SizedBox(height: 16),
+      SizedBox(
+        height: 60,
+        child: FutureBuilder(
+          future: _captcha,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snapshot.hasData) return Center(child: retry);
+            return Center(
+              child: InkWell(
+                onTap: _loadCaptcha,
+                child: Image.memory(
+                  snapshot.data!.image,
+                  width: double.infinity,
+                  height: 60,
+                  semanticLabel: l10n.captchaImageLabel,
+                  errorBuilder: (_, __, ___) => retry,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 10),
+      _LoginField(
+        icon: Icons.verified_user_outlined,
+        hintText: l10n.captchaHint,
+        controller: _captchaController,
+        onSubmitted: (_) => login(context),
+      ),
+    ];
+  }
+
+  /// 为 [_captchaSite] 换一张验证码（首次加载、点图刷新、重试、登录失败后）
+  void _loadCaptcha() {
+    _captchaController.clear();
+    setState(() {
+      // ignore()：错误交给 FutureBuilder / await 处理，避免订阅前报未捕获异常
+      _captcha = AuthApi.getCaptcha(_captchaSite!)..ignore();
+    });
+  }
+
+  /// 站点换了（或首次提交）时查询是否需要登录验证码，需要则显示
+  Future<void> _checkCaptcha(String siteUrl, dynamic type) async {
+    if (_captchaSite == siteUrl) return;
+    setState(() {
+      _captcha = null;
+      _captchaSite = null;
+    });
+    try {
+      final config = await AuthApi.getConfig(siteUrl, 'login');
+      if (config['login_captcha'] != true) return;
+    } catch (_) {
+      return; // 查询失败不阻塞登录，按无验证码尝试
+    }
+    // tcaptcha 在服务端与 normal 走同一套图形校验；其余类型需要浏览器组件
+    if (![null, 'normal', 'tcaptcha'].contains(type)) {
+      throw DebugReportException(l10n.captchaUnsupported);
+    }
+    if (!mounted) return;
+    _captchaSite = siteUrl;
+    _loadCaptcha();
+  }
+
   void getTitle() async {
     var result = await SpUtils.getString('CurrentTitle');
     if (mounted && result.isNotEmpty) {
@@ -200,8 +281,8 @@ class _LoginState extends State<Login> {
   /// 登录（先配置站点，再账号密码登录）
   void login(BuildContext context) async {
     try {
-      // 1. 校验站点地址并保存站点配置
-      final siteUrl = await _prepareSite();
+      // 1. 校验站点地址并读取站点配置
+      final (siteUrl, config) = await _prepareSite();
 
       // 2. 校验邮箱和密码
       if (_emailController.text.isEmpty) {
@@ -210,9 +291,28 @@ class _LoginState extends State<Login> {
       if (_passwordController.text.isEmpty) {
         throw FormatException(l10n.passwordRequired);
       }
-      // 3. 登录（V4 JWT）
-      var result = await AuthApi.login(
-          _emailController.text, _passwordController.text);
+      // 3. 站点要求时先完成图形验证码
+      if (!mounted) return;
+      await _checkCaptcha(siteUrl, config['captcha_type']);
+      String? ticket;
+      if (_captcha != null) {
+        if (_captchaController.text.trim().isEmpty) {
+          throw FormatException(l10n.captchaRequired);
+        }
+        ticket = (await _captcha!).ticket;
+      }
+      // 4. 保存站点配置并登录（V4 JWT）
+      await SpUtils.setString('CurrentBaseUrl', siteUrl);
+      await SpUtils.setString('CurrentTitle', config['title']?.toString() ?? '');
+      dynamic result;
+      try {
+        result = await AuthApi.login(
+            _emailController.text, _passwordController.text,
+            captcha: _captchaController.text.trim(), ticket: ticket);
+      } finally {
+        // ticket 一次性：无论结果如何都换新图（含 2FA 取消后重新登录）
+        if (ticket != null && mounted) _loadCaptcha();
+      }
       if (result['code'] == 203) {
         final sessionId = result['data'].toString();
         var label = l10n.twoFactorHint;
@@ -282,8 +382,8 @@ class _LoginState extends State<Login> {
         .showSnackBar(appSnack(msg));
   }
 
-  /// 校验并保存站点地址，返回去掉末尾斜杠的站点 URL
-  Future<String> _prepareSite() async {
+  /// 校验站点地址，返回去掉末尾斜杠的站点 URL 及其基础配置
+  Future<(String, dynamic)> _prepareSite() async {
     if (!Uri.parse(_siteAddrController.text).isAbsolute) {
       throw DebugReportException(l10n.serverConfigError);
     }
@@ -291,12 +391,10 @@ class _LoginState extends State<Login> {
     if (siteUrl.endsWith('/')) {
       siteUrl = siteUrl.substring(0, siteUrl.length - 1);
     }
-    SpUtils.setString('CurrentBaseUrl', siteUrl);
-    final config = await AuthApi.getConfig();
-    final siteTitle = config['data']['title']?.toString() ?? '';
-    SpUtils.setString('CurrentTitle', siteTitle);
+    final config = await AuthApi.getConfig(siteUrl);
+    final siteTitle = config['title']?.toString() ?? '';
     if (mounted) setState(() => _siteName = siteTitle);
-    return siteUrl;
+    return (siteUrl, config);
   }
 
   /// 登录成功后的统一收尾：保存 token 对、本地账号并跳转根目录
@@ -379,6 +477,7 @@ class _LoginField extends StatelessWidget {
   final bool obscure;
   final TextInputType keyboardType;
   final Iterable<String>? autofillHints; // null: campo fuera del autofill
+  final ValueChanged<String>? onSubmitted;
 
   const _LoginField({
     required this.icon,
@@ -387,6 +486,7 @@ class _LoginField extends StatelessWidget {
     this.obscure = false,
     this.keyboardType = TextInputType.text,
     this.autofillHints,
+    this.onSubmitted,
   });
 
   @override
@@ -403,6 +503,7 @@ class _LoginField extends StatelessWidget {
         obscureText: obscure,
         keyboardType: keyboardType,
         autofillHints: autofillHints,
+        onSubmitted: onSubmitted,
         style: TextStyle(fontSize: 15, color: AppColors.ink),
         decoration: InputDecoration(
           hintText: hintText,

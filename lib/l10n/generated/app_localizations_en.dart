@@ -970,6 +970,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordRequired => 'Enter your password';
 
   @override
+  String get captchaHint => 'Code in the image';
+
+  @override
+  String get captchaRequired => 'Enter the characters in the image';
+
+  @override
+  String get captchaImageLabel => 'Captcha image; activate to get a new one';
+
+  @override
+  String get captchaLoadFailed => 'Couldn\'t load the image.';
+
+  @override
+  String get captchaUnsupported =>
+      'This site uses a captcha type the app doesn\'t support';
+
+  @override
   String get twoFactorTitle => 'Two-step verification';
 
   @override
