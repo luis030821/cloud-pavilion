@@ -10,9 +10,11 @@ import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
+import 'AuthState.dart';
 import 'ErrorText.dart';
 import 'ExternalOpener.dart';
 import 'SpUtils.dart';
+import 'SyncEvents.dart';
 import 'SyncPlan.dart';
 import 'UploadManager.dart';
 
@@ -21,18 +23,32 @@ class SyncFolder {
   final String localPath;
   final String remoteUri;
 
+  /// 排除的名称：匹配任一级路径段，两端都不处理
+  List<String> exclude;
+
   bool syncing = false;
   int done = 0;
   int total = 0;
   String? error;
   DateTime? lastSync;
 
-  SyncFolder(this.localPath, this.remoteUri);
+  /// 因批量删除而暂停时，待确认删除的文件（「操作 路径」）；仅存于内存
+  Set<String>? pendingDeletes;
 
-  Map<String, dynamic> toJson() => {'local': localPath, 'remote': remoteUri};
+  /// 用户确认过的删除清单，只供下一轮使用
+  Set<String>? approvedDeletes;
 
-  factory SyncFolder.fromJson(Map<String, dynamic> json) =>
-      SyncFolder(json['local'] as String, json['remote'] as String);
+  /// 上一轮结束时刻（无论成败）
+  DateTime? endedAt;
+
+  SyncFolder(this.localPath, this.remoteUri, {this.exclude = const []});
+
+  Map<String, dynamic> toJson() =>
+      {'local': localPath, 'remote': remoteUri, 'exclude': exclude};
+
+  factory SyncFolder.fromJson(Map<String, dynamic> json) => SyncFolder(
+      json['local'] as String, json['remote'] as String,
+      exclude: (json['exclude'] as List?)?.cast<String>() ?? const []);
 }
 
 /// 本次同步须整体中止（账号已切换 / 文件夹已移除）
@@ -51,10 +67,18 @@ class _SyncError implements Exception {
 /// `.cloudpavilion` 存放上次同步快照与回收目录：云端删除的文件在本地只会
 /// 移入 `.cloudpavilion/trash`，不会直接抹除。
 ///
-/// shortcut: 每分钟全量扫描两端且逐个传输，文件夹数量达到数千时应改用
-/// 服务端 /file/events 推送与并行传输。
+/// 云端变更由 /file/events 推送提示；推送连通时每分钟只扫描本地，云端每
+/// 15 分钟全量核对一次，推送不可用时退回每分钟全量扫描。本地用扫描而非
+/// Directory.watch：Linux 上它不支持递归监听。
+///
+/// shortcut: 逐个传输，文件数量达到数千时应改为并行传输。
 class SyncManager extends ChangeNotifier {
-  SyncManager._();
+  SyncManager._() {
+    // 登出（含 token 失效）时不会调用 switchAccount
+    AuthState.isLoggedIn.addListener(() {
+      if (!AuthState.isLoggedIn.value) _watch('');
+    });
+  }
   static final SyncManager instance = SyncManager._();
 
   static bool get supported =>
@@ -62,6 +86,9 @@ class SyncManager extends ChangeNotifier {
 
   static const _metaDir = '.cloudpavilion';
   static const _interval = Duration(minutes: 1);
+  static const _trashLife = Duration(days: 30);
+  static const _remoteInterval = Duration(minutes: 15);
+  static const _hintDelay = Duration(seconds: 2);
 
   final List<SyncFolder> folders = [];
   final Dio _dio = Dio(BaseOptions(
@@ -71,6 +98,8 @@ class SyncManager extends ChangeNotifier {
   Timer? _timer;
   bool _running = false;
   bool _again = false;
+  final Map<SyncFolder, SyncEvents> _events = {};
+  final Map<SyncFolder, Timer> _hints = {};
 
   /// 当前账号标识（站点+用户名）；未登录时为空
   static Future<String> currentAccount() async {
@@ -84,7 +113,7 @@ class SyncManager extends ChangeNotifier {
   Future<void> start() async {
     if (!supported) return;
     _timer ??= Timer.periodic(_interval, (_) {
-      syncNow();
+      syncNow(periodic: true);
       uploadEdits();
     });
     await switchAccount();
@@ -94,12 +123,14 @@ class SyncManager extends ChangeNotifier {
   Future<void> switchAccount() async {
     if (!supported) return;
     folders.clear();
+    _watch('');
     final account = await currentAccount();
     final raw = await SpUtils.getString('syncFolders_$account');
     if (account.isNotEmpty && raw.isNotEmpty) {
       folders.addAll((jsonDecode(raw) as List)
           .map((e) => SyncFolder.fromJson(e as Map<String, dynamic>)));
     }
+    _watch(account);
     notifyListeners();
     unawaited(syncNow());
   }
@@ -136,6 +167,7 @@ class SyncManager extends ChangeNotifier {
     await _saveBase(folder, account, {});
     folders.add(folder);
     await _persist();
+    _watch(account);
     notifyListeners();
     unawaited(syncNow());
   }
@@ -143,14 +175,59 @@ class SyncManager extends ChangeNotifier {
   /// 停止同步；两端文件均保留
   Future<void> removeFolder(SyncFolder folder) async {
     folders.remove(folder);
+    _events.remove(folder)?.close();
+    _hints.remove(folder)?.cancel();
     await _persist();
     notifyListeners();
   }
 
-  /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮
-  Future<void> syncNow() async {
+  Future<void> setExclude(SyncFolder folder, List<String> names) async {
+    folder.exclude = names;
+    await _persist();
+    notifyListeners();
+    await syncNow();
+  }
+
+  /// 为 [account] 订阅各文件夹的事件；账号为空时全部断开
+  void _watch(String account) {
+    if (account.isEmpty) {
+      for (final e in _events.values) {
+        e.close();
+      }
+      for (final t in _hints.values) {
+        t.cancel();
+      }
+      _events.clear();
+      _hints.clear();
+      return;
+    }
+    for (final f in folders) {
+      _events[f] ??= SyncEvents(f.remoteUri,
+          () async => await currentAccount() == account, () => _hint(f));
+    }
+  }
+
+  /// 合并短时间内的事件后同步。自己的上传同样会产生事件：成功的一轮之后
+  /// 只会多跑一轮空扫描；失败的一轮则限制为每分钟重试，避免「失败的上传
+  /// 产生事件 → 立即重试」的死循环
+  void _hint(SyncFolder f, [Duration wait = _hintDelay]) {
+    _hints[f] ??= Timer(wait, () {
+      _hints.remove(f);
+      if (f.syncing) return _hint(f);
+      final ended = f.endedAt;
+      if (f.error != null && ended != null) {
+        final left = _interval - DateTime.now().difference(ended);
+        if (left > Duration.zero) return _hint(f, left);
+      }
+      syncNow();
+    });
+  }
+
+  /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮。
+  /// [periodic] 为定时触发：事件推送连通且本地无变化的文件夹本次跳过
+  Future<void> syncNow({bool periodic = false}) async {
     if (_running) {
-      _again = true;
+      if (!periodic) _again = true;
       return;
     }
     _running = true;
@@ -160,11 +237,36 @@ class SyncManager extends ChangeNotifier {
         final account = await currentAccount();
         if (account.isEmpty) return;
         for (final f in List.of(folders)) {
+          if (periodic && await _canSkip(f, account)) continue;
           await _syncFolder(f, account);
         }
+        periodic = false;
       } while (_again);
     } finally {
       _running = false;
+    }
+  }
+
+  /// 允许 [plan]（即当时的 [SyncFolder.pendingDeletes]）中的删除执行一次；
+  /// 届时若出现清单之外的删除，仍会再次暂停
+  Future<void> confirmDeletes(SyncFolder folder, Set<String> plan) {
+    folder.approvedDeletes = plan;
+    return syncNow();
+  }
+
+  Future<bool> _canSkip(SyncFolder f, String account) async {
+    final last = f.lastSync;
+    if (_events[f]?.connected != true ||
+        f.error != null ||
+        f.pendingDeletes != null ||
+        last == null ||
+        DateTime.now().difference(last) >= _remoteInterval) {
+      return false;
+    }
+    try {
+      return !await _SyncPass(this, f, account).localChanged();
+    } catch (_) {
+      return false; // 由完整的一轮报告错误
     }
   }
 
@@ -184,17 +286,41 @@ class SyncManager extends ChangeNotifier {
       await _ensureActive(f, account);
       f.error = await _SyncPass(this, f, account).run();
       f.lastSync = DateTime.now();
+      if (f.error == null && f.pendingDeletes == null) await _purgeTrash(f);
     } on _SyncAborted {
       // 账号已切换或文件夹已移除：静默结束
     } catch (e) {
       f.error = errorText(e, l10n.unknownError);
     } finally {
       f.syncing = false;
+      f.endedAt = DateTime.now();
       notifyListeners();
     }
   }
 
   void _progress() => notifyListeners();
+
+  /// 清理超过保留期的回收目录。只动名称是毫秒时间戳的子目录（其它一概不碰），
+  /// 清理失败不算同步失败
+  Future<void> _purgeTrash(SyncFolder f) async {
+    final cutoff = DateTime.now().subtract(_trashLife).millisecondsSinceEpoch;
+    try {
+      final trash = Directory(_join(f.localPath, '$_metaDir/trash'));
+      await for (final e in trash.list(followLinks: false)) {
+        final name = e.path.split(Platform.pathSeparator).last;
+        if (e is! Directory ||
+            !RegExp(r'^\d{13}$').hasMatch(name) ||
+            int.parse(name) >= cutoff) {
+          continue;
+        }
+        try {
+          await e.delete(recursive: true);
+        } on FileSystemException catch (_) {}
+      }
+    } on FileSystemException catch (_) {
+      // 从未删除过文件时回收目录不存在
+    }
+  }
 
   // ---------- 快照 ----------
 
@@ -301,7 +427,15 @@ class _SyncPass {
   final Set<String> _skip = {};
   late final Map<String, SyncPair> _base;
 
+  // 整轮固定用同一份排除清单：两端扫描若用了不同清单会被误判为删除
+  late final Set<String> _exclude = folder.exclude.map(_fold).toSet();
+
   _SyncPass(this.manager, this.folder, this.account);
+
+  static String _fold(String name) =>
+      Platform.isWindows ? name.toLowerCase() : name;
+
+  bool _excluded(String rel) => rel.split('/').map(_fold).any(_exclude.contains);
 
   String _path(String rel) => _join(folder.localPath, rel);
 
@@ -312,6 +446,14 @@ class _SyncPass {
   /// 返回首个单项错误的提示（无错误为 null）；扫描失败 / 断网直接抛出
   Future<String?> run() async {
     _base = await manager._loadBase(folder, account);
+    // 排除项不留快照：日后取消排除时两端按首次同步合并，不会传播删除。
+    // 立即落盘，即使本轮随后暂停或失败也生效
+    final size = _base.length;
+    _base.removeWhere((p, _) => _excluded(p));
+    if (_base.length != size) {
+      await manager._saveBase(folder, account, _base);
+    }
+    final baseFiles = _base.values.where((e) => e.local != syncDir).length;
     await _scanLocal();
     await _scanRemote('');
     // 扫描期间账号若已切换，_remote 可能来自另一账号，不可据此操作
@@ -326,6 +468,7 @@ class _SyncPass {
     }
     final actions = planSync(
         base: _base, local: _local, remote: remoteSigs, skip: _skip);
+    if (_pauseForDeletes(actions, baseFiles)) return null;
     final remoteDeletes = {
       for (final a in actions)
         if (a.op == SyncOp.deleteRemote) a.path
@@ -365,19 +508,47 @@ class _SyncPass {
     return firstError;
   }
 
-  Future<void> _scanLocal() async {
+  /// 批量删除（超过 20 个文件且超过快照中文件的一半）须经用户确认：
+  /// 磁盘挂错、目录被清空、服务端异常都会表现为「对端删除了一切」
+  bool _pauseForDeletes(List<SyncAction> actions, int baseFiles) {
+    final files = {
+      for (final a in actions)
+        if ((a.op == SyncOp.deleteLocal || a.op == SyncOp.deleteRemote) &&
+            _base[a.path]!.local != syncDir)
+          '${a.op.name} ${a.path}'
+    };
+    final approved = folder.approvedDeletes;
+    folder.approvedDeletes = null;
+    final pause = files.length > 20 &&
+        files.length * 2 > baseFiles &&
+        !(approved?.containsAll(files) ?? false);
+    folder.pendingDeletes = pause ? files : null;
+    return pause;
+  }
+
+  /// 只扫描本地，与快照比对
+  Future<bool> localChanged() async {
+    _base = await manager._loadBase(folder, account);
+    await _scanLocal();
+    return _base.length != _local.length ||
+        _local.entries.any((e) => _base[e.key]?.local != e.value);
+  }
+
+  Future<void> _scanLocal([String dir = '']) async {
     final root = folder.localPath;
     // 任一子目录不可读都会抛出并中止：残缺的列表会被误判为删除
-    await for (final e
-        in Directory(root).list(recursive: true, followLinks: false)) {
+    await for (final e in Directory(dir.isEmpty ? root : _path(dir))
+        .list(followLinks: false)) {
       var rel = e.path.substring(root.length + 1);
       if (Platform.isWindows) rel = rel.replaceAll('\\', '/');
-      if (rel == SyncManager._metaDir ||
-          rel.startsWith('${SyncManager._metaDir}/')) {
+      if (rel == SyncManager._metaDir) continue;
+      if (_excluded(rel)) {
+        _skip.add(rel);
         continue;
       }
       if (e is Directory) {
         _local[rel] = syncDir;
+        await _scanLocal(rel);
         continue;
       }
       final stat = await e.stat();
@@ -418,7 +589,8 @@ class _SyncPass {
             name == '..' ||
             name.contains(RegExp(r'[/\\]')) ||
             meta.containsKey('sys:upload_session_id') ||
-            meta.containsKey('sys:shared_redirect')) {
+            meta.containsKey('sys:shared_redirect') ||
+            _excluded(rel)) {
           _skip.add(rel);
           continue;
         }

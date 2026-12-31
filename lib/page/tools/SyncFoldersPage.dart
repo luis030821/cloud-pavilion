@@ -42,6 +42,41 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
     if (ok) await _manager.removeFolder(folder);
   }
 
+  Future<void> _confirmDeletes(SyncFolder folder) async {
+    // 先取当前清单：弹窗打开期间清单变化时，新增的删除不在授权之内
+    final plan = folder.pendingDeletes;
+    if (plan == null) return;
+    final ok = await showAppConfirm(
+      context: context,
+      title: l10n.syncDeleteFiles,
+      content: l10n.syncDeleteConfirm(plan.length, folder.localPath),
+      confirmText: l10n.syncDeleteFiles,
+      danger: true,
+    );
+    if (ok) await _manager.confirmDeletes(folder, plan);
+  }
+
+  Future<void> _editExclude(SyncFolder folder) async {
+    final text = await showAppInput(
+      context: context,
+      title: l10n.syncExclude,
+      label: l10n.syncExcludeHint,
+      hint: 'node_modules, .git',
+      initial: folder.exclude.join(', '),
+    );
+    if (text == null || !mounted) return;
+    final names = {
+      for (final n in text.split(RegExp('[,，]')))
+        if (n.trim().isNotEmpty) n.trim()
+    };
+    if (names.any((n) => n.contains(RegExp(r'[/\\]')))) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(appSnack(l10n.syncExcludeInvalid));
+      return;
+    }
+    await _manager.setExclude(folder, names.toList());
+  }
+
   String _status(SyncFolder f) {
     if (f.syncing) {
       return f.total == 0
@@ -113,21 +148,57 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
   }
 
   Widget _row(SyncFolder f) {
+    final pending = f.pendingDeletes;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(Icons.folder_outlined, color: AppColors.primary),
+      leading: Icon(
+          pending == null ? Icons.folder_outlined : Icons.warning_amber_rounded,
+          color: pending == null ? AppColors.primary : AppColors.danger),
       title: Text(f.localPath, style: TextStyle(color: AppColors.ink)),
-      subtitle: Text(
-        _status(f),
-        style: TextStyle(
-            color: f.error != null && !f.syncing
-                ? AppColors.danger
-                : AppColors.ink3),
-      ),
-      trailing: IconButton(
-        tooltip: l10n.syncStop,
-        icon: Icon(Icons.close, size: 20, color: AppColors.ink3),
-        onPressed: () => _remove(f),
+      subtitle: pending != null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.syncPaused(pending.length),
+                    style: const TextStyle(color: AppColors.danger)),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => _confirmDeletes(f),
+                      child: Text(l10n.syncDeleteFiles),
+                    ),
+                    TextButton(
+                      onPressed: () => _remove(f),
+                      child: Text(l10n.syncStop),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Text(
+              _status(f),
+              style: TextStyle(
+                  color: f.error != null && !f.syncing
+                      ? AppColors.danger
+                      : AppColors.ink3),
+            ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: l10n.syncExclude,
+            icon: Icon(Icons.filter_alt_outlined,
+                size: 20,
+                color: f.exclude.isEmpty ? AppColors.ink3 : AppColors.primary),
+            onPressed: () => _editExclude(f),
+          ),
+          IconButton(
+            tooltip: l10n.syncStop,
+            icon: Icon(Icons.close, size: 20, color: AppColors.ink3),
+            onPressed: () => _remove(f),
+          ),
+        ],
       ),
     );
   }

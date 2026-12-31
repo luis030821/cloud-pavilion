@@ -1717,6 +1717,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncConflictTag => 'conflict';
 
   @override
+  String get syncExclude => 'Exclusions';
+
+  @override
+  String get syncExcludeHint => 'Names separated by commas';
+
+  @override
+  String get syncExcludeInvalid => 'Enter plain names, without / or \\';
+
+  @override
+  String syncPaused(int count) {
+    return 'Paused: this sync would delete $count files';
+  }
+
+  @override
+  String get syncDeleteFiles => 'Delete files';
+
+  @override
+  String syncDeleteConfirm(int count, Object path) {
+    return '$count files of “$path” will be deleted, on this computer or in Cloudreve. Make sure that is what you want.';
+  }
+
+  @override
   String get open => 'Open';
 
   @override
