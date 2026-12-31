@@ -470,6 +470,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   /// 当前浏览的文件夹（搜索限定范围用）；不按目录浏览的页面为 null
   String? get currentFolderUri => null;
 
+  /// 页面专属快捷键
+  Map<ShortcutActivator, VoidCallback> get pageShortcuts => const {};
+
   /// 快捷键 + 详情面板（文件页主体的统一外壳）
   Widget buildFileArea({required Widget child, bool active = true}) {
     return CallbackShortcuts(
@@ -485,8 +488,13 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
         const SingleActivator(LogicalKeyboardKey.f5): afterAction,
         const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
             _select(visibleItems),
+        const SingleActivator(LogicalKeyboardKey.keyA, meta: true): () =>
+            _select(visibleItems),
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
             openSearch,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): openSearch,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): goUp,
+        ...pageShortcuts,
       },
       child: Focus(
         focusNode: pageFocus,

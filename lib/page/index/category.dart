@@ -603,7 +603,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? FileSkeleton(grid: _currentView != _CatView.list)
                 : _items.isEmpty && _error != null
                     ? EmptyState(
                         icon: Icons.cloud_off,

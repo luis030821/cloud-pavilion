@@ -1,4 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
+import 'package:flutter/foundation.dart' show
+        TargetPlatform,
+        ValueListenable,
+        defaultTargetPlatform,
+        kIsWeb;
 import 'package:cloudpavilion/page/tools/notices.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -6,6 +10,7 @@ import 'dart:convert';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart' hide FileType;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/api/WorkflowApi.dart';
@@ -147,6 +152,24 @@ class _IndexState extends State<Index>
   @override
   ValueChanged<bool>? get onSelectionChanged => widget.onSelectionChanged;
 
+  /// 上传（Ctrl/⌘+U）与新建文件夹（Ctrl/⌘+Shift+N）
+  @override
+  Map<ShortcutActivator, VoidCallback> get pageShortcuts => {
+        for (final mac in [false, true]) ...{
+          SingleActivator(LogicalKeyboardKey.keyU, control: !mac, meta: mac):
+              onUpload,
+          SingleActivator(LogicalKeyboardKey.keyN,
+              control: !mac, meta: mac, shift: true): onCreateFolder,
+        },
+      };
+
+  /// 桌面端在菜单 / 提示文字后标注快捷键
+  String _withKey(String label, String key) =>
+      isDesktopOS ? '$label  ($key)' : label;
+
+  String get _mod =>
+      defaultTargetPlatform == TargetPlatform.macOS ? '⌘' : 'Ctrl+';
+
   /// 批量操作完成后的列表刷新
   @override
   void afterAction() => _refresh();
@@ -280,7 +303,8 @@ class _IndexState extends State<Index>
             border: _dragging
                 ? Border.all(color: AppColors.primary, width: 3)
                 : null),
-        child: buildFileArea(
+        child: Stack(children: [
+        buildFileArea(
         active: widget.active,
         child: Column(
         children: [
@@ -332,9 +356,8 @@ class _IndexState extends State<Index>
                       ),
                     ),
                   if (currentList.isEmpty && _loading)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: CircularProgressIndicator()),
+                    SliverFillRemaining(
+                      child: FileSkeleton(grid: _currentView != _View.list),
                     )
                   else if (currentList.isEmpty && _loadError != null)
                     SliverFillRemaining(
@@ -429,6 +452,8 @@ class _IndexState extends State<Index>
         ],
       ),
       ),
+        if (_dragging) _buildDropHint(),
+      ]),
       ),
       ),
       floatingActionButton: wide || selectionMode
@@ -586,7 +611,8 @@ class _IndexState extends State<Index>
       child: Row(
         children: [
           if (_folderStack.isNotEmpty)
-            button(Icons.arrow_upward, l10n.parentFolder, goUp),
+            button(Icons.arrow_upward,
+                _withKey(l10n.parentFolder, 'Alt+←'), goUp),
           Expanded(child: _buildBreadcrumb()),
           const SizedBox(width: 12),
           if (isExpanded(context))
@@ -665,7 +691,7 @@ class _IndexState extends State<Index>
           ),
         (
           icon: Icons.file_upload_outlined,
-          label: l10n.uploadFiles,
+          label: _withKey(l10n.uploadFiles, '${_mod}U'),
           onTap: onUpload,
           danger: false
         ),
@@ -678,7 +704,9 @@ class _IndexState extends State<Index>
           ),
         (
           icon: Icons.create_new_folder_outlined,
-          label: l10n.newFolder,
+          label: kIsWeb
+              ? l10n.newFolder
+              : _withKey(l10n.newFolder, '$_mod⇧N'),
           onTap: onCreateFolder,
           danger: false
         ),
@@ -836,6 +864,26 @@ class _IndexState extends State<Index>
   }
 
   /// 面包屑导航（置于头部，每段可点击跳转；根目录显示「我的存储」）
+  /// 拖拽时提示文件将上传到哪个文件夹
+  Widget _buildDropHint() {
+    final folder = _folderStack.isNotEmpty
+        ? _folderStack.last.name
+        : widget.computer
+            ? l10n.tabComputer
+            : l10n.myFiles;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ColoredBox(
+          color: AppColors.bg.withValues(alpha: .9),
+          child: EmptyState(
+            icon: Icons.file_upload_outlined,
+            title: l10n.dropToUpload(folder),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBreadcrumb() {
     final segments = <Widget>[
       _BreadcrumbSegment(

@@ -361,7 +361,7 @@ class _SharesPageState extends State<SharesPage> {
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const FileSkeleton()
                 : _shares.isEmpty && _error != null
                     ? EmptyState(
                         icon: Icons.cloud_off,

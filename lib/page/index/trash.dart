@@ -301,7 +301,7 @@ class _TrashPageState extends State<TrashPage> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const FileSkeleton()
                 : _items.isEmpty && _error != null
                     ? EmptyState(
                         icon: Icons.cloud_off,

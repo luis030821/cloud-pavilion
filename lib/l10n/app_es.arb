@@ -1239,5 +1239,8 @@
   "@passkeyUsed": {"placeholders": {"date": {"type": "String"}}},
   "passkeyNeverUsed": "Nunca usada",
   "needsPasswordLogin": "Para cambiar esto, inicia sesión con contraseña o usa la web.",
-  "changePassword": "Cambiar contraseña"
+  "changePassword": "Cambiar contraseña",
+  "dropToUpload": "Suelta para subir a {folder}",
+  "@dropToUpload": {"placeholders": {"folder": {"type": "String"}}},
+  "loading": "Cargando"
 }

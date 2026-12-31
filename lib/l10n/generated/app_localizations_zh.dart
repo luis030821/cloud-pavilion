@@ -1666,7 +1666,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchInFolder => '仅当前文件夹';
 
   @override
-  String get dropToUpload => '松开以上传';
+  String dropToUpload(String folder) {
+    return '松开即可上传到 $folder';
+  }
 
   @override
   String get dropFoldersSkipped => '暂不支持拖入文件夹';
@@ -1816,4 +1818,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get changePassword => '修改密码';
+
+  @override
+  String get loading => '加载中';
 }

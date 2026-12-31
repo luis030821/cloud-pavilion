@@ -1902,3 +1902,60 @@ class QuickAction extends StatelessWidget {
     );
   }
 }
+
+/// 首次加载时的静态占位：按列表或网格的形状排布
+class FileSkeleton extends StatelessWidget {
+  final bool grid;
+
+  const FileSkeleton({super.key, this.grid = false});
+
+  Widget _bar(double width, double height) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: AppColors.line,
+          borderRadius: BorderRadius.circular(height > 20 ? 12 : 5),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    const padding = EdgeInsets.fromLTRB(pagePad, 12, pagePad, 0);
+    return Semantics(
+      label: l10n.loading,
+      child: grid
+          ? GridView.builder(
+              padding: padding,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: fileGridDelegate(context),
+              itemCount: 12,
+              itemBuilder: (_, __) => Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [_bar(64, 64), const SizedBox(height: 10), _bar(72, 10)],
+              ),
+            )
+          : ListView.builder(
+              padding: padding,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 8,
+              itemBuilder: (_, i) => Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+                child: Row(children: [
+                  _bar(44, 44),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _bar(i.isEven ? 180 : 130, 12),
+                      const SizedBox(height: 8),
+                      _bar(72, 10),
+                    ],
+                  ),
+                ]),
+              ),
+            ),
+    );
+  }
+}

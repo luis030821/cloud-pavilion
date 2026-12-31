@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -55,6 +57,8 @@ class _SearchPageState extends State<SearchPage>
   @override
   Future<void> openItem(FileItemModel obj) async {
     if (obj.isDir) return;
+    // 打开结果说明这个关键词有用，记入最近搜索
+    if (_keyword.isNotEmpty) _syncRecents(_keyword);
     if (FileType.isAudio(obj.type, obj.name)) {
       // 音频：以全站音频库为播放列表，定位到当前歌曲开始播放
       AudioPlayerService.instance.playFromLibrary(obj);
@@ -111,6 +115,9 @@ class _SearchPageState extends State<SearchPage>
   /// 是否还有更多结果可加载
   bool get _hasMore => _nextToken.isNotEmpty;
 
+  /// 停止输入后自动搜索
+  Timer? _typing;
+
   @override
   void initState() {
     super.initState();
@@ -133,12 +140,38 @@ class _SearchPageState extends State<SearchPage>
 
   @override
   void dispose() {
+    _typing?.cancel();
     _controller.dispose();
     _fieldFocus.dispose();
     super.dispose();
   }
 
-  Future<void> _search(String keyword) async {
+  void _onTyping(String text) {
+    _typing?.cancel();
+    final kw = text.trim();
+    if (kw.isEmpty) {
+      // 清空输入框：回到最近搜索，并丢弃进行中的请求
+      if (selectionMode) exitSelection();
+      _seq++;
+      _loadingMore = false;
+      setState(() {
+        _searched = false;
+        _loading = false;
+        _keyword = '';
+        _results = [];
+        _nextToken = '';
+        _error = null;
+      });
+      return;
+    }
+    if (kw == _keyword) return;
+    _typing = Timer(const Duration(milliseconds: 500),
+        () => _search(kw, remember: false));
+  }
+
+  /// [remember] 为 false（边输边搜）时不记入最近搜索
+  Future<void> _search(String keyword, {bool remember = true}) async {
+    _typing?.cancel();
     final kw = keyword.trim();
     if (kw.isEmpty) return;
     if (selectionMode) exitSelection();
@@ -150,7 +183,7 @@ class _SearchPageState extends State<SearchPage>
       _keyword = kw;
       _error = null;
     });
-    _syncRecents(kw);
+    if (remember) _syncRecents(kw);
     try {
       final data = await FileApi.listFiles(_uriFor(kw), useCache: false);
       if (!mounted || seq != _seq) return;
@@ -190,7 +223,12 @@ class _SearchPageState extends State<SearchPage>
       });
       return true;
     } catch (_) {
-      return false; // 加载更多失败不打断已有结果
+      // 保留已有结果，只提示失败；滚动到底部时再试
+      if (mounted && seq == _seq) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.loadMoreFailedRetry));
+      }
+      return false;
     } finally {
       if (seq == _seq) _loadingMore = false;
     }
@@ -299,6 +337,7 @@ class _SearchPageState extends State<SearchPage>
                       autofocus: true,
                       textInputAction: TextInputAction.search,
                       onSubmitted: _search,
+                      onChanged: _onTyping,
                       style: TextStyle(
                           fontSize: 14.5, color: AppColors.ink),
                       decoration: InputDecoration(
@@ -345,7 +384,7 @@ class _SearchPageState extends State<SearchPage>
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const FileSkeleton();
     }
     if (!_searched) {
       if (_recents.isEmpty) {
@@ -366,7 +405,10 @@ class _SearchPageState extends State<SearchPage>
             runSpacing: 8,
             children: _recents
                 .map((kw) => GestureDetector(
-                      onTap: () => _search(kw),
+                      onTap: () {
+                        _controller.text = kw;
+                        _search(kw);
+                      },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),

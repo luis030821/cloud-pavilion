@@ -531,5 +531,8 @@
   "passkeyUsed": "Last used: {date}",
   "passkeyNeverUsed": "Never used",
   "needsPasswordLogin": "To change this, log in with your password or use the web.",
-  "changePassword": "Change password"
+  "changePassword": "Change password",
+  "dropToUpload": "Drop to upload to {folder}",
+  "@dropToUpload": {"placeholders": {"folder": {"type": "String"}}},
+  "loading": "Loading"
 }

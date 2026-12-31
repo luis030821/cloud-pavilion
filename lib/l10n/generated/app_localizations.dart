@@ -3004,8 +3004,8 @@ abstract class AppLocalizations {
   /// No description provided for @dropToUpload.
   ///
   /// In es, this message translates to:
-  /// **'Suelta para subir'**
-  String get dropToUpload;
+  /// **'Suelta para subir a {folder}'**
+  String dropToUpload(String folder);
 
   /// No description provided for @dropFoldersSkipped.
   ///
@@ -3288,6 +3288,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Cambiar contraseña'**
   String get changePassword;
+
+  /// No description provided for @loading.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargando'**
+  String get loading;
 }
 
 class _AppLocalizationsDelegate

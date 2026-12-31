@@ -1848,7 +1848,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchInFolder => 'This folder only';
 
   @override
-  String get dropToUpload => 'Drop to upload';
+  String dropToUpload(String folder) {
+    return 'Drop to upload to $folder';
+  }
 
   @override
   String get dropFoldersSkipped => 'Folders can\'t be dropped yet';
@@ -2004,4 +2006,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changePassword => 'Change password';
+
+  @override
+  String get loading => 'Loading';
 }

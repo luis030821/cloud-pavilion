@@ -1860,7 +1860,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get searchInFolder => 'Solo en esta carpeta';
 
   @override
-  String get dropToUpload => 'Suelta para subir';
+  String dropToUpload(String folder) {
+    return 'Suelta para subir a $folder';
+  }
 
   @override
   String get dropFoldersSkipped =>
@@ -2016,4 +2018,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get changePassword => 'Cambiar contraseña';
+
+  @override
+  String get loading => 'Cargando';
 }
