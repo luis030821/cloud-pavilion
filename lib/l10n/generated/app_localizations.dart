@@ -334,6 +334,30 @@ abstract class AppLocalizations {
   /// **'Versión eliminada'**
   String get versionDeleted;
 
+  /// No description provided for @tags.
+  ///
+  /// In es, this message translates to:
+  /// **'Etiquetas'**
+  String get tags;
+
+  /// No description provided for @addTag.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir etiqueta'**
+  String get addTag;
+
+  /// No description provided for @tagName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre de la etiqueta'**
+  String get tagName;
+
+  /// No description provided for @removeTag.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar la etiqueta {name}'**
+  String removeTag(Object name);
+
   /// No description provided for @requestFailedCode.
   ///
   /// In es, this message translates to:

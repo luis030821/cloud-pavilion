@@ -13,9 +13,15 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 服务端 NavigatorCapability 位序号
 const _capDownload = 7;
+const _capUpdateMetadata = 8;
 const _capVersionControl = 20;
 
-/// 文件详情的附加操作：历史版本
+/// 桌面端默认紧凑密度会把触控区缩到 40
+const _touchTarget = ButtonStyle(
+    visualDensity: VisualDensity.standard,
+    tapTargetSize: MaterialTapTargetSize.padded);
+
+/// 文件详情的附加操作：标签、历史版本
 class FileDetailExtras extends StatefulWidget {
   final String uri;
   final String name;
@@ -57,11 +63,11 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
   }
 
   /// 执行一次服务端操作，完成后（无论成败）刷新详情
-  Future<void> _run(Future<void> Function() action, String done) async {
+  Future<void> _run(Future<void> Function() action, [String? done]) async {
     setState(() => _busy = true);
     try {
       await action();
-      SmartDialog.showToast(done);
+      if (done != null) SmartDialog.showToast(done);
     } catch (e) {
       SmartDialog.showToast(errorText(e, l10n.requestFailed));
     }
@@ -73,7 +79,7 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [..._versions()],
+      children: [..._tags(), ..._versions()],
     );
   }
 
@@ -85,6 +91,81 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
                 fontWeight: FontWeight.w600,
                 color: AppColors.ink)),
       );
+
+  // ---------- 标签 ----------
+
+  List<Widget> _tags() {
+    final metadata = widget.info['metadata'] as Map? ?? const {};
+    final tags = {
+      for (final e in metadata.entries)
+        if ('${e.key}'.startsWith('tag:'))
+          '${e.key}'.substring(4): '${e.value}'
+    };
+    final canEdit = _owned && _can(_capUpdateMetadata);
+    if (tags.isEmpty && !canEdit) return const [];
+    return [
+      _title(l10n.tags),
+      Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final MapEntry(key: name, value: color) in tags.entries)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_parseColor(color) case final c?) ...[
+                  Icon(Icons.circle, size: 10, color: c),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                    child: Text(name,
+                        style:
+                            TextStyle(fontSize: 13.5, color: AppColors.ink))),
+                if (canEdit)
+                  IconButton(
+                    tooltip: l10n.removeTag(name),
+                    style: _touchTarget,
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => FileApi.patchTag(widget.uri, name,
+                            remove: true)),
+                  )
+                else
+                  const SizedBox(width: 8, height: 32),
+              ],
+            ),
+          if (canEdit)
+            IconButton(
+              tooltip: l10n.addTag,
+              style: _touchTarget,
+              icon: const Icon(Icons.add, size: 20),
+              onPressed: _busy ? null : () => _addTag(tags.keys),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  /// 网页端颜色为 #RRGGBB；其它写法不显示色点
+  Color? _parseColor(String raw) {
+    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(raw)) return null;
+    return Color(0xFF000000 | int.parse(raw.substring(1), radix: 16));
+  }
+
+  Future<void> _addTag(Iterable<String> existing) async {
+    final name = await showAppInput(
+      context: context,
+      title: l10n.addTag,
+      label: l10n.tagName,
+      confirmText: l10n.ok,
+    );
+    // 已有的标签不再写入，否则会清掉它的颜色
+    if (name == null || name.isEmpty || existing.contains(name) || !mounted) {
+      return;
+    }
+    await _run(() => FileApi.patchTag(widget.uri, name));
+  }
 
   // ---------- 历史版本 ----------
 
@@ -133,10 +214,7 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
           PopupMenuButton<Future<void> Function()>(
             tooltip: l10n.versionActions,
             enabled: !_busy,
-            // 桌面端默认紧凑密度会把触控区缩到 40
-            style: const ButtonStyle(
-                visualDensity: VisualDensity.standard,
-                tapTargetSize: MaterialTapTargetSize.padded),
+            style: _touchTarget,
             onSelected: (action) => action(),
             itemBuilder: (_) => [
               if (canDownload)

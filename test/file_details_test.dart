@@ -163,10 +163,16 @@ void main() {
     expect(find.text(l10n.versionCurrent), findsOneWidget);
     expect(find.text('2.0 KB · ana'), findsOneWidget);
     expect(find.byTooltip(l10n.versionActions), findsNWidgets(2));
-    expect(tester.getSize(find.byType(IconButton).first).height,
+    expect(tester
+            .getSize(find.ancestor(
+                of: find.byTooltip(l10n.versionActions).first,
+                matching: find.byType(IconButton)))
+            .height,
         greaterThanOrEqualTo(48));
 
     // 当前版本（排在最前）只能下载
+    await tester.ensureVisible(find.byTooltip(l10n.versionActions).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(l10n.versionActions).first);
     await tester.pumpAndSettle();
     expect(find.text(l10n.download), findsOneWidget);
@@ -222,6 +228,76 @@ void main() {
     (info['extended_info'] as Map)['entities'] = [version('v2', '02', 'bob')];
     await open(tester);
     expect(find.text(l10n.versionHistory), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('标签接口只改动 tag: 键', (tester) async {
+    await tester.runAsync(() async {
+      await serve();
+      await FileApi.patchTag(uri, '工作');
+      await FileApi.patchTag(uri, '工作', remove: true);
+    });
+    expect(calls.map((c) => '${c.$1} ${c.$2}').toSet(),
+        {'PATCH /api/v4/file/metadata'});
+    expect(calls[0].$3, {
+      'uris': [uri],
+      'patches': [
+        {'key': 'tag:工作', 'value': ''}
+      ]
+    });
+    expect(calls[1].$3, {
+      'uris': [uri],
+      'patches': [
+        {'key': 'tag:工作', 'remove': true}
+      ]
+    });
+    await close(tester);
+  });
+
+  testWidgets('标签：显示、添加、移除；已有标签不覆盖颜色', (tester) async {
+    info['metadata'] = {'tag:work': '#ff0000', 'music:title': 'x'};
+    await open(tester);
+    expect(find.text('work'), findsOneWidget);
+    expect(find.text('x'), findsNothing);
+    expect(find.byIcon(Icons.circle), findsOneWidget);
+    for (final tip in [l10n.addTag, l10n.removeTag('work')]) {
+      final button =
+          find.ancestor(of: find.byTooltip(tip), matching: find.byType(IconButton));
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    }
+
+    Future<void> add(String name) async {
+      await tester.tap(find.byTooltip(l10n.addTag));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.tap(find.text(l10n.ok));
+      await settle(tester);
+    }
+
+    await add('work');
+    expect(writes(), isEmpty);
+    await add(' home ');
+    expect((writes().single.$3 as Map)['patches'], [
+      {'key': 'tag:home', 'value': ''}
+    ]);
+
+    calls.clear();
+    await tester.tap(find.byTooltip(l10n.removeTag('work')));
+    await settle(tester);
+    expect((writes().single.$3 as Map)['patches'], [
+      {'key': 'tag:work', 'remove': true}
+    ]);
+    expect(calls.where((c) => c.$1 == 'GET'), hasLength(1));
+    await close(tester);
+  });
+
+  testWidgets('非所有者只能查看标签', (tester) async {
+    info['owned'] = false;
+    info['metadata'] = {'tag:work': ''};
+    await open(tester);
+    expect(find.text('work'), findsOneWidget);
+    expect(find.byTooltip(l10n.addTag), findsNothing);
+    expect(find.byTooltip(l10n.removeTag('work')), findsNothing);
     await close(tester);
   });
 }

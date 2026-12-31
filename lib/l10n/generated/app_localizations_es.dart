@@ -134,6 +134,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get versionDeleted => 'Versión eliminada';
 
   @override
+  String get tags => 'Etiquetas';
+
+  @override
+  String get addTag => 'Añadir etiqueta';
+
+  @override
+  String get tagName => 'Nombre de la etiqueta';
+
+  @override
+  String removeTag(Object name) {
+    return 'Quitar la etiqueta $name';
+  }
+
+  @override
   String requestFailedCode(Object code) {
     return 'La solicitud falló (código: $code)';
   }

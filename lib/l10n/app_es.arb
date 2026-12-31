@@ -53,6 +53,10 @@
   "deleteVersion": "Eliminar versión",
   "deleteVersionConfirm": "La versión del {time} se eliminará permanentemente. No se puede deshacer.",
   "versionDeleted": "Versión eliminada",
+  "tags": "Etiquetas",
+  "addTag": "Añadir etiqueta",
+  "tagName": "Nombre de la etiqueta",
+  "removeTag": "Quitar la etiqueta {name}",
   "requestFailedCode": "La solicitud falló (código: {code})",
   "@requestFailedCode": {
     "placeholders": {

@@ -134,6 +134,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get versionDeleted => '版本已删除';
 
   @override
+  String get tags => '标签';
+
+  @override
+  String get addTag => '添加标签';
+
+  @override
+  String get tagName => '标签名称';
+
+  @override
+  String removeTag(Object name) {
+    return '移除标签 $name';
+  }
+
+  @override
   String requestFailedCode(Object code) {
     return '请求失败 (code: $code)';
   }

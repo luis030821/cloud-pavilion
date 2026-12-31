@@ -317,6 +317,20 @@ class FileApi {
     invalidateListCache();
   }
 
+  /// 添加或移除一个标签。标签即 `tag:<名称>` 元数据，值为颜色（可为空），与官方网页端一致
+  static Future<void> patchTag(String uri, String name,
+      {bool remove = false}) async {
+    await DioUtil().request('/api/v4/file/metadata',
+        method: DioMethod.patch,
+        data: {
+          'uris': [uri],
+          'patches': [
+            {'key': 'tag:$name', if (remove) 'remove': true else 'value': ''}
+          ],
+        });
+    await _invalidateFile(uri);
+  }
+
   /// 删除（默认进回收站；skipSoftDelete=true 为彻底删除）
   /// 若目标被占用（锁冲突 Code=40073），抛出 [LockConflictException] 供「强制解锁」处理；
   /// 其它非 0 业务码（无权限 / 参数错误等）由 `DioUtil.request` 统一抛 [BusinessException]
