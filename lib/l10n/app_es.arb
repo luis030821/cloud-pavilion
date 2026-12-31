@@ -57,6 +57,9 @@
   "addTag": "Añadir etiqueta",
   "tagName": "Nombre de la etiqueta",
   "removeTag": "Quitar la etiqueta {name}",
+  "copyDirectLink": "Copiar enlace directo",
+  "directLinkConfirm": "Al crear un enlace directo, este archivo queda accesible públicamente: cualquiera que tenga el enlace podrá descargarlo sin iniciar sesión.",
+  "directLinkNotAllowed": "Tu grupo de usuarios no puede crear enlaces directos",
   "requestFailedCode": "La solicitud falló (código: {code})",
   "@requestFailedCode": {
     "placeholders": {

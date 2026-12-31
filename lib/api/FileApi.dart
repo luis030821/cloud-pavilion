@@ -331,6 +331,18 @@ class FileApi {
     await _invalidateFile(uri);
   }
 
+  /// 创建（或取回）文件直链。直链长期有效且无需登录即可访问
+  static Future<String> createDirectLink(String uri) async {
+    final result = await DioUtil().request('/api/v4/file/source',
+        method: DioMethod.put,
+        data: {
+          'uris': [uri]
+        });
+    // 详情里的 direct_links 随之变化
+    _infoCache.removeWhere((key, _) => key.startsWith('$uri|extended:'));
+    return result['data'].first['link'] as String;
+  }
+
   /// 删除（默认进回收站；skipSoftDelete=true 为彻底删除）
   /// 若目标被占用（锁冲突 Code=40073），抛出 [LockConflictException] 供「强制解锁」处理；
   /// 其它非 0 业务码（无权限 / 参数错误等）由 `DioUtil.request` 统一抛 [BusinessException]

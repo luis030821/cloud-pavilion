@@ -148,6 +148,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get copyDirectLink => 'Copy direct link';
+
+  @override
+  String get directLinkConfirm =>
+      'Creating a direct link makes this file publicly accessible: anyone who has the link can download it without signing in.';
+
+  @override
+  String get directLinkNotAllowed =>
+      'Your user group is not allowed to create direct links';
+
+  @override
   String requestFailedCode(Object code) {
     return 'The request failed (code: $code)';
   }

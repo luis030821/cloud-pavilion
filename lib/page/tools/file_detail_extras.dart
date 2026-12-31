@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 import '../../api/FileApi.dart';
 import '../../config/AppTheme.dart';
 import '../../config/AppWidgets.dart';
+import '../../exception/BusinessException.dart';
 import '../../model/FileItemModel.dart';
 import '../../util/DownloadManager.dart';
 import '../../util/ErrorText.dart';
@@ -21,7 +23,7 @@ const _touchTarget = ButtonStyle(
     visualDensity: VisualDensity.standard,
     tapTargetSize: MaterialTapTargetSize.padded);
 
-/// 文件详情的附加操作：标签、历史版本
+/// 文件详情的附加操作：标签、历史版本、直链
 class FileDetailExtras extends StatefulWidget {
   final String uri;
   final String name;
@@ -79,7 +81,7 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [..._tags(), ..._versions()],
+      children: [..._tags(), ..._versions(), ..._directLink()],
     );
   }
 
@@ -165,6 +167,49 @@ class _FileDetailExtrasState extends State<FileDetailExtras> {
       return;
     }
     await _run(() => FileApi.patchTag(widget.uri, name));
+  }
+
+  // ---------- 直链 ----------
+
+  List<Widget> _directLink() {
+    // 服务端仅允许所有者（或管理员）创建；详情接口不告知是否管理员
+    if (!_isFile || _isShortcut || !_owned || !_can(_capDownload)) {
+      return const [];
+    }
+    return [
+      const SizedBox(height: 18),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            visualDensity: VisualDensity.standard),
+        icon: const Icon(Icons.link, size: 18),
+        label: Text(l10n.copyDirectLink),
+        onPressed: _busy ? null : _copyDirectLink,
+      ),
+    ];
+  }
+
+  Future<void> _copyDirectLink() async {
+    final ok = await showAppConfirm(
+      context: context,
+      title: l10n.copyDirectLink,
+      content: l10n.directLinkConfirm,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final link = await FileApi.createDirectLink(widget.uri);
+      await Clipboard.setData(ClipboardData(text: link));
+      SmartDialog.showToast(l10n.linkCopied(link));
+    } catch (e) {
+      // 用户组无权限时服务端只回 40007，不带 msg
+      SmartDialog.showToast(e is BusinessException &&
+              e.code == 40007 &&
+              (e.message ?? '').isEmpty
+          ? l10n.directLinkNotAllowed
+          : errorText(e, l10n.requestFailed));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   // ---------- 历史版本 ----------

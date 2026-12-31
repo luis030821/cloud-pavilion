@@ -6,6 +6,7 @@ import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -298,6 +299,59 @@ void main() {
     expect(find.text('work'), findsOneWidget);
     expect(find.byTooltip(l10n.addTag), findsNothing);
     expect(find.byTooltip(l10n.removeTag('work')), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('直链：确认后请求并复制到剪贴板', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    answer = (_) => {
+          'code': 0,
+          'data': [
+            {'link': 'https://x/f/abc/a.txt', 'file_url': uri}
+          ]
+        };
+    await open(tester);
+    final button = find.text(l10n.copyDirectLink);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.directLinkConfirm), findsOneWidget);
+    await tester.tap(find.text(l10n.cancel));
+    await settle(tester);
+    expect(writes(), isEmpty);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.ok));
+    await settle(tester);
+    final call = writes().single;
+    expect((call.$1, call.$2), ('PUT', '/api/v4/file/source'));
+    expect(call.$3, {
+      'uris': [uri]
+    });
+    expect(copied, 'https://x/f/abc/a.txt');
+    expect(find.text(l10n.linkCopied(copied!)), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('直链：用户组不允许时提示原因', (tester) async {
+    answer = (_) => {'code': 40007, 'msg': ''};
+    await open(tester);
+    await tester.ensureVisible(find.text(l10n.copyDirectLink));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.copyDirectLink));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.ok));
+    await settle(tester);
+    expect(find.text(l10n.directLinkNotAllowed), findsOneWidget);
     await close(tester);
   });
 }

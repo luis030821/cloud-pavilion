@@ -358,6 +358,24 @@ abstract class AppLocalizations {
   /// **'Quitar la etiqueta {name}'**
   String removeTag(Object name);
 
+  /// No description provided for @copyDirectLink.
+  ///
+  /// In es, this message translates to:
+  /// **'Copiar enlace directo'**
+  String get copyDirectLink;
+
+  /// No description provided for @directLinkConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Al crear un enlace directo, este archivo queda accesible públicamente: cualquiera que tenga el enlace podrá descargarlo sin iniciar sesión.'**
+  String get directLinkConfirm;
+
+  /// No description provided for @directLinkNotAllowed.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu grupo de usuarios no puede crear enlaces directos'**
+  String get directLinkNotAllowed;
+
   /// No description provided for @requestFailedCode.
   ///
   /// In es, this message translates to:

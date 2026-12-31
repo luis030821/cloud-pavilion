@@ -148,6 +148,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get copyDirectLink => '复制直链';
+
+  @override
+  String get directLinkConfirm => '创建直链后，该文件将可被公开访问：任何拿到链接的人无需登录即可下载。';
+
+  @override
+  String get directLinkNotAllowed => '当前用户组不允许创建直链';
+
+  @override
   String requestFailedCode(Object code) {
     return '请求失败 (code: $code)';
   }
