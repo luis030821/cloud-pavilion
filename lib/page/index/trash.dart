@@ -22,6 +22,16 @@ class _TrashPageState extends State<TrashPage> {
   List<FileItemModel> _items = [];
   bool _loading = true;
   String? _error;
+
+  /// 多选中的项目（路径）
+  final Set<String> _selected = {};
+
+  List<FileItemModel> get _picked =>
+      [for (final f in _items) if (_selected.contains(f.path)) f];
+
+  void _toggle(FileItemModel obj) => setState(() {
+        if (!_selected.remove(obj.path)) _selected.add(obj.path);
+      });
   // 排序
   String _orderBy = '';
   String _orderDirection = '';
@@ -53,6 +63,7 @@ class _TrashPageState extends State<TrashPage> {
       final page = FileListPage.fromData(data);
       setState(() {
         _items = page.items;
+        _selected.retainAll({for (final f in page.items) f.path});
         _nextToken = page.nextToken;
         _loading = false;
         _error = null;
@@ -106,34 +117,53 @@ class _TrashPageState extends State<TrashPage> {
   }
 
   /// 恢复文件
-  Future<void> _restore(FileItemModel obj) async {
+  Future<void> _restore(List<FileItemModel> items) async {
+    final paths = items.map((e) => e.path).toList();
     try {
-      await FileApi.restoreFiles([obj.path]);
+      for (var i = 0; i < paths.length; i += 500) {
+        await FileApi.restoreFiles(
+            paths.sublist(i, min(i + 500, paths.length)));
+      }
     } catch (e) {
       // 网络 / 业务失败：明确提示，避免「已恢复」但实际未恢复
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.restoreFailed(errorText(e, l10n.unknownError))));
+      // 可能已恢复一部分
+      _load(showLoading: false, useCache: false);
       return;
     }
-    _load(showLoading: false, useCache: false);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(l10n.itemRestored(obj.name)));
+    setState(_selected.clear);
+    _load(showLoading: false, useCache: false);
+    ScaffoldMessenger.of(context).showSnackBar(appSnack(items.length == 1
+        ? l10n.itemRestored(items.first.name)
+        : l10n.itemsRestored(items.length)));
   }
 
   /// 彻底删除
-  Future<void> _deleteForever(FileItemModel obj) async {
-    final confirmed = await _confirm(l10n.deleteForever,
-        l10n.deleteForeverConfirm(obj.name));
+  Future<void> _deleteForever(List<FileItemModel> items) async {
+    final confirmed = await _confirm(
+        l10n.deleteForever,
+        items.length == 1
+            ? l10n.deleteForeverConfirm(items.first.name)
+            : l10n.deleteForeverManyConfirm(items.length));
     if (confirmed != true) return;
+    final paths = items.map((e) => e.path).toList();
+    var ok = true;
+    for (var i = 0; ok && i < paths.length; i += 500) {
+      if (!mounted) return;
+      ok = await deleteWithUnlock(
+          context, paths.sublist(i, min(i + 500, paths.length)),
+          skipSoftDelete: true);
+    }
     if (!mounted) return;
-    final ok = await deleteWithUnlock(context, [obj.path], skipSoftDelete: true);
-    if (!ok || !mounted) return;
+    if (ok) setState(_selected.clear);
     _load(showLoading: false, useCache: false);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(l10n.itemDeletedForever(obj.name)));
+    if (!ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(appSnack(items.length == 1
+        ? l10n.itemDeletedForever(items.first.name)
+        : l10n.itemsDeletedForever(items.length)));
   }
 
   /// 一键清空
@@ -177,13 +207,45 @@ class _TrashPageState extends State<TrashPage> {
   Widget build(BuildContext context) {
     // 订阅主题：深浅色切换时重建页面
     Theme.of(context);
-    return Scaffold(
+    final selecting = _selected.isNotEmpty;
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(_selected.clear);
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pagePad),
-            child: PageHeader(
+            child: selecting
+                ? PageHeader(
+                    leading: IconTile(
+                        icon: Icons.close,
+                        onTap: () => setState(_selected.clear)),
+                    title: l10n.selectedCount(_selected.length),
+                    actions: [
+                      IconButton(
+                        tooltip: l10n.selectAll,
+                        icon: const Icon(Icons.select_all),
+                        onPressed: () => setState(() => _selected
+                            .addAll(_items.map((e) => e.path))),
+                      ),
+                      IconButton(
+                        tooltip: l10n.restore,
+                        icon: Icon(Icons.restore, color: AppColors.primary),
+                        onPressed: () => _restore(_picked),
+                      ),
+                      IconButton(
+                        tooltip: l10n.deleteForever,
+                        icon: const Icon(Icons.delete_forever,
+                            color: AppColors.danger),
+                        onPressed: () => _deleteForever(_picked),
+                      ),
+                    ],
+                  )
+                : PageHeader(
               title: l10n.trash,
               secondary: true,
               // 宽屏由侧边栏直接打开时没有上一页
@@ -286,25 +348,31 @@ class _TrashPageState extends State<TrashPage> {
                               type: obj.type,
                               name: obj.name,
                               meta: '${formatBytes(obj.size)} · ${formatDate(obj.updatedAt ?? obj.createdAt)}',
-                              leading: Opacity(
-                                opacity: 0.55,
-                                child: FileTile(
-                                    type: obj.type, name: obj.name),
-                              ),
-                              trailing: Row(
+                              selected: _selected.contains(obj.path),
+                              // 点击选中，便于批量恢复 / 删除
+                              onTap: () => _toggle(obj),
+                              leading: selecting
+                                  ? RoundCheck(
+                                      on: _selected.contains(obj.path))
+                                  : Opacity(
+                                      opacity: 0.55,
+                                      child: FileTile(
+                                          type: obj.type, name: obj.name),
+                                    ),
+                              trailing: selecting ? null : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
                                     tooltip: l10n.restore,
                                     icon: Icon(Icons.restore,
                                         size: 20, color: AppColors.primary),
-                                    onPressed: () => _restore(obj),
+                                    onPressed: () => _restore([obj]),
                                   ),
                                   IconButton(
                                     tooltip: l10n.deleteForever,
                                     icon: const Icon(Icons.delete_forever,
                                         size: 20, color: AppColors.danger),
-                                    onPressed: () => _deleteForever(obj),
+                                    onPressed: () => _deleteForever([obj]),
                                   ),
                                 ],
                               ),
@@ -315,6 +383,7 @@ class _TrashPageState extends State<TrashPage> {
                       ),
           ),
         ],
+      ),
       ),
     );
   }

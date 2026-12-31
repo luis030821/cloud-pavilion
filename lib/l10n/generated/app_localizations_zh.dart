@@ -1017,6 +1017,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restore => '恢复';
 
   @override
+  String itemsRestored(int count) {
+    return '已恢复 $count 项';
+  }
+
+  @override
+  String itemsDeletedForever(int count) {
+    return '已永久删除 $count 项';
+  }
+
+  @override
+  String deleteForeverManyConfirm(int count) {
+    return '确定永久删除 $count 项？此操作无法撤销';
+  }
+
+  @override
   String get manageAccounts => '多账号管理';
 
   @override

@@ -1131,6 +1131,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restore => 'Restore';
 
   @override
+  String itemsRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items restored',
+      one: '1 item restored',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsDeletedForever(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items deleted forever',
+      one: '1 item deleted forever',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteForeverManyConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count items forever?',
+      one: 'Delete 1 item forever?',
+    );
+    return '$_temp0 This cannot be undone';
+  }
+
+  @override
   String get manageAccounts => 'Manage accounts';
 
   @override

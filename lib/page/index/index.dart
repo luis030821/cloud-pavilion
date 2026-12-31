@@ -17,13 +17,11 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/page/index/SideBar.dart';
-import 'package:cloudpavilion/page/index/offline.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/page/tools/AddShareLink.dart';
-import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/OfflineDownloadPage.dart';
 import 'package:cloudpavilion/page/tools/SyncFoldersPage.dart';
 import 'package:cloudpavilion/page/tools/upload_plan.dart';
@@ -167,29 +165,6 @@ class _IndexState extends State<Index>
   void didUpdateWidget(covariant Index oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) pageFocus.requestFocus();
-  }
-
-  @override
-  List<MenuAction> fileActions() {
-    final items = selected.toList();
-    final actions = super.fileActions();
-    // 压缩 / 解压置于「删除」之前
-    actions.insertAll(actions.length - 1, [
-      (
-        icon: Icons.archive_outlined,
-        label: l10n.compressToZip,
-        onTap: _batchCompress,
-        danger: false
-      ),
-      if (items.any((e) => _isArchiveFile(e.name)))
-        (
-          icon: Icons.unarchive_outlined,
-          label: l10n.extract,
-          onTap: _batchExtract,
-          danger: false
-        ),
-    ]);
-    return actions;
   }
 
   /// 上传结束后待执行的刷新
@@ -768,7 +743,7 @@ class _IndexState extends State<Index>
                     ][i % 4]
                   ),
               ])
-                _QuickAction(
+                QuickAction(
                   icon: action.icon,
                   color: color.$1,
                   bg: color.$2,
@@ -1294,172 +1269,6 @@ class _IndexState extends State<Index>
     if (refreshed == true && mounted) _refresh();
   }
 
-  /// 批量压缩为 ZIP
-  Future<void> _batchCompress() async {
-    final items = selected.toList();
-    exitSelection();
-    await onCompress(items);
-  }
-
-  /// 低频操作弹窗：压缩 / 解压
-  void showMoreActions() {
-    final hasArchive = selected.any((e) => _isArchiveFile(e.name));
-    final pin = selected.length == 1 && selected.first.isDir
-        ? pinAction(selected.first)
-        : null;
-    final offline = !kIsWeb && selected.any((e) => !e.isDir)
-        ? offlineAction(selected.toList(), exitSelection)
-        : null;
-    showAppSheet(
-      context: context,
-      // 按内容高度显示，小屏放不下时可滚动
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(pagePad),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 6),
-              const SheetHandle(),
-              const SizedBox(height: 16),
-              Text(
-                l10n.moreActions,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink3),
-              ),
-              const SizedBox(height: 12),
-              _QuickAction(
-                icon: Icons.drive_file_rename_outline,
-                color: AppColors.primary,
-                bg: AppColors.primarySoft,
-                label: l10n.rename,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  batchRename(selected.toList());
-                },
-              ),
-              _QuickAction(
-                icon: Icons.drive_file_move_outline,
-                color: FileType.IMAGE.fg,
-                bg: FileType.IMAGE.bg,
-                label: l10n.moveOrCopy,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  batchMove(selected.toList());
-                },
-              ),
-              if (offline != null)
-                _QuickAction(
-                  icon: offline.icon,
-                  color: AppColors.primary,
-                  bg: AppColors.primarySoft,
-                  label: offline.label,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    offline.onTap();
-                  },
-                ),
-              if (pin != null)
-                _QuickAction(
-                  icon: pin.icon,
-                  color: AppColors.primary,
-                  bg: AppColors.primarySoft,
-                  label: pin.label,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    pin.onTap();
-                  },
-                ),
-              _QuickAction(
-                icon: Icons.archive_outlined,
-                color: FileType.DOC.fg,
-                bg: FileType.DOC.bg,
-                label: l10n.compressToZip,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _batchCompress();
-                },
-              ),
-              if (hasArchive)
-                _QuickAction(
-                  icon: Icons.unarchive_outlined,
-                  color: FileType.AUDIO.fg,
-                  bg: FileType.AUDIO.bg,
-                  label: l10n.extract,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _batchExtract();
-                  },
-                ),
-              _QuickAction(
-                icon: Icons.info_outline,
-                color: AppColors.info,
-                bg: AppColors.infoBg,
-                label: l10n.details,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (selected.length != 1) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(appSnack(l10n.detailsSingleOnly));
-                    return;
-                  }
-                  final obj = selected.first;
-                  showFileDetailSheet(context, obj.path, obj.name);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 批量解压（选中的压缩包解压到当前目录）
-  Future<void> _batchExtract() async {
-    final archives =
-        selected.where((e) => _isArchiveFile(e.name)).toList();
-    if (archives.isEmpty || rejectShortcuts(archives)) return;
-    final confirmed = await showConfirmDialog(
-        l10n.extract, l10n.extractConfirm(archives.length));
-    if (confirmed != true) return;
-    final dir = await SpUtils.getString(menuKey);
-    if (!mounted) return;
-    // 选择解压目标目录（默认当前目录）
-    final pick = await FolderPicker.pick(
-      context,
-      startUri: dir.isEmpty ? _rootUri : dir,
-      allowCopy: false,
-      title: l10n.extractTo,
-      confirmLabel: l10n.extractHere,
-    );
-    if (pick == null) return;
-    exitSelection();
-    for (final obj in archives) {
-      try {
-        final task = await WorkflowApi.extractArchive(obj.path, pick.uri);
-        final id = task['id']?.toString() ?? '';
-        WorkflowTaskManager.instance.track(id, l10n.extractTask(obj.name));
-      } catch (_) {}
-    }
-    _refresh();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        appSnack(l10n.extractStarted));
-  }
-
-  /// 是否为可解压的压缩包
-  bool _isArchiveFile(String name) {
-    final dot = name.lastIndexOf('.');
-    if (dot == -1 || dot == name.length - 1) return false;
-    return const {'zip', '7z', 'rar'}
-        .contains(name.substring(dot + 1).toLowerCase());
-  }
-
   /// 轮询后台任务直到完成（超时返回 false）
   Future<bool> _pollTask(String id, {int timeoutSeconds = 120}) async {
     final deadline = DateTime.now().add(Duration(seconds: timeoutSeconds));
@@ -1527,41 +1336,6 @@ class _IndexState extends State<Index>
       ScaffoldMessenger.of(context)
           .showSnackBar(appSnack(l10n.zipDownloadFailed(errorText(e, l10n.unknownError))));
     }
-  }
-
-  /// 压缩为 ZIP（单个或批量，可选输出目录）
-  Future<void> onCompress(List<FileItemModel> items) async {
-    if (rejectShortcuts(items)) return;
-    final dir = await SpUtils.getString(menuKey);
-    if (!mounted) return;
-    final pick = await FolderPicker.pick(
-      context,
-      startUri: dir.isEmpty ? _rootUri : dir,
-      allowCopy: false,
-      title: l10n.compressTo,
-      confirmLabel: l10n.compressHere,
-    );
-    if (pick == null) return;
-    var name = await showInputDialog(l10n.compressToZip, l10n.zipName,
-        initial: 'archive.zip');
-    if (name == null || name.isEmpty) return;
-    if (!name.toLowerCase().endsWith('.zip')) name = '$name.zip';
-    final dst = '${pick.uri}/${Uri.encodeComponent(name)}';
-    try {
-      final task = await WorkflowApi.createArchive(
-          items.map((e) => e.path).toList(), dst);
-      final id = task['id']?.toString() ?? '';
-      WorkflowTaskManager.instance.track(id, l10n.compressTask(name));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.compressFailed(errorText(e, l10n.unknownError))));
-      return;
-    }
-    _refresh();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(l10n.compressStarted));
   }
 
   /// 新建文件夹
@@ -1788,55 +1562,6 @@ class _BreadcrumbSegment extends StatelessWidget {
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             color: active ? AppColors.primary : AppColors.ink2,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 快捷操作行
-class _QuickAction extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final Color bg;
-  final String label;
-  final VoidCallback onTap;
-
-  const _QuickAction({
-    required this.icon,
-    required this.color,
-    required this.bg,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 21, color: color),
-            ),
-            const SizedBox(width: 14),
-            Text(
-              label,
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.ink),
-            ),
-          ],
         ),
       ),
     );

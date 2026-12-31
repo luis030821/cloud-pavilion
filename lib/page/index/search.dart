@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -24,7 +25,56 @@ class SearchPage extends StatefulWidget {
   State<SearchPage> createState() => _SearchPageState();
 }
 
-class _SearchPageState extends State<SearchPage> {
+class _SearchPageState extends State<SearchPage>
+    with FileSelectionMixin<SearchPage> {
+  final _fieldFocus = FocusNode();
+
+  @override
+  List<FileItemModel> get visibleItems => _visible;
+
+  @override
+  void afterAction() => _search(_keyword);
+
+  @override
+  bool canOpen(FileItemModel obj) => !obj.isDir;
+
+  @override
+  void openSearch() => _fieldFocus.requestFocus();
+
+  @override
+  String? get currentFolderUri => widget.folderUri;
+
+  // 手机上长按进入多选时收起键盘
+  @override
+  ValueChanged<bool>? get onSelectionChanged => isDesktopOS
+      ? null
+      : (selecting) {
+          if (selecting) _fieldFocus.unfocus();
+        };
+
+  @override
+  Future<void> openItem(FileItemModel obj) async {
+    if (obj.isDir) return;
+    if (FileType.isAudio(obj.type, obj.name)) {
+      // 音频：以全站音频库为播放列表，定位到当前歌曲开始播放
+      AudioPlayerService.instance.playFromLibrary(obj);
+      openPage(context, const AudioPlayerPage(),
+          maxWidth: 560, fullWindow: true);
+      return;
+    }
+    final changed = await openPage<bool>(
+      context,
+      PreviewPage(
+        fileUri: obj.path,
+        fileName: obj.name,
+        siblings: _visible,
+        initialIndex: _visible.indexOf(obj),
+      ),
+      maxWidth: double.infinity,
+      fullWindow: true,
+    );
+    if (changed == true && mounted) afterAction();
+  }
   final TextEditingController _controller = TextEditingController();
   List<FileItemModel> _results = [];
   List<String> _recents = [];
@@ -84,12 +134,14 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void dispose() {
     _controller.dispose();
+    _fieldFocus.dispose();
     super.dispose();
   }
 
   Future<void> _search(String keyword) async {
     final kw = keyword.trim();
     if (kw.isEmpty) return;
+    if (selectionMode) exitSelection();
     final seq = ++_seq;
     _loadingMore = false;
     setState(() {
@@ -173,6 +225,7 @@ class _SearchPageState extends State<SearchPage> {
                 label: Text(f?.label ?? l10n.filterAll),
                 selected: _filter == f,
                 onSelected: (_) {
+                  if (selectionMode) exitSelection();
                   setState(() => _filter = f);
                   _fill();
                 },
@@ -187,11 +240,34 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     // 订阅主题：深浅色切换时重建页面
     Theme.of(context);
-    return Scaffold(
+    final wide = useToolbar(context);
+    return PopScope(
+      canPop: !selectionMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) exitSelection();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          Padding(
+          if (selectionMode && !wide)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pagePad),
+              child: PageHeader(
+                leading: IconTile(icon: Icons.close, onTap: exitSelection),
+                title: l10n.selectedCount(selected.length),
+                actions: [
+                  TextButton(
+                    onPressed: () => selectAll(_visible),
+                    child: Text(l10n.selectAll),
+                  ),
+                ],
+              ),
+            ),
+          // 保留在树中：退出多选后输入框状态不变
+          Offstage(
+            offstage: selectionMode && !wide,
+            child: Padding(
             padding: EdgeInsets.fromLTRB(
                 pagePad, MediaQuery.of(context).padding.top + 8, pagePad, 0),
             child: Row(
@@ -219,6 +295,7 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                     child: TextField(
                       controller: _controller,
+                      focusNode: _fieldFocus,
                       autofocus: true,
                       textInputAction: TextInputAction.search,
                       onSubmitted: _search,
@@ -246,12 +323,22 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ],
             ),
-          ),
-          _buildFilters(),
+          )),
+          if (!selectionMode)
+            _buildFilters()
+          else if (wide)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pagePad),
+              child: buildToolbar(idle: const SizedBox.shrink()),
+            ),
           Expanded(
-            child: _buildBody(),
+            // 快捷键只包住结果区，避免抢走输入框的退格 / 全选
+            child: buildFileArea(active: false, child: _buildBody()),
           ),
         ],
+      ),
+      bottomNavigationBar:
+          selectionMode && !wide ? buildActionBar() : null,
       ),
     );
   }
@@ -341,31 +428,26 @@ class _SearchPageState extends State<SearchPage> {
           );
         }
         final obj = visible[index];
-        return FileRow(
-          type: obj.type,
-          name: obj.name,
-          meta: obj.isDir ? l10n.folder : formatBytes(obj.size),
-          onTap: () {
-            if (obj.isDir) return;
-            if (FileType.isAudio(obj.type, obj.name)) {
-              // 音频：以全站音频库为播放列表，定位到当前歌曲开始播放
-              AudioPlayerService.instance.playFromLibrary(obj);
-              openPage(context, const AudioPlayerPage(),
-                  maxWidth: 560, fullWindow: true);
-              return;
-            }
-            openPage(
-              context,
-              PreviewPage(
-                fileUri: obj.path,
-                fileName: obj.name,
-                siblings: visible,
-                initialIndex: index,
-              ),
-              maxWidth: double.infinity,
-              fullWindow: true,
-            );
-          },
+        final isSelected = selectionMode && selected.contains(obj);
+        return itemGestures(
+          obj,
+          FileRow(
+            type: obj.type,
+            name: obj.name,
+            meta: obj.isDir ? l10n.folder : formatBytes(obj.size),
+            selected: isSelected,
+            leading: selectionMode
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RoundCheck(on: isSelected),
+                      const SizedBox(width: 12),
+                      FileTile(type: obj.type, name: obj.name),
+                    ],
+                  )
+                : null,
+            onTap: () => tapItem(obj),
+          ),
         );
       },
       ),

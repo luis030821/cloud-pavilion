@@ -666,6 +666,30 @@
   },
   "view": "Ver",
   "restore": "Restaurar",
+  "itemsRestored": "{count, plural, =1{1 elemento restaurado} other{{count} elementos restaurados}}",
+  "@itemsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsDeletedForever": "{count, plural, =1{1 elemento eliminado para siempre} other{{count} elementos eliminados para siempre}}",
+  "@itemsDeletedForever": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteForeverManyConfirm": "{count, plural, =1{¿Eliminar 1 elemento para siempre?} other{¿Eliminar {count} elementos para siempre?}} Esta acción no se puede deshacer",
+  "@deleteForeverManyConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "manageAccounts": "Administrar cuentas",
   "logInWithBrowser": "Entrar con passkey (navegador)",
   "browserLoginDone": "Listo. Ya puedes volver a la app.",

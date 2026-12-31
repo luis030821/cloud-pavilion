@@ -1853,3 +1853,52 @@ String formatTime(Object? time) {
   return '${l.year}-${two(l.month)}-${two(l.day)} '
       '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
+
+/// 快捷操作行
+class QuickAction extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final Color bg;
+  final String label;
+  final VoidCallback onTap;
+
+  const QuickAction({
+    required this.icon,
+    required this.color,
+    required this.bg,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 21, color: color),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              label,
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

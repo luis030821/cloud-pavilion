@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/FileTable.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -20,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final names = ['Fotos', 'a.txt', 'b.pdf', 'c.zip', 'd.docx'];
+
+/// 假服务器收到的移动请求
+final List<Map<String, dynamic>> fakeMoves = [];
 
 /// 假服务器保存的收藏文件夹
 List<Map<String, dynamic>> fakePins = [];
@@ -43,6 +47,9 @@ Future<HttpServer> fakeServer() async {
       req.method == 'PUT'
           ? fakePins.add(pin)
           : fakePins.removeWhere((p) => p['uri'] == pin['uri']);
+    }
+    if (req.uri.path == '/api/v4/file/move') {
+      fakeMoves.add(jsonDecode(body) as Map<String, dynamic>);
     }
     final Object data = switch (req.uri.path) {
       '/api/v4/user/me' => {'pined': fakePins},
@@ -254,6 +261,24 @@ void main() {
     await press(LogicalKeyboardKey.enter);
     await settle(t);
     expect(row('dentro.txt'), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
+  testWidgets('桌面：拖动已选中的文件到文件夹即移动', (t) async {
+    fakeMoves.clear();
+    // 宽屏 SnackBar 需要应用主题（floating）
+    await openApp(t, 1280, theme: AppTheme.light);
+    await t.tap(row('a.txt'));
+    await settle(t, 8);
+    expect(selectedRows(t), ['a.txt']);
+    final g = await t.startGesture(t.getCenter(row('a.txt')),
+        kind: PointerDeviceKind.mouse, buttons: kPrimaryButton);
+    await g.moveTo(t.getCenter(row('Fotos')));
+    await t.pump();
+    await g.up();
+    await settle(t);
+    expect(fakeMoves.single['uris'], ['cloudreve://my/a.txt']);
+    expect(fakeMoves.single['dst'], 'cloudreve://my/Fotos');
     await closeApp(t);
   }, variant: linux);
 

@@ -1885,6 +1885,24 @@ abstract class AppLocalizations {
   /// **'Restaurar'**
   String get restore;
 
+  /// No description provided for @itemsRestored.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 elemento restaurado} other{{count} elementos restaurados}}'**
+  String itemsRestored(int count);
+
+  /// No description provided for @itemsDeletedForever.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 elemento eliminado para siempre} other{{count} elementos eliminados para siempre}}'**
+  String itemsDeletedForever(int count);
+
+  /// No description provided for @deleteForeverManyConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{¿Eliminar 1 elemento para siempre?} other{¿Eliminar {count} elementos para siempre?}} Esta acción no se puede deshacer'**
+  String deleteForeverManyConfirm(int count);
+
   /// No description provided for @manageAccounts.
   ///
   /// In es, this message translates to:

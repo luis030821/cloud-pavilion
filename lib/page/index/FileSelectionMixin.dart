@@ -1,10 +1,20 @@
 import 'dart:async';
+import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
+import 'package:cloudpavilion/api/WorkflowApi.dart';
 import 'dart:math' show max, min;
 
 import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kDoubleTapTimeout, kPrimaryButton, kTouchSlop;
+    show
+        GestureDisposition,
+        GestureMultiDragStartCallback,
+        MultiDragGestureRecognizer,
+        MultiDragPointerState,
+        PointerDeviceKind,
+        kDoubleTapTimeout,
+        kPrimaryButton,
+        kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -74,6 +84,13 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 打开文件 / 进入文件夹
   void openItem(FileItemModel obj);
+
+  /// 是否提供「打开」（搜索结果里的文件夹无法打开）
+  bool canOpen(FileItemModel obj) => true;
+
+  /// Ctrl+F
+  void openSearch() =>
+      openPage(context, SearchPage(folderUri: currentFolderUri));
 
   /// 返回上级（无上级的页面忽略）
   void goUp() {}
@@ -268,7 +285,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   /// 文件项的统一手势（列表 / 表格 / 网格 / 画廊共用）
   Widget itemGestures(FileItemModel obj, Widget child) => MetaData(
         metaData: obj, // 供框选识别
-        child: GestureDetector(
+        child: _dragToMove(
+            obj,
+            GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => tapItem(obj),
           onSecondaryTapUp: (d) => showItemMenu(obj, d.globalPosition),
@@ -279,8 +298,44 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                   toggleSelect(obj);
                 },
           child: child,
-        ),
+        )),
       );
+
+  /// 桌面端：拖动已选中的项目到文件夹即移动（未选中的项目上拖动仍是框选）
+  Widget _dragToMove(FileItemModel obj, Widget child) {
+    if (!isDesktopOS) return child;
+    final source = _MoveDraggable(
+      data: obj,
+      maxSimultaneousDrags: selected.contains(obj) ? 1 : 0,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        elevation: 4,
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(l10n.selectedCount(selected.length),
+              style: TextStyle(fontSize: 13, color: AppColors.ink)),
+        ),
+      ),
+      child: child,
+    );
+    if (!obj.isDir || obj.isShortcut) return source;
+    return DragTarget<FileItemModel>(
+      onWillAcceptWithDetails: (_) => !selected.contains(obj),
+      onAcceptWithDetails: (_) => _moveInto(selected.toList(), obj.path),
+      builder: (context, incoming, _) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: incoming.isEmpty
+              ? null
+              : Border.all(color: AppColors.primary, width: 2),
+        ),
+        child: source,
+      ),
+    );
+  }
 
   Widget buildTableRow(FileItemModel obj) => itemGestures(
         obj,
@@ -301,29 +356,44 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       );
 
   /// 对当前选中项可用的操作（工具栏与右键菜单共用）
+  /// 除打开 / 下载 / 分享 / 删除外的操作（右键菜单、工具栏与「更多」共用）
+  List<MenuAction> _extraActions(List<FileItemModel> items) {
+    MenuAction action(IconData icon, String label, VoidCallback onTap) =>
+        (icon: icon, label: label, onTap: onTap, danger: false);
+    final single = items.length == 1;
+    return [
+      if (single)
+        action(Icons.drive_file_rename_outline, l10n.rename,
+            () => batchRename(items)),
+      action(Icons.drive_file_move_outline, l10n.moveOrCopy,
+          () => batchMove(items)),
+      if (!kIsWeb && items.any((e) => !e.isDir))
+        offlineAction(items, exitSelection),
+      if (single && items.first.isDir) pinAction(items.first),
+      action(Icons.archive_outlined, l10n.compressToZip, _batchCompress),
+      if (items.any((e) => _isArchiveFile(e.name)))
+        action(Icons.unarchive_outlined, l10n.extract, _batchExtract),
+      if (single)
+        action(Icons.info_outline, l10n.details,
+            () => showFileDetailSheet(
+                context, items.first.path, items.first.name)),
+    ];
+  }
+
   List<MenuAction> fileActions() {
     final items = selected.toList();
     MenuAction action(IconData icon, String label, VoidCallback onTap,
             {bool danger = false}) =>
         (icon: icon, label: label, onTap: onTap, danger: danger);
     return [
-      if (items.length == 1)
+      if (items.length == 1 && canOpen(items.first))
         action(Icons.open_in_new, l10n.open, () {
           exitSelection();
           openItem(items.first);
         }),
       action(Icons.download, l10n.download, () => batchDownload(items)),
       action(Icons.share, l10n.share, () => batchShare(items)),
-      if (items.length == 1)
-        action(Icons.drive_file_rename_outline, l10n.rename,
-            () => batchRename(items)),
-      action(Icons.drive_file_move_outline, l10n.moveOrCopy,
-          () => batchMove(items)),
-      if (!kIsWeb) offlineAction(items, exitSelection),
-      if (items.length == 1 && items.first.isDir) pinAction(items.first),
-      if (items.length == 1)
-        action(Icons.info_outline, l10n.details,
-            () => showFileDetailSheet(context, items.first.path, items.first.name)),
+      ..._extraActions(items),
       action(Icons.delete_outline, l10n.delete, () => batchDelete(items),
           danger: true),
     ];
@@ -415,8 +485,8 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
         const SingleActivator(LogicalKeyboardKey.f5): afterAction,
         const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
             _select(visibleItems),
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-            openPage(context, SearchPage(folderUri: currentFolderUri)),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            openSearch,
       },
       child: Focus(
         focusNode: pageFocus,
@@ -586,11 +656,19 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 低频操作弹窗：重命名 / 移动复制（使用方可覆盖以扩展更多操作）
   void showMoreActions() {
-    final offline = offlineAction(selected.toList(), exitSelection);
+    final actions = _extraActions(selected.toList());
+    final colors = [
+      (AppColors.primary, AppColors.primarySoft),
+      (FileType.IMAGE.fg, FileType.IMAGE.bg),
+      (FileType.AUDIO.fg, FileType.AUDIO.bg),
+      (FileType.DOC.fg, FileType.DOC.bg),
+    ];
     showAppSheet(
       context: context,
+      // 按内容高度显示，小屏放不下时可滚动
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(pagePad),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -606,55 +684,106 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                     fontWeight: FontWeight.w600,
                     color: AppColors.ink3),
               ),
-              const SizedBox(height: 8),
-              ListTile(
-                leading:
-                    Icon(Icons.drive_file_rename_outline, color: AppColors.primary),
-                title: Text(l10n.rename),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  batchRename(selected.toList());
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.drive_file_move_outline,
-                    color: FileType.IMAGE.fg),
-                title: Text(l10n.moveOrCopy),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  batchMove(selected.toList());
-                },
-              ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(offline.icon, color: AppColors.primary),
-                  title: Text(offline.label),
+              const SizedBox(height: 12),
+              for (final (i, a) in actions.indexed)
+                QuickAction(
+                  icon: a.icon,
+                  color: colors[i % colors.length].$1,
+                  bg: colors[i % colors.length].$2,
+                  label: a.label,
                   onTap: () {
                     Navigator.pop(ctx);
-                    offline.onTap();
+                    a.onTap();
                   },
                 ),
-              ListTile(
-                leading:
-                    Icon(Icons.info_outline, color: AppColors.info),
-                title: Text(l10n.details),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (selected.length != 1) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(appSnack(l10n.detailsSingleOnly));
-                    return;
-                  }
-                  final obj = selected.first;
-                  showFileDetailSheet(context, obj.path, obj.name);
-                },
-              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// 批量压缩为 ZIP
+  Future<void> _batchCompress() async {
+    final items = selected.toList();
+    exitSelection();
+    await onCompress(items);
+  }
+
+  /// 批量解压（选中的压缩包解压到当前目录）
+  Future<void> _batchExtract() async {
+    final archives =
+        selected.where((e) => _isArchiveFile(e.name)).toList();
+    if (archives.isEmpty || rejectShortcuts(archives)) return;
+    final confirmed = await showConfirmDialog(
+        l10n.extract, l10n.extractConfirm(archives.length));
+    if (confirmed != true) return;
+    final dir = await SpUtils.getString(menuKey);
+    if (!mounted) return;
+    // 选择解压目标目录（默认当前目录）
+    final pick = await FolderPicker.pick(
+      context,
+      startUri: dir.isEmpty ? FileApi.myRootUri : dir,
+      allowCopy: false,
+      title: l10n.extractTo,
+      confirmLabel: l10n.extractHere,
+    );
+    if (pick == null) return;
+    exitSelection();
+    for (final obj in archives) {
+      try {
+        final task = await WorkflowApi.extractArchive(obj.path, pick.uri);
+        final id = task['id']?.toString() ?? '';
+        WorkflowTaskManager.instance.track(id, l10n.extractTask(obj.name));
+      } catch (_) {}
+    }
+    afterAction();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        appSnack(l10n.extractStarted));
+  }
+
+  /// 是否为可解压的压缩包
+  bool _isArchiveFile(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot == -1 || dot == name.length - 1) return false;
+    return const {'zip', '7z', 'rar'}
+        .contains(name.substring(dot + 1).toLowerCase());
+  }
+
+  /// 压缩为 ZIP（单个或批量，可选输出目录）
+  Future<void> onCompress(List<FileItemModel> items) async {
+    if (rejectShortcuts(items)) return;
+    final dir = await SpUtils.getString(menuKey);
+    if (!mounted) return;
+    final pick = await FolderPicker.pick(
+      context,
+      startUri: dir.isEmpty ? FileApi.myRootUri : dir,
+      allowCopy: false,
+      title: l10n.compressTo,
+      confirmLabel: l10n.compressHere,
+    );
+    if (pick == null) return;
+    var name = await showInputDialog(l10n.compressToZip, l10n.zipName,
+        initial: 'archive.zip');
+    if (name == null || name.isEmpty) return;
+    if (!name.toLowerCase().endsWith('.zip')) name = '$name.zip';
+    final dst = '${pick.uri}/${Uri.encodeComponent(name)}';
+    try {
+      final task = await WorkflowApi.createArchive(
+          items.map((e) => e.path).toList(), dst);
+      final id = task['id']?.toString() ?? '';
+      WorkflowTaskManager.instance.track(id, l10n.compressTask(name));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(appSnack(l10n.compressFailed(errorText(e, l10n.unknownError))));
+      return;
+    }
+    afterAction();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(appSnack(l10n.compressStarted));
   }
 
   /// 批量下载（文件直下；文件夹走 onFolderDownload，未提供时提示不支持）
@@ -806,7 +935,12 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       startUri: dir.isEmpty ? FileApi.myRootUri : dir,
     );
     if (result == null) return;
-    final error = validateMove(items, result.uri, copy: result.copy);
+    await _moveInto(items, result.uri, copy: result.copy);
+  }
+
+  Future<void> _moveInto(List<FileItemModel> items, String dst,
+      {bool copy = false}) async {
+    final error = validateMove(items, dst, copy: copy);
     if (error != null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(appSnack(error));
@@ -814,20 +948,20 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     }
     try {
       await FileApi.moveOrCopyFiles(
-          items.map((e) => e.path).toList(), result.uri,
-          copy: result.copy);
+          items.map((e) => e.path).toList(), dst,
+          copy: copy);
     } catch (e) {
       // 网络 / 业务失败：明确提示，避免「已移动/复制」但实际未执行
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(result.copy ? l10n.copyFailed(errorText(e, l10n.unknownError)) : l10n.moveFailed(errorText(e, l10n.unknownError))));
+          .showSnackBar(appSnack(copy ? l10n.copyFailed(errorText(e, l10n.unknownError)) : l10n.moveFailed(errorText(e, l10n.unknownError))));
       return;
     }
     exitSelection();
     afterAction();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(result.copy ? l10n.itemsCopied(items.length) : l10n.itemsMoved(items.length)));
+        .showSnackBar(appSnack(copy ? l10n.itemsCopied(items.length) : l10n.itemsMoved(items.length)));
   }
 
   /// 重命名（仅支持单选）
@@ -973,6 +1107,7 @@ class _DragSelectState extends State<_DragSelect> {
     // 在滚动条上按下是拖动滚动条，不是框选
     final list = _findScroll()?.context.notificationContext;
     if (list != null && _bounds(list).right - e.position.dx < 12) return;
+    if (isDesktopOS && _onSelected(e.position)) return;
     final keys = HardwareKeyboard.instance;
     _base = keys.isControlPressed || keys.isMetaPressed
         ? widget.selected.toSet()
@@ -1060,6 +1195,24 @@ class _DragSelectState extends State<_DragSelect> {
     if (!setEquals(next, widget.selected)) widget.onSelect(next);
   }
 
+  /// 按下处是否为已选中的项目
+  bool _onSelected(Offset position) {
+    var found = false;
+    void visit(Element el) {
+      if (found) return;
+      final w = el.widget;
+      if (w is MetaData && w.metaData is FileItemModel) {
+        found = widget.selected.contains(w.metaData) &&
+            _bounds(el).contains(position);
+        return;
+      }
+      el.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
   void _collect(Rect area) {
     void visit(Element el) {
       final w = el.widget;
@@ -1115,4 +1268,49 @@ class _DragSelectState extends State<_DragSelect> {
       ),
     );
   }
+}
+
+/// 与框选、单击一致的拖动容差：默认的鼠标容差只有 1px，手抖就会吞掉单击
+class _MoveDraggable extends Draggable<FileItemModel> {
+  const _MoveDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    super.maxSimultaneousDrags,
+    super.dragAnchorStrategy,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+          GestureMultiDragStartCallback onStart) =>
+      _SlopDragRecognizer()..onStart = onStart;
+}
+
+class _SlopDragRecognizer extends MultiDragGestureRecognizer {
+  _SlopDragRecognizer()
+      : super(
+            debugOwner: null,
+            allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      _SlopDragState(event.position, event.kind, gestureSettings);
+
+  @override
+  String get debugDescription => 'move drag';
+}
+
+class _SlopDragState extends MultiDragPointerState {
+  _SlopDragState(super.initialPosition, super.kind, super.gestureSettings);
+
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.distance > kTouchSlop) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) =>
+      starter(initialPosition);
 }
