@@ -451,7 +451,7 @@ class _IndexState extends State<Index>
     // 顶部两行布局：上行返回箭头 + 右侧功能图标；下行独立面包屑
     return Padding(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
+        top: MediaQuery.of(context).padding.top + 8,
         bottom: 8,
       ),
       child: Column(
@@ -478,9 +478,7 @@ class _IndexState extends State<Index>
                 ),
               const Spacer(),
               if (widget.computer && SyncManager.supported)
-                _headerAction(
-                  IconTile(icon: Icons.sync, tooltip: l10n.syncFolders, onTap: _openSyncFolders),
-                ),
+                IconTile(icon: Icons.sync, tooltip: l10n.syncFolders, onTap: _openSyncFolders),
               // 音乐悬浮入口：仅后台播放时显示，节省顶部空间
               ListenableBuilder(
                 listenable: AudioPlayerService.instance,
@@ -488,47 +486,37 @@ class _IndexState extends State<Index>
                   if (!AudioPlayerService.instance.isActive) {
                     return const SizedBox.shrink();
                   }
-                  return _headerAction(
-                    IconTile(
-                      icon: Icons.music_note, tooltip: l10n.musicPlayback,
-                      onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
-                      child: Icon(Icons.music_note,
-                          size: 22, color: AppColors.primary),
-                    ),
+                  return IconTile(
+                    icon: Icons.music_note, tooltip: l10n.musicPlayback,
+                    onTap: () => openPage(context, const AudioPlayerPage(), maxWidth: 560, fullWindow: true),
+                    child: Icon(Icons.music_note,
+                        size: 22, color: AppColors.primary),
                   );
                 },
               ),
-              _headerAction(
-                IconTile(
-                  icon: Icons.search,
-                  onTap: () => openPage(context, SearchPage(folderUri: currentFolderUri)),
-                ),
+              IconTile(
+                icon: Icons.search,
+                onTap: () => openPage(context, SearchPage(folderUri: currentFolderUri)),
               ),
               if (!widget.computer)
-                _headerAction(
-                  IconTile(
-                    icon: Icons.import_export,
-                    tooltip: l10n.tabTransfers,
-                    onTap: _openTransfers,
-                  ),
+                IconTile(
+                  icon: Icons.import_export,
+                  tooltip: l10n.tabTransfers,
+                  onTap: _openTransfers,
                 ),
               // 视图切换：三态循环（列表→网格→画廊）
-              _headerAction(
-                IconTile(
-                  icon: _viewIcon, tooltip: l10n.changeView,
-                  onTap: _cycleView,
-                ),
+              IconTile(
+                icon: _viewIcon, tooltip: l10n.changeView,
+                onTap: _cycleView,
               ),
               // 回收站入口（原三点菜单功能已分散到排序胶囊 / 悬浮按钮）
-              _headerAction(
-                IconTile(
-                  icon: Icons.delete_outline, tooltip: l10n.trash,
-                  onTap: () => openPage(context, const TrashPage()),
-                ),
+              IconTile(
+                icon: Icons.delete_outline, tooltip: l10n.trash,
+                onTap: () => openPage(context, const TrashPage()),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           // 面包屑独立成行，单行可横向滑动查看完整路径
           _buildBreadcrumb(),
         ],
@@ -664,11 +652,6 @@ class _IndexState extends State<Index>
     final current = currentFolderUri;
     final folder = current.startsWith(FileApi.myRootUri) ? current : _rootUri;
     if (await addShareLink(context, folder) && mounted) _refresh();
-  }
-
-  /// 头部操作项（与 PageHeader 一致的行间距）
-  Widget _headerAction(Widget child) {
-    return Padding(padding: const EdgeInsets.only(left: 6), child: child);
   }
 
   /// 悬浮按钮快捷菜单
