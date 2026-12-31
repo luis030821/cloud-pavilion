@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
+import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/model/DownloadTaskModel.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
@@ -38,6 +39,12 @@ class DownloadManager extends ChangeNotifier {
   }
 
   static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// 打包下载任务的 [DownloadTaskModel.sourceUri] 前缀（后接文件夹 URI）
+  static const _archivePrefix = 'archive:';
+
+  static bool isArchive(DownloadTaskModel task) =>
+      task.sourceUri.startsWith(_archivePrefix);
 
   final List<DownloadTaskModel> tasks = [];
   final Dio _dio = Dio();
@@ -107,17 +114,23 @@ class DownloadManager extends ChangeNotifier {
     _lastFgUpdate = now;
     final count = active.length;
     final file = active.first.name;
-    final avg = active.fold<double>(0, (a, t) => a + t.progress) / count;
+    // 总大小未知（流式打包）的任务不参与百分比；全都未知时传空文件名，
+    // 通知只显示任务数而不显示 0%
+    final known = active.where((t) => t.totalSize >= 0).toList();
+    final avg = known.isEmpty
+        ? 0.0
+        : known.fold<double>(0, (a, t) => a + t.progress) / known.length;
     final percent = (avg * 100).round().clamp(0, 100);
+    final label = known.isEmpty ? '' : file;
     if (_fgActive) {
-      DownloadForegroundService.update(count, file, percent);
+      DownloadForegroundService.update(count, label, percent);
     } else {
       _fgActive = true;
       DownloadForegroundService.onAction(
         pause: () => _active.forEach(cancel),
         cancel: () => _active.forEach(remove),
       );
-      DownloadForegroundService.start(count, file);
+      DownloadForegroundService.start(count, label);
     }
   }
 
@@ -179,7 +192,9 @@ class DownloadManager extends ChangeNotifier {
               t.progress = t.downloaded / t.totalSize;
             }
             final mb = (t.downloaded / 1024 / 1024).toStringAsFixed(1);
-            t.error = l10n.downloadInterruptedProgress(mb);
+            t.error = isArchive(t)
+                ? l10n.downloadInterrupted
+                : l10n.downloadInterruptedProgress(mb);
           } else {
             t.error = l10n.downloadInterrupted;
           }
@@ -304,6 +319,21 @@ class DownloadManager extends ChangeNotifier {
     await _enqueue(task, freshLink: true);
   }
 
+  /// 流式打包下载文件夹。服务端因权限拒绝时返回 false（调用方改用打包任务），
+  /// 其它错误抛出
+  Future<bool> startArchiveDownload(String name, String folderUri) async {
+    final String url;
+    try {
+      url = await FileApi.getArchiveUrl([folderUri]);
+    } on BusinessException catch (e) {
+      if (e.code == 40007 || e.code == 403) return false;
+      rethrow;
+    }
+    unawaited(
+        startDownload(name, url, sourceUri: '$_archivePrefix$folderUri'));
+    return true;
+  }
+
   /// 等待该任务上一次执行结束与空闲名额后开始下载
   Future<void> _enqueue(DownloadTaskModel task, {bool freshLink = false}) async {
     final previous = _runs[task];
@@ -384,6 +414,7 @@ class DownloadManager extends ChangeNotifier {
   /// 继续（失败 / 已暂停的任务）
   ///
   /// 已落盘的部分文件若仍存在，用 Range 从断点续传；否则从头下载。
+  /// 打包下载总是换新链接从头下载。
   Future<void> retry(DownloadTaskModel task) async {
     if (task.sourceUrl.isEmpty || task.status == DownloadStatus.downloading) {
       return;
@@ -404,24 +435,37 @@ class DownloadManager extends ChangeNotifier {
     final partial = File(task.savePath);
     var resumeFrom =
         task.downloaded > 0 && partial.existsSync() ? partial.lengthSync() : 0;
+    final archive = isArchive(task);
+    // 流式打包每次内容都重新生成，不能续传；删掉残片以免占用原文件名
+    if (archive && resumeFrom > 0) {
+      partial.deleteSync();
+      resumeFrom = 0;
+    }
 
     // 直链有时效：换新链接；云端版本已变（或无从确认）则丢弃断点从头下载
     if (!freshLink && task.sourceUri.isNotEmpty) {
       // 换链接期间可被暂停 / 移除，届时 token 已不在
       final token = _tokens[task] = CancelToken();
       try {
-        final info = FileItemModel.fromJson(
-            await FileApi.getFileInfo(task.sourceUri, useCache: false));
-        final url =
-            await FileApi.getDownloadUrl(task.sourceUri, useCache: false);
-        if (_tokens[task] != token) return;
-        if (resumeFrom > 0 &&
-            (task.entity.isEmpty || info.primaryEntity != task.entity)) {
-          partial.deleteSync();
-          resumeFrom = 0;
+        if (archive) {
+          final url = await FileApi.getArchiveUrl(
+              [task.sourceUri.substring(_archivePrefix.length)]);
+          if (_tokens[task] != token) return;
+          task.sourceUrl = url;
+        } else {
+          final info = FileItemModel.fromJson(
+              await FileApi.getFileInfo(task.sourceUri, useCache: false));
+          final url =
+              await FileApi.getDownloadUrl(task.sourceUri, useCache: false);
+          if (_tokens[task] != token) return;
+          if (resumeFrom > 0 &&
+              (task.entity.isEmpty || info.primaryEntity != task.entity)) {
+            partial.deleteSync();
+            resumeFrom = 0;
+          }
+          task.sourceUrl = url;
+          task.entity = info.primaryEntity;
         }
-        task.sourceUrl = url;
-        task.entity = info.primaryEntity;
       } catch (e) {
         if (_tokens[task] != token) return;
         _tokens.remove(task);
@@ -512,6 +556,13 @@ class DownloadManager extends ChangeNotifier {
           },
         );
       }
+      // 流式响应出错时仍是 HTTP 200：以 ZIP 结尾记录确认内容完整
+      if (isArchive(task) && !_isCompleteZip(workingPath)) {
+        File(workingPath).deleteSync();
+        task.downloaded = 0;
+        throw Exception(l10n.archiveIncomplete);
+      }
+      if (task.totalSize <= 0) task.totalSize = File(workingPath).lengthSync();
       task.progress = 1;
       task.downloaded = task.totalSize;
       task.speed = 0;
@@ -645,6 +696,19 @@ class DownloadManager extends ChangeNotifier {
       throw Exception(l10n.saveToSystemFolderFailed);
     }
     return path;
+  }
+}
+
+/// 末尾 22 字节是 ZIP 的中央目录结束记录（服务端不写注释）
+bool _isCompleteZip(String path) {
+  final file = File(path).openSync();
+  try {
+    final length = file.lengthSync();
+    if (length < 22) return false;
+    file.setPositionSync(length - 22);
+    return listEquals(file.readSync(4), const [0x50, 0x4B, 0x05, 0x06]);
+  } finally {
+    file.closeSync();
   }
 }
 

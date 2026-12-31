@@ -559,12 +559,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resume => '继续';
 
   @override
+  String nameConflictMessage(String name) {
+    return '“$name”已存在。覆盖会上传新版本；启用版本保留时旧版本会保留。';
+  }
+
+  @override
+  String nameConflictFolderMessage(String name) {
+    return '“$name”已是文件夹或快捷方式，无法覆盖。';
+  }
+
+  @override
+  String get replaceFile => '覆盖';
+
+  @override
+  String get keepBoth => '保留两者';
+
+  @override
+  String get skipFile => '跳过';
+
+  @override
+  String applyToAll(int count) {
+    return '应用到全部 $count 个重名项';
+  }
+
+  @override
+  String get uploadNameConflict => '名称已被占用或服务器上的文件已变化，点击继续选择处理方式';
+
+  @override
   String get uploadCompleted => '上传完成';
 
   @override
   String uploadFailed(Object error) {
     return '上传失败：$error';
   }
+
+  @override
+  String get pausedRestart => '已暂停：继续时将重新下载';
 
   @override
   String pausedProgress(Object done, Object total) {
@@ -596,6 +626,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get uploadFiles => '上传文件';
+
+  @override
+  String get uploadFolder => '上传文件夹';
+
+  @override
+  String unreadableSkipped(int count) {
+    return '有 $count 项无法读取，已跳过';
+  }
 
   @override
   String get quickActions => '快速操作';
@@ -673,6 +711,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String zipDownloadFailed(Object error) {
     return '打包下载失败：$error';
   }
+
+  @override
+  String get archiveIncomplete => '服务器未返回完整的 ZIP';
 
   @override
   String get compressTo => '压缩到';

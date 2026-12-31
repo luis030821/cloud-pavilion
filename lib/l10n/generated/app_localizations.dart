@@ -1108,6 +1108,48 @@ abstract class AppLocalizations {
   /// **'Reanudar'**
   String get resume;
 
+  /// No description provided for @nameConflictMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'«{name}» ya existe. Al reemplazar se sube una versión nueva; la anterior se conserva si el historial de versiones está activado.'**
+  String nameConflictMessage(String name);
+
+  /// No description provided for @nameConflictFolderMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'«{name}» ya existe como carpeta o acceso directo, así que no se puede reemplazar.'**
+  String nameConflictFolderMessage(String name);
+
+  /// No description provided for @replaceFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar'**
+  String get replaceFile;
+
+  /// No description provided for @keepBoth.
+  ///
+  /// In es, this message translates to:
+  /// **'Conservar ambos'**
+  String get keepBoth;
+
+  /// No description provided for @skipFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Omitir'**
+  String get skipFile;
+
+  /// No description provided for @applyToAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar a los {count} conflictos'**
+  String applyToAll(int count);
+
+  /// No description provided for @uploadNameConflict.
+  ///
+  /// In es, this message translates to:
+  /// **'El nombre está ocupado o el archivo cambió en el servidor. Reanuda para elegir qué hacer'**
+  String get uploadNameConflict;
+
   /// No description provided for @uploadCompleted.
   ///
   /// In es, this message translates to:
@@ -1119,6 +1161,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Error al subir: {error}'**
   String uploadFailed(Object error);
+
+  /// No description provided for @pausedRestart.
+  ///
+  /// In es, this message translates to:
+  /// **'En pausa: al reanudar empieza de nuevo'**
+  String get pausedRestart;
 
   /// No description provided for @pausedProgress.
   ///
@@ -1173,6 +1221,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Subir archivos'**
   String get uploadFiles;
+
+  /// No description provided for @uploadFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Subir carpeta'**
+  String get uploadFolder;
+
+  /// No description provided for @unreadableSkipped.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 elemento no se pudo leer y se omitió} other{{count} elementos no se pudieron leer y se omitieron}}'**
+  String unreadableSkipped(int count);
 
   /// No description provided for @quickActions.
   ///
@@ -1299,6 +1359,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo descargar el ZIP: {error}'**
   String zipDownloadFailed(Object error);
+
+  /// No description provided for @archiveIncomplete.
+  ///
+  /// In es, this message translates to:
+  /// **'El servidor no entregó un ZIP completo'**
+  String get archiveIncomplete;
 
   /// No description provided for @compressTo.
   ///

@@ -313,6 +313,16 @@
   },
   "pause": "Pausar",
   "resume": "Reanudar",
+  "nameConflictMessage": "«{name}» ya existe. Al reemplazar se sube una versión nueva; la anterior se conserva si el historial de versiones está activado.",
+  "@nameConflictMessage": {"placeholders": {"name": {"type": "String"}}},
+  "nameConflictFolderMessage": "«{name}» ya existe como carpeta o acceso directo, así que no se puede reemplazar.",
+  "@nameConflictFolderMessage": {"placeholders": {"name": {"type": "String"}}},
+  "replaceFile": "Reemplazar",
+  "keepBoth": "Conservar ambos",
+  "skipFile": "Omitir",
+  "applyToAll": "Aplicar a los {count} conflictos",
+  "@applyToAll": {"placeholders": {"count": {"type": "int"}}},
+  "uploadNameConflict": "El nombre está ocupado o el archivo cambió en el servidor. Reanuda para elegir qué hacer",
   "uploadCompleted": "Subida completada",
   "uploadFailed": "Error al subir: {error}",
   "@uploadFailed": {
@@ -322,6 +332,7 @@
       }
     }
   },
+  "pausedRestart": "En pausa: al reanudar empieza de nuevo",
   "pausedProgress": "En pausa: {done} / {total}",
   "@pausedProgress": {
     "placeholders": {
@@ -348,6 +359,9 @@
   "emptyFolder": "Aquí no hay nada",
   "emptyFolderHint": "Sube tu primer archivo para empezar",
   "uploadFiles": "Subir archivos",
+  "uploadFolder": "Subir carpeta",
+  "unreadableSkipped": "{count, plural, =1{1 elemento no se pudo leer y se omitió} other{{count} elementos no se pudieron leer y se omitieron}}",
+  "@unreadableSkipped": {"placeholders": {"count": {"type": "int"}}},
   "quickActions": "Acciones rápidas",
   "newFolder": "Nueva carpeta",
   "newFile": "Nuevo archivo",
@@ -418,6 +432,7 @@
       }
     }
   },
+  "archiveIncomplete": "El servidor no entregó un ZIP completo",
   "compressTo": "Comprimir en",
   "compressHere": "Comprimir aquí",
   "zipName": "Nombre del ZIP",
