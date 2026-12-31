@@ -316,6 +316,7 @@
       }
     }
   },
+  "pausedRestart": "En pausa: al reanudar empieza de nuevo",
   "pausedProgress": "En pausa: {done} / {total}",
   "@pausedProgress": {
     "placeholders": {
@@ -415,6 +416,7 @@
       }
     }
   },
+  "archiveIncomplete": "El servidor no entregó un ZIP completo",
   "compressTo": "Comprimir en",
   "compressHere": "Comprimir aquí",
   "zipName": "Nombre del ZIP",

@@ -306,6 +306,14 @@ class FileApi {
     await createFile(uri, 'folder');
   }
 
+  /// 流式打包下载的签名直链：服务端边压缩边发送，不在网盘生成文件。
+  /// 限时有效且无法 Range 续传，因此不缓存
+  static Future<String> getArchiveUrl(List<String> uris) async {
+    final result = await DioUtil().request('/api/v4/file/url',
+        method: DioMethod.post, data: {'uris': uris, 'archive': true});
+    return (result['data']['urls'] as List).first['url'] as String;
+  }
+
   /// 重命名
   static Future<void> renameFile(String uri, String newName) async {
     await DioUtil().request('/api/v4/file/rename',

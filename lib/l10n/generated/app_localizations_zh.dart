@@ -540,6 +540,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get pausedRestart => '已暂停：继续时将重新下载';
+
+  @override
   String pausedProgress(Object done, Object total) {
     return '已暂停 $done / $total';
   }
@@ -654,6 +657,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String zipDownloadFailed(Object error) {
     return '打包下载失败：$error';
   }
+
+  @override
+  String get archiveIncomplete => '服务器未返回完整的 ZIP';
 
   @override
   String get compressTo => '压缩到';

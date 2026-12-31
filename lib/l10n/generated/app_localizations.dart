@@ -1066,6 +1066,12 @@ abstract class AppLocalizations {
   /// **'Error al subir: {error}'**
   String uploadFailed(Object error);
 
+  /// No description provided for @pausedRestart.
+  ///
+  /// In es, this message translates to:
+  /// **'En pausa: al reanudar empieza de nuevo'**
+  String get pausedRestart;
+
   /// No description provided for @pausedProgress.
   ///
   /// In es, this message translates to:
@@ -1257,6 +1263,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo descargar el ZIP: {error}'**
   String zipDownloadFailed(Object error);
+
+  /// No description provided for @archiveIncomplete.
+  ///
+  /// In es, this message translates to:
+  /// **'El servidor no entregó un ZIP completo'**
+  String get archiveIncomplete;
 
   /// No description provided for @compressTo.
   ///

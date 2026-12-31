@@ -596,6 +596,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get pausedRestart => 'En pausa: al reanudar empieza de nuevo';
+
+  @override
   String pausedProgress(Object done, Object total) {
     return 'En pausa: $done / $total';
   }
@@ -726,6 +729,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String zipDownloadFailed(Object error) {
     return 'No se pudo descargar el ZIP: $error';
   }
+
+  @override
+  String get archiveIncomplete => 'El servidor no entregó un ZIP completo';
 
   @override
   String get compressTo => 'Comprimir en';

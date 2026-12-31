@@ -1382,11 +1382,26 @@ class _IndexState extends State<Index>
     return '${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
   }
 
-  /// 文件夹打包下载：服务器压缩为 zip → 任务完成后自动下载
+  /// 文件夹打包下载：服务端流式压缩；无权限时改为生成 zip 文件后下载
   Future<void> _downloadFolder(FileItemModel obj) async {
     final confirmed = await showConfirmDialog(
         l10n.downloadAsZip, l10n.downloadAsZipConfirm(obj.name));
     if (confirmed != true) return;
+    try {
+      // 优先流式下载；账号无此权限时才在网盘中生成压缩包
+      if (await DownloadManager.instance
+          .startArchiveDownload('${obj.name}.zip', obj.path)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(l10n.downloadStartedZip(obj.name)));
+        return;
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(
+          l10n.zipDownloadFailed(errorText(e, l10n.networkError))));
+      return;
+    }
     final dir = await SpUtils.getString(menuKey);
     if (dir.isEmpty) return;
     final zipUri = '$dir/${Uri.encodeComponent('${obj.name}.zip')}';

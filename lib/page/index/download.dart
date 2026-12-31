@@ -347,6 +347,9 @@ class _DownloadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final downloading = task.status == DownloadStatus.downloading;
     final ok = task.status == DownloadStatus.finished;
+    final archive = DownloadManager.isArchive(task);
+    // 流式打包没有总大小：进度条改为不定态，不显示百分比与总量
+    final unknown = task.totalSize < 0;
     final row = Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
@@ -355,7 +358,7 @@ class _DownloadRow extends StatelessWidget {
       child: Row(
         children: [
           UriThumb(
-            uri: task.sourceUri,
+            uri: archive ? '' : task.sourceUri,
             name: task.name,
             size: 44,
           ),
@@ -376,7 +379,7 @@ class _DownloadRow extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(999),
                     child: LinearProgressIndicator(
-                      value: task.progress.clamp(0.0, 1.0),
+                      value: unknown ? null : task.progress.clamp(0.0, 1.0),
                       minHeight: 5,
                       color: AppColors.primary,
                       backgroundColor: AppColors.line,
@@ -395,7 +398,9 @@ class _DownloadRow extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        '${formatBytes(task.downloaded)} / ${formatBytes(task.totalSize)}',
+                        unknown
+                            ? formatBytes(task.downloaded)
+                            : '${formatBytes(task.downloaded)} / ${formatBytes(task.totalSize)}',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.ink3,
@@ -411,8 +416,10 @@ class _DownloadRow extends StatelessWidget {
                         : DownloadManager.instance.isWaitingWifi(task)
                             ? l10n.waitingWifi
                             : task.status == DownloadStatus.paused
-                                ? _pausedLabel(
-                                    task.downloaded, task.totalSize)
+                                ? archive
+                                    ? l10n.pausedRestart
+                                    : _pausedLabel(
+                                        task.downloaded, task.totalSize)
                             : l10n.downloadFailed(task.error ?? l10n.unknownError),
                     style: TextStyle(
                       fontSize: 12,
@@ -433,14 +440,15 @@ class _DownloadRow extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '${(task.progress * 100).toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.ink3,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                if (!unknown)
+                  Text(
+                    '${(task.progress * 100).toStringAsFixed(0)}%',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.ink3,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 _TaskActionButton(
                   icon: Icons.pause,
