@@ -184,6 +184,39 @@ class _DownloadState extends State<Download>
   }
 }
 
+/// 任务列表：进行中在前、其余归入「已完成」。行按需构建，任务很多时只构建可见部分
+Widget _taskList<T>(
+  List<T> tasks, {
+  required bool Function(T) isActive,
+  required Widget Function(T) row,
+  required VoidCallback onClear,
+}) {
+  final active = <T>[];
+  final done = <T>[];
+  for (final t in tasks) {
+    (isActive(t) ? active : done).add(t);
+  }
+  final builders = <Widget Function()>[
+    for (final t in active) () => row(t),
+    if (done.isNotEmpty) ...[
+      if (active.isNotEmpty) () => const SizedBox(height: 14),
+      () => SectionHeader(
+            title: l10n.statusCompleted,
+            count: '${done.length}',
+            trailing: _ClearButton(onTap: onClear),
+          ),
+      () => const SizedBox(height: 2),
+      for (final t in done) () => row(t),
+    ],
+  ];
+  return ListView.builder(
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(pagePad, 14, pagePad, 16),
+    itemCount: builders.length,
+    itemBuilder: (_, i) => builders[i](),
+  );
+}
+
 /// 下载任务 Tab：仅监听下载任务变化，独立刷新
 class _DownloadTab extends StatefulWidget {
   final Future<void> Function() onRefresh;
@@ -226,34 +259,11 @@ class _DownloadTabState extends State<_DownloadTab>
                     ),
                   ],
                 )
-              : ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(pagePad, 14, pagePad, 16),
-                  children: [
-                    for (final t in tasks.where((t) =>
-                        t.status == DownloadStatus.downloading))
-                      _DownloadRow(task: t),
-                    if (tasks.any((t) =>
-                            t.status == DownloadStatus.downloading) &&
-                        tasks.any(
-                            (t) => t.status != DownloadStatus.downloading))
-                      const SizedBox(height: 14),
-                    if (tasks
-                        .any((t) => t.status != DownloadStatus.downloading)) ...[
-                      SectionHeader(
-                        title: l10n.statusCompleted,
-                        count:
-                            '${tasks.where((t) => t.status != DownloadStatus.downloading).length}',
-                        trailing: _ClearButton(
-                          onTap: () => DownloadManager.instance.clearFinished(),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      for (final t in tasks.where((t) =>
-                          t.status != DownloadStatus.downloading))
-                        _DownloadRow(task: t),
-                    ],
-                  ],
+              : _taskList(
+                  tasks,
+                  isActive: (t) => t.status == DownloadStatus.downloading,
+                  row: (t) => _DownloadRow(task: t),
+                  onClear: () => DownloadManager.instance.clearFinished(),
                 ),
         );
       },
@@ -302,34 +312,11 @@ class _UploadTabState extends State<_UploadTab>
                     ),
                   ],
                 )
-              : ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(pagePad, 14, pagePad, 16),
-                  children: [
-                    for (final t in tasks.where(
-                        (t) => t.status == UploadStatus.uploading))
-                      _UploadRow(task: t),
-                    if (tasks.any(
-                            (t) => t.status == UploadStatus.uploading) &&
-                        tasks.any(
-                            (t) => t.status != UploadStatus.uploading))
-                      const SizedBox(height: 14),
-                    if (tasks.any(
-                        (t) => t.status != UploadStatus.uploading)) ...[
-                      SectionHeader(
-                        title: l10n.statusCompleted,
-                        count:
-                            '${tasks.where((t) => t.status != UploadStatus.uploading).length}',
-                        trailing: _ClearButton(
-                          onTap: () => UploadManager.instance.clearFinished(),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      for (final t in tasks.where(
-                          (t) => t.status != UploadStatus.uploading))
-                        _UploadRow(task: t),
-                    ],
-                  ],
+              : _taskList(
+                  tasks,
+                  isActive: (t) => t.status == UploadStatus.uploading,
+                  row: (t) => _UploadRow(task: t),
+                  onClear: () => UploadManager.instance.clearFinished(),
                 ),
         );
       },

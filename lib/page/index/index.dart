@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'dart:async';
 import 'dart:convert';
 
@@ -51,11 +51,15 @@ class Index extends StatefulWidget {
   /// 是否为当前显示的标签页：页面常驻内存，后台时不响应返回键与快捷键
   final bool active;
 
+  /// 每次变化即回到根目录（从侧边栏进入时）
+  final ValueListenable<int>? toRoot;
+
   Index({
     super.key,
     this.onSelectionChanged,
     this.computer = false,
     this.active = true,
+    this.toRoot,
   });
 
   @override
@@ -181,6 +185,12 @@ class _IndexState extends State<Index>
     super.initState();
     // 文件夹打包下载（服务器压缩后自动下载）
     onFolderDownload = _downloadFolder;
+    // 首次创建前就从侧边栏进入：丢弃上次的浏览位置
+    if ((widget.toRoot?.value ?? 0) > 0) {
+      SpUtils.setString(menuKey, '');
+      SpUtils.setString(_stackKey, '');
+    }
+    widget.toRoot?.addListener(_goRoot);
     getRootFileList();
     _loadGridView();
     // 上传任务结束（完成/失败/取消）时刷新当前目录列表。
@@ -194,6 +204,8 @@ class _IndexState extends State<Index>
       Pins.load();
     }
   }
+
+  void _goRoot() => _jumpToLevel(0);
 
   /// 打开收藏的文件夹（来自侧边栏或根目录的收藏栏）
   void _onOpenPin() {
@@ -228,6 +240,7 @@ class _IndexState extends State<Index>
     UploadManager.instance.listChanged.removeListener(_onUploadChanged);
     _uploadRefresh?.cancel();
     Pins.open.removeListener(_onOpenPin);
+    widget.toRoot?.removeListener(_goRoot);
     WorkflowTaskManager.instance.removeListener(_onWorkflowTaskChanged);
     super.dispose();
   }

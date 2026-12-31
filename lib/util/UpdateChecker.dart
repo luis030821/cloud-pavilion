@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
+import 'package:cloudpavilion/util/SaveThrottle.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/Updater.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -110,7 +111,10 @@ class UpdateChecker {
       {required bool restart}) async {
     await Updater.installAfterExit(staged, relaunch: restart);
     _installOnExit = true;
-    if (restart) exit(0);
+    if (restart) {
+      await SaveThrottle.flushAll();
+      exit(0);
+    }
   }
 
   /// tag（如 v1.1.0）是否比当前版本（如 1.0.0）新

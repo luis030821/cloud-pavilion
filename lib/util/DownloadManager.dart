@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'ErrorText.dart';
 import 'AppCache.dart';
+import 'SaveThrottle.dart';
 import 'SpUtils.dart';
 import 'WifiOnly.dart';
 import 'DownloadForegroundService.dart';
@@ -97,6 +98,11 @@ class DownloadManager extends ChangeNotifier {
 
   /// 同步下载前台服务：有任务下载中时启动 / 更新常驻通知，全部结束后自动停止。
   void _syncForeground({bool force = false}) {
+    // 进度更新最多每秒处理一次；状态变化用 [force]，保证服务能及时停止
+    final now = DateTime.now();
+    if (!force && now.difference(_lastFgUpdate).inMilliseconds < 1000) {
+      return;
+    }
     final active = tasks
         .where((t) => t.status == DownloadStatus.downloading)
         .toList();
@@ -105,10 +111,6 @@ class DownloadManager extends ChangeNotifier {
         _fgActive = false;
         DownloadForegroundService.stop();
       }
-      return;
-    }
-    final now = DateTime.now();
-    if (!force && now.difference(_lastFgUpdate).inMilliseconds < 1000) {
       return;
     }
     _lastFgUpdate = now;
@@ -175,7 +177,8 @@ class DownloadManager extends ChangeNotifier {
 
   /// 恢复历史任务记录（应用启动 / 切换账号时调用）
   Future<void> restore() async {
-    final raw = await SpUtils.getString(await _tasksKey());
+    final key = _key = await _tasksKey();
+    final raw = await SpUtils.getString(key);
     if (raw.isEmpty) return;
     try {
       final list = jsonDecode(raw) as List<dynamic>;
@@ -233,16 +236,27 @@ class DownloadManager extends ChangeNotifier {
   /// 路径归一（Windows 反斜杠与 Android 正斜杠统一比较）
   String _norm(String p) => p.replaceAll('\\', '/');
 
-  /// 持久化全部任务记录
-  Future<void> _persist() async {
-    await SpUtils.setString(await _tasksKey(),
-        jsonEncode(tasks.map((t) => t.toJson()).toList()));
-  }
+  /// 当前任务列表所属账号的 key：账号上下文先于 [switchAccount] 改变，
+  /// 延后的写入不能按新账号取 key
+  String? _key;
+  bool _switching = false;
+
+  late final SaveThrottle _saver = SaveThrottle(() async {
+    if (_switching) return;
+    final key = _key ?? await _tasksKey();
+    await SpUtils.setString(
+        key, jsonEncode(tasks.map((t) => t.toJson()).toList()));
+  });
+
+  /// 持久化全部任务记录（整表序列化，限频合并）
+  Future<void> _persist() => _saver.save();
 
   /// 切换账号：停止旧账号进行中的任务并加载新账号的任务记录。
   /// 必须在当前账号上下文（CurrentBaseUrl / currentUserName）已更新后调用；
   /// 停止任务时不触发持久化，避免旧账号任务写入新账号的 key
   Future<void> switchAccount() async {
+    await _saver.flush();
+    _switching = true;
     for (final t in List.of(tasks)) {
       if (t.status == DownloadStatus.downloading) {
         t.status = DownloadStatus.paused;
@@ -255,6 +269,7 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     _syncForeground(force: true);
     await restore();
+    _switching = false;
   }
 
   /// 清空已完成 / 已取消 / 失败的历史记录（保留进行中的任务）

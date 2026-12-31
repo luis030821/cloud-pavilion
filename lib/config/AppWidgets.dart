@@ -1493,7 +1493,8 @@ class SortChip extends StatelessWidget {
   }
 }
 
-/// 列表 / 网格项入场动效：一次性 8px 上浮淡入（首帧执行，不做持续动画）
+/// 列表 / 网格项入场动效：一次性 8px 上浮淡入（首帧执行，不做持续动画）。
+/// 列表滚离顶部后新构建的项直接显示，滚动时不反复淡入
 class ItemEnter extends StatelessWidget {
   final Widget child;
 
@@ -1501,8 +1502,12 @@ class ItemEnter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final position = Scrollable.maybeOf(context)?.position;
+    final scrolled =
+        position != null && position.hasPixels && position.pixels > 0;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      // begin 只在首次构建时生效
+      tween: Tween(begin: scrolled ? 1 : 0, end: 1),
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
       child: child,

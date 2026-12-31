@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kDoubleTapTimeout, kSecondaryButton, kTouchSlop;
+    show PointerDeviceKind, kDoubleTapTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
@@ -149,7 +149,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 文件项的统一手势（列表 / 表格 / 网格 / 画廊共用）
   Widget itemGestures(FileItemModel obj, Widget child) => MetaData(
-        metaData: obj, // 供右键框选识别
+        metaData: obj, // 供框选识别
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => tapItem(obj),
@@ -809,8 +809,8 @@ class ActionItem extends StatelessWidget {
   }
 }
 
-/// 鼠标按住右键拖动框选（按住 Ctrl 时追加到已选项）。
-/// 不移动则仍是普通右键菜单。
+/// 鼠标按住左键拖动框选（按住 Ctrl 时追加到已选项）。
+/// 不移动则仍是普通单击。
 /// 拖到列表上下边缘时自动滚动。
 class _DragSelect extends StatefulWidget {
   final Set<FileItemModel> selected;
@@ -841,9 +841,12 @@ class _DragSelectState extends State<_DragSelect> {
   Timer? _timer;
 
   void _down(PointerDownEvent e) {
-    if (e.kind != PointerDeviceKind.mouse || e.buttons != kSecondaryButton) {
+    if (e.kind != PointerDeviceKind.mouse || e.buttons != kPrimaryButton) {
       return;
     }
+    // 在滚动条上按下是拖动滚动条，不是框选
+    final list = _findScroll()?.context.notificationContext;
+    if (list != null && _bounds(list).right - e.position.dx < 12) return;
     final keys = HardwareKeyboard.instance;
     _base = keys.isControlPressed || keys.isMetaPressed
         ? widget.selected.toSet()
@@ -856,7 +859,7 @@ class _DragSelectState extends State<_DragSelect> {
     if (start == null) return;
     _pointer = e.localPosition;
     if (_timer == null) {
-      // 与点击手势的容差一致：超过后右键菜单手势已取消
+      // 与点击手势的容差一致：超过后单击手势已取消
       if ((_pointer - start).distance <= kTouchSlop) return;
       _hits.clear();
       _scroll = _findScroll();

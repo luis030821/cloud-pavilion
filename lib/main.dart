@@ -12,6 +12,7 @@ import 'package:cloudpavilion/util/DesktopBackground.dart';
 import 'package:cloudpavilion/util/DioUtil.dart';
 import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
+import 'package:cloudpavilion/util/SaveThrottle.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/NautilusExtension.dart';
 import 'package:cloudpavilion/util/SyncManager.dart';
@@ -148,6 +149,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 离开前台后进程可能随时被杀：写出尚未落盘的传输记录
+    if (state != AppLifecycleState.resumed) SaveThrottle.flushAll();
     // 回到前台时立即检查 token 状态，弥补后台暂停定时器导致的过期
     if (state == AppLifecycleState.resumed) {
       TokenAutoRefresh.instance.refreshIfNeeded();
@@ -162,7 +165,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   /// 关闭窗口：开启后台运行时只隐藏，同步继续
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    if (!await DesktopBackground.keepRunning()) return AppExitResponse.exit;
+    if (!await DesktopBackground.keepRunning()) {
+      await SaveThrottle.flushAll();
+      return AppExitResponse.exit;
+    }
     await DesktopBackground.hideWindow();
     return AppExitResponse.cancel;
   }

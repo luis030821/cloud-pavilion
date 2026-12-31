@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'DesktopBackground.dart';
 import 'ExternalOpener.dart';
+import 'SaveThrottle.dart';
 import 'SyncManager.dart';
 
 const _watcher = 'org.kde.StatusNotifierWatcher';
@@ -34,8 +35,10 @@ Future<void> startTrayIcon() async {
         (
           label: l10n.quit,
           // required：不经 didRequestAppExit，直接退出
-          onClick: () =>
-              ServicesBinding.instance.exitApplication(AppExitType.required)
+          onClick: () async {
+            await SaveThrottle.flushAll();
+            await ServicesBinding.instance.exitApplication(AppExitType.required);
+          }
         ),
       ],
     );

@@ -9,6 +9,7 @@ import 'package:cloudpavilion/exception/BusinessException.dart';
 import 'package:cloudpavilion/model/UploadTaskModel.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'ErrorText.dart';
+import 'SaveThrottle.dart';
 import 'SpUtils.dart';
 import 'WifiOnly.dart';
 import 'UploadForegroundService.dart';
@@ -106,6 +107,11 @@ class UploadManager extends ChangeNotifier {
   /// 同步上传前台服务：有任务上传中时启动 / 更新常驻通知，全部结束后自动停止。
   /// [force] 用于状态变化（任务增删、完成）时的即时同步；进度更新走下面的 1s 节流。
   void _syncForeground({bool force = false}) {
+    // 进度更新最多每秒处理一次；状态变化用 [force]，保证服务能及时停止
+    final now = DateTime.now();
+    if (!force && now.difference(_lastFgUpdate).inMilliseconds < 1000) {
+      return;
+    }
     final active =
         tasks.where((t) => t.status == UploadStatus.uploading).toList();
     if (active.isEmpty) {
@@ -113,11 +119,6 @@ class UploadManager extends ChangeNotifier {
         _fgActive = false;
         UploadForegroundService.stop();
       }
-      return;
-    }
-    // 进度更新最多每秒通知一次，避免频繁刷新系统通知
-    final now = DateTime.now();
-    if (!force && now.difference(_lastFgUpdate).inMilliseconds < 1000) {
       return;
     }
     _lastFgUpdate = now;
@@ -166,7 +167,8 @@ class UploadManager extends ChangeNotifier {
     // 加载自定义并行数量（全局设置）
     final saved = await SpUtils.getInt('uploadConcurrency', 5);
     _maxConcurrent = saved.clamp(1, 20).toInt();
-    final raw = await SpUtils.getString(await _tasksKey());
+    final key = _key = await _tasksKey();
+    final raw = await SpUtils.getString(key);
     if (raw.isEmpty) return;
     try {
       final list = jsonDecode(raw) as List<dynamic>;
@@ -197,33 +199,27 @@ class UploadManager extends ChangeNotifier {
     listChanged.value++;
   }
 
-  /// 持久化串行链：分片级持久化频率较高（每片一次），且多个任务并发
-  /// 上传时会同时调用 _persist。串行化避免整表 JSON 交错写入导致数据损坏。
-  Future<void> _persistChain = Future.value();
+  /// 当前任务列表所属账号的 key：账号上下文先于 [switchAccount] 改变，
+  /// 延后的写入不能按新账号取 key
+  String? _key;
+  bool _switching = false;
 
-  bool _persistQueued = false;
+  late final SaveThrottle _saver = SaveThrottle(() async {
+    if (_switching) return;
+    final key = _key ?? await _tasksKey();
+    await SpUtils.setString(
+        key, jsonEncode(tasks.map((t) => t.toJson()).toList()));
+  });
 
-  /// 持久化全部任务记录
-  Future<void> _persist() {
-    // 整个文件夹入队时合并写入，避免每个文件都序列化一次整表
-    if (_persistQueued) return _persistChain;
-    _persistQueued = true;
-    _persistChain = _persistChain.then((_) async {
-      _persistQueued = false;
-      try {
-        await SpUtils.setString(await _tasksKey(),
-            jsonEncode(tasks.map((t) => t.toJson()).toList()));
-      } catch (_) {
-        // 落盘失败不影响上传本身：内存中的进度仍可用于本次续传
-      }
-    });
-    return _persistChain;
-  }
+  /// 持久化全部任务记录（整表序列化，限频合并）
+  Future<void> _persist() => _saver.save();
 
   /// 切换账号：停止旧账号进行中的任务并加载新账号的任务记录。
   /// 必须在当前账号上下文（CurrentBaseUrl / currentUserName）已更新后调用；
   /// 停止任务时不触发持久化，避免旧账号任务写入新账号的 key
   Future<void> switchAccount() async {
+    await _saver.flush();
+    _switching = true;
     for (final t in List.of(tasks)) {
       if (t.status == UploadStatus.uploading) {
         t.status = UploadStatus.paused;
@@ -240,6 +236,7 @@ class UploadManager extends ChangeNotifier {
     listChanged.value++;
     _syncForeground(force: true);
     await restore();
+    _switching = false;
   }
 
   /// 清空已完成 / 已取消 / 失败的历史记录（保留进行中的任务）

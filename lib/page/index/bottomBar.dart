@@ -35,6 +35,8 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   bool _hideNav = false;
   // 进入「用户」页次数（用于重播容量卡入场动画）
   int _accountTick = 0;
+  // 侧边栏进入「文件」/「电脑」时回到根目录（下标即页码）
+  final _toRoot = [ValueNotifier(0), ValueNotifier(0)];
 
   @override
   void initState() {
@@ -212,10 +214,12 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
       children: [
         Index(
             onSelectionChanged: _onSelectionChanged,
+            toRoot: _toRoot[0],
             active: _selectedIndex == 0),
         Index(
             onSelectionChanged: _onSelectionChanged,
             computer: true,
+            toRoot: _toRoot[1],
             active: _selectedIndex == 1),
         const PageWidth(child: CategoryPage()),
         PageWidth(maxWidth: 720, child: Account(replayTick: _accountTick)),
@@ -244,6 +248,7 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   void _switch(int index) {
     // 关闭右侧已打开的二级页面
     _navigator.currentState?.popUntil((route) => route.isFirst);
+    if (!isCompact(context) && index < _toRoot.length) _toRoot[index].value++;
     setState(() => _selectedIndex = index);
     // 直接跳转到目标页，跳过中间页面遍历，避免逐页滑动卡顿
     _pageController.jumpToPage(index);

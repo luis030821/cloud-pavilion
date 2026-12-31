@@ -12,7 +12,7 @@ import 'package:cloudpavilion/util/AppCache.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryButton, kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -125,6 +125,21 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('侧边栏进入「文件」回到根目录', (t) async {
+    await openApp(t, 1280);
+    await t.tap(row('Fotos'));
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(row('Fotos'));
+    await settle(t);
+    expect(row('dentro.txt'), findsOneWidget);
+    await t.tap(find.descendant(
+        of: find.byType(SideBar), matching: find.text(l10n.tabFiles)));
+    await settle(t);
+    expect(row('dentro.txt'), findsNothing);
+    expect(row('a.txt'), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
   for (final os in [TargetPlatform.android, TargetPlatform.linux]) {
     testWidgets('窄屏：传输入口在文件页顶部，不在底部导航（$os）', (t) async {
       await openApp(t, 360);
@@ -213,10 +228,10 @@ void main() {
     await closeApp(t);
   }, variant: linux);
 
-  testWidgets('桌面：按住右键拖动框选', (t) async {
+  testWidgets('桌面：按住左键拖动框选', (t) async {
     await openApp(t, 1280);
     final g = await t.startGesture(t.getCenter(row('a.txt')),
-        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+        kind: PointerDeviceKind.mouse, buttons: kPrimaryButton);
     await g.moveTo(t.getCenter(row('c.zip')));
     await t.pump();
     expect(selectedRows(t), ['a.txt', 'b.pdf', 'c.zip']);
@@ -228,7 +243,7 @@ void main() {
 
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     final add = await t.startGesture(t.getCenter(row('d.docx')),
-        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+        kind: PointerDeviceKind.mouse, buttons: kPrimaryButton);
     await add.moveBy(const Offset(40, 0));
     await add.up();
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -244,8 +259,20 @@ void main() {
       ..clear()
       ..addAll(original));
     await openApp(t, 1280);
+    // 拖动滚动条不触发框选
+    final list = t.getRect(find
+        .ancestor(of: row('a.txt'), matching: find.byType(Scrollable))
+        .first);
+    final bar = await t.startGesture(list.topRight + const Offset(-6, 10),
+        kind: PointerDeviceKind.mouse);
+    await bar.moveBy(const Offset(0, 100));
+    await t.pump();
+    expect(selectedRows(t), isEmpty);
+    await bar.moveBy(const Offset(0, -100));
+    await bar.up();
+    await settle(t, 2);
     final g = await t.startGesture(t.getCenter(row('a.txt')),
-        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+        kind: PointerDeviceKind.mouse, buttons: kPrimaryButton);
     await g.moveTo(const Offset(700, 799));
     for (var i = 0; i < 300; i++) {
       await t.pump(const Duration(milliseconds: 16));
