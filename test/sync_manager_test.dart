@@ -305,6 +305,18 @@ void main() {
       expect(await local('sub/node_modules/y').exists(), isTrue);
     });
 
+    test('排除的文件不计入批量删除的总数', () async {
+      final files = [for (var i = 0; i < 30; i++) 'f$i'];
+      await synced([...files, for (var i = 0; i < 30; i++) 'skip/$i'],
+          dirs: ['skip']);
+      folder.exclude = ['skip'];
+      for (final p in files.take(25)) {
+        remote.remove(p);
+      }
+      await manager.syncNow();
+      expect(folder.pendingDeletes, hasLength(25));
+    });
+
     test('含排除内容的文件夹不会被删除', () async {
       await synced(['d/f', 'd/.git'], dirs: ['d']);
       folder.exclude = ['.git'];
