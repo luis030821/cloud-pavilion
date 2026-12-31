@@ -62,6 +62,8 @@ jobs:
       - name: Build
         run: |
           VERSION=${GITHUB_REF_NAME#v}
+          # Flutter 3.44 drops --build-name from Linux version.json, which the updater reads.
+          sed -i "s/^version: .*/version: $VERSION+$GITHUB_RUN_NUMBER/" pubspec.yaml
           flutter build linux --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
           mkdir dist
           tar -C build/linux/x64/release/bundle -czf "dist/cloudpavilion-$VERSION-linux-x64.tar.gz" .

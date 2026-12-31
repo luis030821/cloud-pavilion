@@ -16,6 +16,7 @@ import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/page/index/SideBar.dart';
+import 'package:cloudpavilion/page/index/offline.dart';
 import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
@@ -1246,10 +1247,15 @@ class _IndexState extends State<Index>
     final pin = selected.length == 1 && selected.first.isDir
         ? pinAction(selected.first)
         : null;
+    final offline = !kIsWeb && selected.any((e) => !e.isDir)
+        ? offlineAction(selected.toList(), exitSelection)
+        : null;
     showAppSheet(
       context: context,
+      // 按内容高度显示，小屏放不下时可滚动
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(pagePad),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1286,6 +1292,17 @@ class _IndexState extends State<Index>
                   batchMove(selected.toList());
                 },
               ),
+              if (offline != null)
+                _QuickAction(
+                  icon: offline.icon,
+                  color: AppColors.primary,
+                  bg: AppColors.primarySoft,
+                  label: offline.label,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    offline.onTap();
+                  },
+                ),
               if (pin != null)
                 _QuickAction(
                   icon: pin.icon,
