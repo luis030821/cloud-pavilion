@@ -119,6 +119,14 @@ Finder get _image => find.bySemanticsLabel(l10n.captchaImageLabel);
 Finder get _answer => find.byType(TextField).at(3);
 
 void main() {
+  test('normalizeSiteUrl: añade https, recorta y rechaza lo inválido', () {
+    expect(normalizeSiteUrl(' minube.com/ '), 'https://minube.com');
+    expect(normalizeSiteUrl('minube.com:5212'), 'https://minube.com:5212');
+    expect(normalizeSiteUrl('http://192.168.1.5/'), 'http://192.168.1.5');
+    expect(normalizeSiteUrl(''), isNull);
+    expect(normalizeSiteUrl('https://'), isNull);
+  });
+
   testWidgets('需要验证码：显示图片、点图刷新、带字段登录，失败后换图', (tester) async {
     final semantics = tester.ensureSemantics();
     final site = await _open(tester, _Site());

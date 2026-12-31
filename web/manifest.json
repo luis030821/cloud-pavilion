@@ -1,11 +1,11 @@
 {
-    "name": "云阁",
-    "short_name": "云阁",
+    "name": "CloudPavilion",
+    "short_name": "CloudPavilion",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "云阁（CloudPavilion）云盘客户端",
+    "description": "CloudPavilion, a client for Cloudreve",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

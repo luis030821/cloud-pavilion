@@ -26,6 +26,16 @@ import '../../config/SlideUpPageRoute.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 登录页（站点绑定 + 账号密码登录合并单页）
+/// URL del sitio sin espacios ni barra final, con https:// si no trae esquema;
+/// null si no es válida
+String? normalizeSiteUrl(String input) {
+  var url = input.trim();
+  if (!url.contains('://')) url = 'https://$url';
+  url = url.replaceFirst(RegExp(r'/+$'), '');
+  final uri = Uri.tryParse(url);
+  return uri != null && uri.isAbsolute && uri.host.isNotEmpty ? url : null;
+}
+
 class Login extends StatefulWidget {
   const Login({super.key, this.showBack = false});
 
@@ -45,6 +55,7 @@ class _LoginState extends State<Login> {
   TextEditingController _passwordController = TextEditingController();
   final _captchaController = TextEditingController();
   bool _showPassword = false;
+  bool _busy = false;
 
   /// 当前验证码及其所属站点；null 表示无需验证码（或尚未查询）
   Future<({String ticket, Uint8List image})>? _captcha;
@@ -185,6 +196,7 @@ class _LoginState extends State<Login> {
                           const SizedBox(height: 18),
                           PillButton(
                             label: l10n.logIn,
+                            loading: _busy,
                             onPressed: () => login(context),
                           ),
                           // la web no puede escuchar en 127.0.0.1
@@ -308,6 +320,9 @@ class _LoginState extends State<Login> {
 
   /// 登录（先配置站点，再账号密码登录）
   void login(BuildContext context) async {
+    // Enter en la contraseña no pasa por el botón deshabilitado
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       // 1. 校验站点地址并读取站点配置
       final (siteUrl, config) = await _prepareSite();
@@ -346,13 +361,16 @@ class _LoginState extends State<Login> {
         var label = l10n.twoFactorHint;
         do {
           if (!mounted || !context.mounted) return;
+          // mientras se escribe el código no hay nada cargando
+          setState(() => _busy = false);
           final otp = await showAppInput(
             context: context,
             title: l10n.twoFactorTitle,
             label: label,
             keyboardType: TextInputType.number,
           );
-          if (otp == null) return; // 用户取消
+          if (otp == null || !mounted) return; // 用户取消
+          setState(() => _busy = true);
           // 验证器常以「123 456」形式复制
           result = await AuthApi.login2FA(
               otp.replaceAll(RegExp(r'\s'), ''), sessionId);
@@ -369,6 +387,8 @@ class _LoginState extends State<Login> {
     } catch (e) {
       // 登录失败：显式提示（不依赖全局异常处理器）
       if (mounted && context.mounted) _showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -441,12 +461,9 @@ class _LoginState extends State<Login> {
 
   /// 校验站点地址，返回去掉末尾斜杠的站点 URL 及其基础配置
   Future<(String, dynamic)> _prepareSite() async {
-    if (!Uri.parse(_siteAddrController.text).isAbsolute) {
+    final siteUrl = normalizeSiteUrl(_siteAddrController.text);
+    if (siteUrl == null) {
       throw DebugReportException(l10n.serverConfigError);
-    }
-    String siteUrl = _siteAddrController.text;
-    if (siteUrl.endsWith('/')) {
-      siteUrl = siteUrl.substring(0, siteUrl.length - 1);
     }
     final config = await AuthApi.getConfig(siteUrl);
     final siteTitle = config['title']?.toString() ?? '';

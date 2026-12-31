@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/page/index/category.dart';
 import 'package:cloudpavilion/page/index/index.dart';
 import 'package:cloudpavilion/page/index/shares.dart';
 import 'package:cloudpavilion/page/index/trash.dart';
@@ -26,6 +27,11 @@ void main() {
     ('文件', () => Index(), () => l10n.emptyFolder),
     ('回收站', () => const TrashPage(), () => l10n.trashIsEmpty),
     ('分享', () => const SharesPage(), () => l10n.noShares),
+    (
+      '分类',
+      () => const CategoryFilesPage(category: 'document', title: 'Docs'),
+      () => l10n.noFiles
+    ),
   ]) {
     testWidgets('$name：加载失败显示重试而不是空列表', (tester) async {
       var fail = true;

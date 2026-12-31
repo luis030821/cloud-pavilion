@@ -260,6 +260,7 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
   String _orderDirection = '';
   /// 下一页游标（游标分页；空串表示已到末页）
   String _nextToken = '';
+  String? _error;
   /// 是否正在加载下一页（防重复触发）
   bool _loadingMore = false;
 
@@ -384,7 +385,12 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
   }
 
   Future<void> _load({bool showLoading = true, bool useCache = true}) async {
-    if (showLoading) setState(() => _loading = true);
+    if (showLoading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final uri = '${FileApi.myRootUri}?category=${widget.category}';
       final data = await FileApi.listFiles(uri,
@@ -398,17 +404,21 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
         _setItems(page.items);
         _nextToken = page.nextToken;
         _loading = false;
+        _error = null;
       });
       reselect(_items);
       if (_isTimeline) _loadMore();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      // 加载失败必须与「真的没有文件」区分开：否则用户看到空状态，
-      // 会误以为分类下确实没内容
-      if (showLoading) {
+      final message = errorText(e, l10n.requestFailed);
+      setState(() {
+        _loading = false;
+        _error = message;
+      });
+      // 有旧列表时保留并提示；否则显示错误和重试，不能当成空分类
+      if (_items.isNotEmpty) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack(l10n.loadFailed(errorText(e, l10n.pullToRetry))));
+            .showSnackBar(appSnack(l10n.loadFailed(message)));
       }
     }
   }
@@ -594,7 +604,14 @@ class _CategoryFilesPageState extends State<CategoryFilesPage>
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _items.isEmpty
+                : _items.isEmpty && _error != null
+                    ? EmptyState(
+                        icon: Icons.cloud_off,
+                        title: l10n.loadFailed(_error!),
+                        actionLabel: l10n.retry,
+                        onAction: _load,
+                      )
+                    : _items.isEmpty
                     ? EmptyState(
                         icon: Icons.folder_off_outlined,
                         title: l10n.noFiles,
