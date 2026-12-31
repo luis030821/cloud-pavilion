@@ -976,6 +976,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get passwordRequired => 'Escribe tu contraseña';
 
   @override
+  String get captchaHint => 'Código de la imagen';
+
+  @override
+  String get captchaRequired => 'Escribe los caracteres de la imagen';
+
+  @override
+  String get captchaImageLabel => 'Imagen captcha; púlsala para cambiarla';
+
+  @override
+  String get captchaLoadFailed => 'No se pudo cargar la imagen.';
+
+  @override
+  String get captchaUnsupported =>
+      'Este sitio usa un tipo de captcha que la app no admite';
+
+  @override
   String get twoFactorTitle => 'Verificación en dos pasos';
 
   @override

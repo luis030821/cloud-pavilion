@@ -1636,6 +1636,36 @@ abstract class AppLocalizations {
   /// **'Escribe tu contraseña'**
   String get passwordRequired;
 
+  /// No description provided for @captchaHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Código de la imagen'**
+  String get captchaHint;
+
+  /// No description provided for @captchaRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe los caracteres de la imagen'**
+  String get captchaRequired;
+
+  /// No description provided for @captchaImageLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Imagen captcha; púlsala para cambiarla'**
+  String get captchaImageLabel;
+
+  /// No description provided for @captchaLoadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar la imagen.'**
+  String get captchaLoadFailed;
+
+  /// No description provided for @captchaUnsupported.
+  ///
+  /// In es, this message translates to:
+  /// **'Este sitio usa un tipo de captcha que la app no admite'**
+  String get captchaUnsupported;
+
   /// No description provided for @twoFactorTitle.
   ///
   /// In es, this message translates to:
