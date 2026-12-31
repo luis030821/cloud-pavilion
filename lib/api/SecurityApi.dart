@@ -12,4 +12,23 @@ class SecurityApi {
           'new_password': newPassword,
         });
   }
+
+  /// two_fa_enabled y passkeys [{id, name, created_at, used_at?}]
+  static Future<Map<String, dynamic>> settings() async =>
+      (await DioUtil().request('/api/v4/user/setting'))['data'];
+
+  /// Secreto TOTP nuevo; el servidor lo recuerda 10 minutos
+  static Future<String> init2FA() async =>
+      (await DioUtil().request('/api/v4/user/setting/2fa'))['data'];
+
+  static Future<void> set2FA(bool enabled, String code) async {
+    await DioUtil().request('/api/v4/user/setting',
+        method: DioMethod.patch,
+        data: {'two_fa_enabled': enabled, 'two_fa_code': code});
+  }
+
+  static Future<void> deletePasskey(String id) async {
+    await DioUtil().request('/api/v4/user/authn',
+        method: DioMethod.delete, params: {'id': id});
+  }
 }

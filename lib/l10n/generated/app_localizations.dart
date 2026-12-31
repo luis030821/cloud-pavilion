@@ -79,8 +79,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,9 +87,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1864,6 +1861,18 @@ abstract class AppLocalizations {
   /// **'Administrar cuentas'**
   String get manageAccounts;
 
+  /// No description provided for @logInWithBrowser.
+  ///
+  /// In es, this message translates to:
+  /// **'Entrar con passkey (navegador)'**
+  String get logInWithBrowser;
+
+  /// No description provided for @browserLoginDone.
+  ///
+  /// In es, this message translates to:
+  /// **'Listo. Ya puedes volver a la app.'**
+  String get browserLoginDone;
+
   /// No description provided for @emailRequired.
   ///
   /// In es, this message translates to:
@@ -3153,6 +3162,96 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Desbloquear'**
   String get unlock;
+
+  /// No description provided for @twoFASection.
+  ///
+  /// In es, this message translates to:
+  /// **'Verificación de dos factores'**
+  String get twoFASection;
+
+  /// No description provided for @enabled2FA.
+  ///
+  /// In es, this message translates to:
+  /// **'Habilitada'**
+  String get enabled2FA;
+
+  /// No description provided for @disabled2FA.
+  ///
+  /// In es, this message translates to:
+  /// **'Deshabilitada'**
+  String get disabled2FA;
+
+  /// No description provided for @enable2FA.
+  ///
+  /// In es, this message translates to:
+  /// **'Activar verificación de dos factores'**
+  String get enable2FA;
+
+  /// No description provided for @disable2FA.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactivar verificación de dos factores'**
+  String get disable2FA;
+
+  /// No description provided for @scan2FA.
+  ///
+  /// In es, this message translates to:
+  /// **'Escanea el código con tu app de autenticación (o copia la clave) y escribe el código de 6 dígitos.'**
+  String get scan2FA;
+
+  /// No description provided for @twoFACode.
+  ///
+  /// In es, this message translates to:
+  /// **'Código de 6 dígitos'**
+  String get twoFACode;
+
+  /// No description provided for @passkeySection.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave de acceso'**
+  String get passkeySection;
+
+  /// No description provided for @addPasskey.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar nueva credencial (en la web)'**
+  String get addPasskey;
+
+  /// No description provided for @deletePasskey.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar clave de acceso'**
+  String get deletePasskey;
+
+  /// No description provided for @passkeyCreated.
+  ///
+  /// In es, this message translates to:
+  /// **'Creada: {date}'**
+  String passkeyCreated(String date);
+
+  /// No description provided for @passkeyUsed.
+  ///
+  /// In es, this message translates to:
+  /// **'Último uso: {date}'**
+  String passkeyUsed(String date);
+
+  /// No description provided for @passkeyNeverUsed.
+  ///
+  /// In es, this message translates to:
+  /// **'Nunca usada'**
+  String get passkeyNeverUsed;
+
+  /// No description provided for @needsPasswordLogin.
+  ///
+  /// In es, this message translates to:
+  /// **'Para cambiar esto, inicia sesión con contraseña o usa la web.'**
+  String get needsPasswordLogin;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar contraseña'**
+  String get changePassword;
 }
 
 class _AppLocalizationsDelegate

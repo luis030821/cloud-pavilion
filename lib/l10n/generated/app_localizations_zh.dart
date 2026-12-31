@@ -1003,6 +1003,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get manageAccounts => '多账号管理';
 
   @override
+  String get logInWithBrowser => '使用通行密钥登录（浏览器）';
+
+  @override
+  String get browserLoginDone => '已完成，请返回应用。';
+
+  @override
   String get emailRequired => '邮箱不能为空';
 
   @override
@@ -1735,4 +1741,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get unlock => '解锁';
+
+  @override
+  String get twoFASection => '两步验证';
+
+  @override
+  String get enabled2FA => '已启用';
+
+  @override
+  String get disabled2FA => '未启用';
+
+  @override
+  String get enable2FA => '启用两步验证';
+
+  @override
+  String get disable2FA => '关闭两步验证';
+
+  @override
+  String get scan2FA => '用身份验证器扫描二维码（或复制密钥），然后输入 6 位验证码。';
+
+  @override
+  String get twoFACode => '6 位验证码';
+
+  @override
+  String get passkeySection => '通行密钥';
+
+  @override
+  String get addPasskey => '添加新凭证（网页端）';
+
+  @override
+  String get deletePasskey => '删除通行密钥';
+
+  @override
+  String passkeyCreated(String date) {
+    return '创建于 $date';
+  }
+
+  @override
+  String passkeyUsed(String date) {
+    return '最近使用 $date';
+  }
+
+  @override
+  String get passkeyNeverUsed => '从未使用';
+
+  @override
+  String get needsPasswordLogin => '请使用密码登录或在网页端修改。';
+
+  @override
+  String get changePassword => '修改密码';
 }

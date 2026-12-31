@@ -1111,6 +1111,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageAccounts => 'Manage accounts';
 
   @override
+  String get logInWithBrowser => 'Sign in with passkey (browser)';
+
+  @override
+  String get browserLoginDone => 'Done. You can return to the app.';
+
+  @override
   String get emailRequired => 'Enter your email';
 
   @override
@@ -1897,4 +1903,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unlock => 'Unlock';
+
+  @override
+  String get twoFASection => 'Two-factor authentication';
+
+  @override
+  String get enabled2FA => 'Enabled';
+
+  @override
+  String get disabled2FA => 'Disabled';
+
+  @override
+  String get enable2FA => 'Enable two-factor authentication';
+
+  @override
+  String get disable2FA => 'Disable two-factor authentication';
+
+  @override
+  String get scan2FA =>
+      'Scan the code with your authenticator app (or copy the key), then enter the 6-digit code.';
+
+  @override
+  String get twoFACode => '6-digit code';
+
+  @override
+  String get passkeySection => 'Passkeys';
+
+  @override
+  String get addPasskey => 'Add new credential (on the web)';
+
+  @override
+  String get deletePasskey => 'Delete passkey';
+
+  @override
+  String passkeyCreated(String date) {
+    return 'Created: $date';
+  }
+
+  @override
+  String passkeyUsed(String date) {
+    return 'Last used: $date';
+  }
+
+  @override
+  String get passkeyNeverUsed => 'Never used';
+
+  @override
+  String get needsPasswordLogin =>
+      'To change this, log in with your password or use the web.';
+
+  @override
+  String get changePassword => 'Change password';
 }

@@ -75,6 +75,7 @@ dependencies:
   flutter_markdown_plus: ^1.2.0
   photo_manager: ^3.13.0
   workmanager: ^0.10.11
+  qr_flutter: ^4.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

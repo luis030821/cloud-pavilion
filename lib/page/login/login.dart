@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:cloudpavilion/api/AuthApi.dart';
+import 'package:cloudpavilion/api/BrowserLogin.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -168,6 +171,15 @@ class _LoginState extends State<Login> {
                             label: l10n.logIn,
                             onPressed: () => login(context),
                           ),
+                          // la web no puede escuchar en 127.0.0.1
+                          if (!kIsWeb) ...[
+                            const SizedBox(height: 10),
+                            GhostButton(
+                              label: l10n.logInWithBrowser,
+                              icon: Icons.key_rounded,
+                              onPressed: () => loginWithBrowser(context),
+                            ),
+                          ],
                           const SizedBox(height: 14),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -340,6 +352,35 @@ class _LoginState extends State<Login> {
       await _finalizeLogin(context, result, siteUrl, _emailController.text);
     } catch (e) {
       // 登录失败：显式提示（不依赖全局异常处理器）
+      if (mounted && context.mounted) _showError(context, e);
+    }
+  }
+
+  /// Login en el navegador del sistema, donde se puede usar una passkey
+  void loginWithBrowser(BuildContext context) async {
+    try {
+      final (siteUrl, config) = await _prepareSite();
+      // iOS suspende la app al salir a Safari: allí la vista va dentro de la app
+      final ios = defaultTargetPlatform == TargetPlatform.iOS;
+      final result = await BrowserLogin.run(siteUrl,
+          doneMessage: l10n.browserLoginDone,
+          open: (url) => launchUrl(url,
+              mode: ios
+                  ? LaunchMode.inAppBrowserView
+                  : LaunchMode.externalApplication));
+      if (result == null) return;
+      if (ios) await closeInAppWebView();
+      if (result['code'] != 0) {
+        throw DebugReportException(
+            result['msg']?.toString() ?? l10n.wrongCredentials);
+      }
+      if (!mounted || !context.mounted) return;
+      await SpUtils.setString('CurrentBaseUrl', siteUrl);
+      await SpUtils.setString('CurrentTitle', config['title']?.toString() ?? '');
+      if (!context.mounted) return;
+      await _finalizeLogin(
+          context, result, siteUrl, result['data']['user']['email'] as String);
+    } catch (e) {
       if (mounted && context.mounted) _showError(context, e);
     }
   }
