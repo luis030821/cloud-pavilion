@@ -228,6 +228,35 @@ void main() {
     await closeApp(t);
   }, variant: linux);
 
+  testWidgets('桌面：方向键移动选中，Shift 扩选，Enter 打开', (t) async {
+    await openApp(t, 1280);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await t.sendKeyEvent(key);
+      await settle(t, 3);
+    }
+
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(selectedRows(t), ['Fotos']);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(selectedRows(t), ['a.txt']);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(selectedRows(t), ['a.txt', 'b.pdf', 'c.zip']);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(selectedRows(t), ['a.txt', 'b.pdf']);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(selectedRows(t), ['a.txt']);
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.arrowUp); // 已在首行
+    expect(selectedRows(t), ['Fotos']);
+    await press(LogicalKeyboardKey.enter);
+    await settle(t);
+    expect(row('dentro.txt'), findsOneWidget);
+    await closeApp(t);
+  }, variant: linux);
+
   testWidgets('桌面：按住左键拖动框选', (t) async {
     await openApp(t, 1280);
     final g = await t.startGesture(t.getCenter(row('a.txt')),

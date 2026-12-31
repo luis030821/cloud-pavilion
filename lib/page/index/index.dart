@@ -893,6 +893,8 @@ class _IndexState extends State<Index>
     if (index < 0 || index > _folderStack.length) return;
     if (index == _folderStack.length) return;
     exitSelection();
+    // 被点的面包屑段会移除，把焦点还给列表，方向键继续可用
+    pageFocus.requestFocus();
     final target = index == 0 ? null : _folderStack[index - 1];
     _folderStack.removeRange(index, _folderStack.length);
     final menu = target == null ? _rootUri : target.path;
@@ -1766,11 +1768,11 @@ class _BreadcrumbSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // InkWell：可用 Tab 聚焦、Enter 打开
+    return InkWell(
       onTap: onTap,
-      child: MouseRegion(
-        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: Container(
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
         // 仅胶囊带水平内边距；首段不用胶囊，与标题、「全部文件」保持左对齐
         padding: EdgeInsets.symmetric(vertical: 5, horizontal: pill ? 12 : 0),
         decoration: pill
@@ -1787,7 +1789,6 @@ class _BreadcrumbSegment extends StatelessWidget {
             color: active ? AppColors.primary : AppColors.ink2,
           ),
         ),
-      ),
       ),
     );
   }

@@ -1879,6 +1879,12 @@ abstract class AppLocalizations {
   /// **'Ver'**
   String get view;
 
+  /// No description provided for @restore.
+  ///
+  /// In es, this message translates to:
+  /// **'Restaurar'**
+  String get restore;
+
   /// No description provided for @manageAccounts.
   ///
   /// In es, this message translates to:

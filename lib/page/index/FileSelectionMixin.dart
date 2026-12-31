@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max, min;
 
 import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
@@ -80,6 +81,9 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   /// 页面焦点：仅当焦点在文件区时响应快捷键，不影响输入框
   final FocusNode pageFocus = FocusNode();
   FileItemModel? _anchor;
+  /// 方向键当前所在项（Shift 扩选时锚点不动、它移动）
+  FileItemModel? _cursor;
+  final _areaKey = GlobalKey();
   String? _lastTapPath;
   DateTime _lastTapAt = DateTime(0);
   Timer? _selectTimer; // 单击选中延后执行，给双击留时间
@@ -139,6 +143,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
     // Ctrl 加选时，上一个尚未生效的单击先生效
     if (ctrl && pending) _select([_anchor!]);
     _anchor = obj;
+    _cursor = obj;
     if (ctrl) {
       _select(selected.contains(obj)
           ? selected.where((e) => e != obj)
@@ -156,6 +161,104 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// 弹出 [obj] 的操作菜单；若它已在选中项内，则作用于全部选中项
+  /// Enter 与方向键：仅当焦点在列表本身时处理，
+  /// 否则让聚焦中的面包屑 / 按钮自己响应
+  KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
+    if (!node.hasPrimaryFocus || event is KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter && selected.length == 1) {
+      final obj = selected.first;
+      exitSelection();
+      openItem(obj);
+    } else if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight) {
+      _moveSelection(key, extend: keys.isShiftPressed);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// 按屏幕上已构建的项目移动选中：上下取相邻行中水平最近的一项
+  /// （列表、网格、按月分组的画廊通用），左右按顺序移动
+  void _moveSelection(LogicalKeyboardKey key, {required bool extend}) {
+    final items = visibleItems;
+    if (items.isEmpty) return;
+    final built = <String, (Element, Rect)>{};
+    void visit(Element el) {
+      final w = el.widget;
+      if (w is MetaData && w.metaData is FileItemModel) {
+        final box = el.findRenderObject() as RenderBox;
+        built[(w.metaData as FileItemModel).path] =
+            (el, box.localToGlobal(Offset.zero) & box.size);
+        return;
+      }
+      el.visitChildren(visit);
+    }
+
+    _areaKey.currentContext?.visitChildElements(visit);
+
+    int indexOf(FileItemModel? item) =>
+        item == null ? -1 : items.indexWhere((e) => e.path == item.path);
+    var from = -1;
+    if (selected.isNotEmpty) {
+      from = indexOf(selected.contains(_cursor) ? _cursor : selected.last);
+    }
+    final forward = key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowRight;
+    var to = 0;
+    if (from >= 0) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowRight) {
+        to = (from + (forward ? 1 : -1)).clamp(0, items.length - 1);
+      } else {
+        final here = built[items[from].path]?.$2;
+        if (here == null) return;
+        double gap(Rect r) => (r.top - here.top).abs();
+        double side(Rect r) => (r.center.dx - here.center.dx).abs();
+        Rect? best;
+        to = from;
+        for (var i = 0; i < items.length; i++) {
+          final r = built[items[i].path]?.$2;
+          if (r == null || (forward ? r.top <= here.top : r.top >= here.top)) {
+            continue;
+          }
+          if (best == null ||
+              gap(r) < gap(best) ||
+              (gap(r) == gap(best) && side(r) < side(best))) {
+            best = r;
+            to = i;
+          }
+        }
+      }
+    }
+
+    final next = items[to];
+    final anchor = indexOf(_anchor);
+    _cursor = next;
+    if (extend && from >= 0 && anchor >= 0) {
+      _select(items.sublist(min(anchor, to), max(anchor, to) + 1));
+    } else {
+      _anchor = next;
+      _select([next]);
+    }
+    final target = built[next.path]?.$1;
+    if (target != null) {
+      Scrollable.ensureVisible(target,
+          alignmentPolicy: forward
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    }
+  }
+
   void showItemMenu(FileItemModel obj, Offset position) {
     _selectTimer?.cancel();
     if (!selected.contains(obj)) _select([obj]);
@@ -307,12 +410,6 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
         const SingleActivator(LogicalKeyboardKey.f2): () {
           if (selected.isNotEmpty) batchRename(selected.toList());
         },
-        const SingleActivator(LogicalKeyboardKey.enter): () {
-          if (selected.length != 1) return;
-          final obj = selected.first;
-          exitSelection();
-          openItem(obj);
-        },
         const SingleActivator(LogicalKeyboardKey.escape): exitSelection,
         const SingleActivator(LogicalKeyboardKey.backspace): goUp,
         const SingleActivator(LogicalKeyboardKey.f5): afterAction,
@@ -324,6 +421,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       child: Focus(
         focusNode: pageFocus,
         autofocus: active,
+        onKeyEvent: _onListKey,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -340,6 +438,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                       }
                     : null,
                 child: _DragSelect(
+                  key: _areaKey,
                   selected: selected,
                   onSelect: (items) {
                     pageFocus.requestFocus();
@@ -844,6 +943,7 @@ class _DragSelect extends StatefulWidget {
   final Widget child;
 
   const _DragSelect({
+    super.key,
     required this.selected,
     required this.onSelect,
     required this.child,

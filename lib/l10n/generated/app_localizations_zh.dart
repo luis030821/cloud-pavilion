@@ -1014,6 +1014,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get view => '查看';
 
   @override
+  String get restore => '恢复';
+
+  @override
   String get manageAccounts => '多账号管理';
 
   @override

@@ -665,6 +665,7 @@
     }
   },
   "view": "Ver",
+  "restore": "Restaurar",
   "manageAccounts": "Administrar cuentas",
   "logInWithBrowser": "Entrar con passkey (navegador)",
   "browserLoginDone": "Listo. Ya puedes volver a la app.",

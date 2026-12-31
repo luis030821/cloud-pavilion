@@ -297,6 +297,7 @@
   "hidePassword": "Hide password",
   "movedToTrash": "{count, plural, =1{1 item moved to the trash} other{{count} items moved to the trash}}",
   "view": "View",
+  "restore": "Restore",
   "manageAccounts": "Manage accounts",
   "logInWithBrowser": "Sign in with passkey (browser)",
   "browserLoginDone": "Done. You can return to the app.",

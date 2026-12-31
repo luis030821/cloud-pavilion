@@ -16,7 +16,7 @@ class AppColors {
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightInk = Color(0xFF0B1220);
   static const lightInk2 = Color(0xFF5B6478);
-  static const lightInk3 = Color(0xFF9AA3B5);
+  static const lightInk3 = Color(0xFF666E80);
   static const lightLine = Color(0xFFE8EBF1);
   static const lightPrimary = Color(0xFF2F6BFF);
   static const lightPrimarySoft = Color(0xFFEDF3FF);
@@ -31,7 +31,7 @@ class AppColors {
   static const darkSurface = Color(0xFF1A1F29);
   static const darkInk = Color(0xFFEDF1F7);
   static const darkInk2 = Color(0xFFA7AFBF);
-  static const darkInk3 = Color(0xFF6C7484);
+  static const darkInk3 = Color(0xFF8A92A3);
   static const darkLine = Color(0xFF2A303C);
   static const darkPrimary = Color(0xFF6C8CFF);
   static const darkPrimarySoft = Color(0xFF1D2A4A);

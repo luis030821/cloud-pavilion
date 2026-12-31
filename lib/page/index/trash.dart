@@ -196,22 +196,15 @@ class _TrashPageState extends State<TrashPage> {
                       onTap: () => Navigator.pop(context),
                     ),
               actions: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _items.isEmpty ? null : _emptyTrash,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      l10n.emptyAction,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _items.isEmpty
-                            ? AppColors.ink3
-                            : AppColors.danger,
-                      ),
-                    ),
+                TextButton(
+                  onPressed: _items.isEmpty ? null : _emptyTrash,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    disabledForegroundColor: AppColors.ink3,
+                    textStyle: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600),
                   ),
+                  child: Text(l10n.emptyAction),
                 ),
               ],
             ),
@@ -302,11 +295,13 @@ class _TrashPageState extends State<TrashPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
+                                    tooltip: l10n.restore,
                                     icon: Icon(Icons.restore,
                                         size: 20, color: AppColors.primary),
                                     onPressed: () => _restore(obj),
                                   ),
                                   IconButton(
+                                    tooltip: l10n.deleteForever,
                                     icon: const Icon(Icons.delete_forever,
                                         size: 20, color: AppColors.danger),
                                     onPressed: () => _deleteForever(obj),

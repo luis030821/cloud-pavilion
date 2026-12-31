@@ -1135,6 +1135,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get view => 'Ver';
 
   @override
+  String get restore => 'Restaurar';
+
+  @override
   String get manageAccounts => 'Administrar cuentas';
 
   @override
