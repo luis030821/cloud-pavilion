@@ -32,7 +32,6 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  cupertino_icons: ^1.0.2
   # 文件选择（上传）
   file_picker: ^8.0.0
   # 本地目录（下载保存）
@@ -68,7 +67,7 @@ dependencies:
   # 更新包 sha256 校验
   crypto: ^3.0.3
   # 网络类型监听（WiFi / 移动数据，用于省流策略）
-  connectivity_plus: ^6.0.0
+  connectivity_plus: ^7.3.1
   # Linux 系统托盘图标
   dbus: ^0.7.14
   desktop_drop: ^0.8.4

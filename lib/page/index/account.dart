@@ -58,7 +58,7 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
     },
     "userName": ""
   };
-  final Uri _url = Uri.parse('https://github.com/Miriy-been/cloud-pavilion');
+  final Uri _url = Uri.parse('https://github.com/luis030821/cloud-pavilion');
   late String _freshTime = "";
   late int _used = 0;
   late int _total = 1;
