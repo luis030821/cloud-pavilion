@@ -27,6 +27,12 @@ class SyncFolder {
   String? error;
   DateTime? lastSync;
 
+  /// 因批量删除而暂停时，待确认删除的文件（「操作 路径」）；仅存于内存
+  Set<String>? pendingDeletes;
+
+  /// 用户确认过的删除清单，只供下一轮使用
+  Set<String>? approvedDeletes;
+
   SyncFolder(this.localPath, this.remoteUri);
 
   Map<String, dynamic> toJson() => {'local': localPath, 'remote': remoteUri};
@@ -169,6 +175,13 @@ class SyncManager extends ChangeNotifier {
     }
   }
 
+  /// 允许 [plan]（即当时的 [SyncFolder.pendingDeletes]）中的删除执行一次；
+  /// 届时若出现清单之外的删除，仍会再次暂停
+  Future<void> confirmDeletes(SyncFolder folder, Set<String> plan) {
+    folder.approvedDeletes = plan;
+    return syncNow();
+  }
+
   Future<void> _ensureActive(SyncFolder f, String account) async {
     if (!folders.contains(f) || await currentAccount() != account) {
       throw _SyncAborted();
@@ -185,7 +198,7 @@ class SyncManager extends ChangeNotifier {
       await _ensureActive(f, account);
       f.error = await _SyncPass(this, f, account).run();
       f.lastSync = DateTime.now();
-      if (f.error == null) await _purgeTrash(f);
+      if (f.error == null && f.pendingDeletes == null) await _purgeTrash(f);
     } on _SyncAborted {
       // 账号已切换或文件夹已移除：静默结束
     } catch (e) {
@@ -332,6 +345,7 @@ class _SyncPass {
   /// 返回首个单项错误的提示（无错误为 null）；扫描失败 / 断网直接抛出
   Future<String?> run() async {
     _base = await manager._loadBase(folder, account);
+    final baseFiles = _base.values.where((e) => e.local != syncDir).length;
     await _scanLocal();
     await _scanRemote('');
     // 扫描期间账号若已切换，_remote 可能来自另一账号，不可据此操作
@@ -346,6 +360,7 @@ class _SyncPass {
     }
     final actions = planSync(
         base: _base, local: _local, remote: remoteSigs, skip: _skip);
+    if (_pauseForDeletes(actions, baseFiles)) return null;
     final remoteDeletes = {
       for (final a in actions)
         if (a.op == SyncOp.deleteRemote) a.path
@@ -383,6 +398,24 @@ class _SyncPass {
       }
     }
     return firstError;
+  }
+
+  /// 批量删除（超过 20 个文件且超过快照中文件的一半）须经用户确认：
+  /// 磁盘挂错、目录被清空、服务端异常都会表现为「对端删除了一切」
+  bool _pauseForDeletes(List<SyncAction> actions, int baseFiles) {
+    final files = {
+      for (final a in actions)
+        if ((a.op == SyncOp.deleteLocal || a.op == SyncOp.deleteRemote) &&
+            _base[a.path]!.local != syncDir)
+          '${a.op.name} ${a.path}'
+    };
+    final approved = folder.approvedDeletes;
+    folder.approvedDeletes = null;
+    final pause = files.length > 20 &&
+        files.length * 2 > baseFiles &&
+        !(approved?.containsAll(files) ?? false);
+    folder.pendingDeletes = pause ? files : null;
+    return pause;
   }
 
   Future<void> _scanLocal() async {

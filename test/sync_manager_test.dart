@@ -124,6 +124,119 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
+  group('批量删除保护', () {
+    final names = [for (var i = 0; i < 40; i++) 'f$i'];
+
+    Future<int> localCount() async {
+      var n = 0;
+      for (final p in names) {
+        if (await local(p).exists()) n++;
+      }
+      return n;
+    }
+
+    test('超过阈值时整轮不执行；确认后执行一次', () async {
+      await synced(names);
+      for (final p in names.take(25)) {
+        remote.remove(p);
+      }
+      // 暂停时同一轮里的其它操作也不执行
+      remote['new'] = false;
+
+      await manager.syncNow();
+      expect(folder.pendingDeletes, hasLength(25));
+      expect(folder.error, isNull);
+      expect(await localCount(), 40);
+      expect(await local('new').exists(), isFalse);
+      // 周期性复查同样不删
+      await manager.syncNow();
+      expect(await localCount(), 40);
+
+      await manager.confirmDeletes(folder, folder.pendingDeletes!);
+      expect(folder.pendingDeletes, isNull);
+      expect(await localCount(), 15);
+      expect(await local('new').exists(), isTrue);
+    });
+
+    test('确认不授权之后更大的批量删除', () async {
+      await synced(names);
+      for (final p in names.take(25)) {
+        remote.remove(p);
+      }
+      await manager.syncNow();
+      final plan = folder.pendingDeletes!;
+      for (final p in names.skip(25).take(10)) {
+        remote.remove(p);
+      }
+
+      await manager.confirmDeletes(folder, plan);
+      expect(folder.pendingDeletes, hasLength(35));
+      expect(await localCount(), 40);
+    });
+
+    test('确认只管用一次', () async {
+      await synced(names);
+      for (final p in names.take(25)) {
+        remote.remove(p);
+      }
+      await manager.syncNow();
+      final plan = folder.pendingDeletes!;
+      await manager.confirmDeletes(folder, plan);
+
+      // 同样的文件重新同步后又全部从云端消失
+      await synced(names);
+      for (final p in names.take(25)) {
+        remote.remove(p);
+      }
+      await manager.syncNow();
+      expect(folder.pendingDeletes, plan);
+      expect(await localCount(), 40);
+    });
+
+    test('文件回来后自动解除暂停', () async {
+      await synced(names);
+      final saved = Map.of(remote);
+      remote.clear();
+      await manager.syncNow();
+      expect(folder.pendingDeletes, hasLength(40));
+
+      remote.addAll(saved);
+      await manager.syncNow();
+      expect(folder.pendingDeletes, isNull);
+      expect(await localCount(), 40);
+    });
+
+    test('本地清空时云端一个也不删', () async {
+      await synced(names);
+      for (final p in names) {
+        await local(p).delete();
+      }
+      await manager.syncNow();
+      expect(folder.pendingDeletes, hasLength(40));
+      expect(remote, hasLength(40));
+    });
+
+    for (final (total, deleted, dirs, paused) in [
+      (20, 20, 0, false), // 不超过 20 个
+      (42, 21, 0, false), // 不超过一半
+      (41, 21, 0, true),
+      (20, 20, 5, false), // 文件夹不计入 20
+      (41, 21, 30, true), // 也不计入总数
+    ]) {
+      test('共 $total 个文件、$dirs 个文件夹，删 $deleted 个文件', () async {
+        final files = [for (var i = 0; i < total; i++) 'f$i'];
+        final folders = [for (var i = 0; i < dirs; i++) 'd$i'];
+        await synced(files, dirs: folders);
+        for (final p in [...files.take(deleted), ...folders]) {
+          remote.remove(p);
+        }
+        await manager.syncNow();
+        expect(folder.pendingDeletes != null, paused);
+        expect(await local('f0').exists(), paused);
+      });
+    }
+  });
+
   group('回收目录清理', () {
     String stamp(int daysAgo) => DateTime.now()
         .subtract(Duration(days: daysAgo))

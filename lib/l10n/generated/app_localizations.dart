@@ -2548,6 +2548,24 @@ abstract class AppLocalizations {
   /// **'conflicto'**
   String get syncConflictTag;
 
+  /// No description provided for @syncPaused.
+  ///
+  /// In es, this message translates to:
+  /// **'En pausa: esta sincronización eliminaría {count} archivos'**
+  String syncPaused(int count);
+
+  /// No description provided for @syncDeleteFiles.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar archivos'**
+  String get syncDeleteFiles;
+
+  /// No description provided for @syncDeleteConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Se eliminarán {count} archivos de «{path}», en este equipo o en Cloudreve. Comprueba que sea lo que quieres.'**
+  String syncDeleteConfirm(int count, Object path);
+
   /// No description provided for @open.
   ///
   /// In es, this message translates to:

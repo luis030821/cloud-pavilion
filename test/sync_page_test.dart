@@ -31,6 +31,29 @@ void main() {
     await t.pump(const Duration(minutes: 1));
   });
 
+  testWidgets('批量删除暂停时显示数量，确认后才授权', (t) async {
+    final f = SyncFolder('/home/x/Docs', 'cloudreve://my/Computer/pc/Docs')
+      ..pendingDeletes = {for (var i = 0; i < 25; i++) 'deleteLocal f$i'};
+    SyncManager.instance.folders.add(f);
+    addTearDown(SyncManager.instance.folders.clear);
+    await t.pumpWidget(const MaterialApp(home: SyncFoldersPage()));
+    expect(find.text(l10n.syncPaused(25)), findsOneWidget);
+    expect(find.text(l10n.syncStop), findsOneWidget);
+
+    await t.tap(find.text(l10n.syncDeleteFiles));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.cancel));
+    await t.pumpAndSettle();
+    expect(f.approvedDeletes, isNull);
+
+    await t.tap(find.text(l10n.syncDeleteFiles));
+    await t.pumpAndSettle();
+    final plan = f.pendingDeletes;
+    await t.tap(find.text(l10n.syncDeleteFiles).last);
+    await t.pumpAndSettle();
+    expect(f.approvedDeletes, same(plan));
+  });
+
   testWidgets('同步文件夹页显示状态与错误，确认后才移除', (t) async {
     final f = SyncFolder('/home/x/Docs', 'cloudreve://my/Computer/pc/Docs');
     SyncManager.instance.folders.add(f);

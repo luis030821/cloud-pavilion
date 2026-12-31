@@ -1565,6 +1565,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncConflictTag => 'conflicto';
 
   @override
+  String syncPaused(int count) {
+    return 'En pausa: esta sincronización eliminaría $count archivos';
+  }
+
+  @override
+  String get syncDeleteFiles => 'Eliminar archivos';
+
+  @override
+  String syncDeleteConfirm(int count, Object path) {
+    return 'Se eliminarán $count archivos de «$path», en este equipo o en Cloudreve. Comprueba que sea lo que quieres.';
+  }
+
+  @override
   String get open => 'Abrir';
 
   @override

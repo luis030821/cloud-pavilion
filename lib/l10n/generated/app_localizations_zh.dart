@@ -1410,6 +1410,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncConflictTag => '冲突';
 
   @override
+  String syncPaused(int count) {
+    return '已暂停：本次同步将删除 $count 个文件';
+  }
+
+  @override
+  String get syncDeleteFiles => '删除文件';
+
+  @override
+  String syncDeleteConfirm(int count, Object path) {
+    return '“$path”中的 $count 个文件将从本机或 Cloudreve 删除，请确认这是你想要的。';
+  }
+
+  @override
   String get open => '打开';
 
   @override
