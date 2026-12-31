@@ -103,6 +103,37 @@ class AppLocalizationsEs extends AppLocalizations {
   String get storagePolicy => 'Política de almacenamiento';
 
   @override
+  String get versionHistory => 'Historial de versiones';
+
+  @override
+  String get versionCurrent => 'Versión actual';
+
+  @override
+  String get versionActions => 'Acciones de la versión';
+
+  @override
+  String get restoreVersion => 'Restaurar como actual';
+
+  @override
+  String restoreVersionConfirm(Object time) {
+    return 'La versión del $time pasará a ser el contenido actual de este archivo.';
+  }
+
+  @override
+  String get versionRestored => 'Versión restaurada';
+
+  @override
+  String get deleteVersion => 'Eliminar versión';
+
+  @override
+  String deleteVersionConfirm(Object time) {
+    return 'La versión del $time se eliminará permanentemente. No se puede deshacer.';
+  }
+
+  @override
+  String get versionDeleted => 'Versión eliminada';
+
+  @override
   String requestFailedCode(Object code) {
     return 'La solicitud falló (código: $code)';
   }

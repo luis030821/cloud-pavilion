@@ -207,6 +207,10 @@ class FileApi {
   static void _saveUrlCache(String key, String url, int expiresAtMs) {
     _urlCache[key] = url;
     _urlCacheExpiryAt[key] = expiresAtMs;
+    _scheduleUrlCacheWrite();
+  }
+
+  static void _scheduleUrlCacheWrite() {
     _urlCacheWriteTimer ??= Timer(const Duration(seconds: 1), () async {
       _urlCacheWriteTimer = null;
       try {
@@ -457,6 +461,50 @@ class FileApi {
     final marginMs = (ttlMs * 0.1).clamp(10000, 60000).toInt();
     _saveUrlCache(key, url, now.millisecondsSinceEpoch + ttlMs - marginMs);
     return url;
+  }
+
+  /// 指定版本（entity）的下载直链；不缓存，避免与当前版本的直链混用
+  static Future<String> getEntityDownloadUrl(String uri, String entity) async {
+    final result = await DioUtil().request('/api/v4/file/url',
+        method: DioMethod.post,
+        data: {
+          'uris': [uri],
+          'download': true,
+          'entity': entity,
+        });
+    return result['data']['urls'].first['url'] as String;
+  }
+
+  /// 将历史版本设为当前版本
+  static Future<void> setCurrentVersion(String uri, String version) =>
+      _changeVersion('/api/v4/file/version/current', DioMethod.post, uri, version);
+
+  /// 永久删除一个历史版本（服务端拒绝删除当前版本）
+  static Future<void> deleteVersion(String uri, String version) =>
+      _changeVersion('/api/v4/file/version', DioMethod.delete, uri, version);
+
+  static Future<void> _changeVersion(
+      String path, DioMethod method, String uri, String version) async {
+    try {
+      await DioUtil().request(path,
+          method: method, data: {'uri': uri, 'version': version});
+    } finally {
+      // 超时等情况下服务端可能已生效，失败时同样失效
+      await _invalidateFile(uri);
+    }
+  }
+
+  /// 文件内容变化后丢弃其列表 / 详情 / 直链缓存
+  static Future<void> _invalidateFile(String uri) async {
+    invalidateListCache();
+    _infoCache.removeWhere((key, _) => key.startsWith('$uri|extended:'));
+    await _loadUrlCache();
+    final site = await _sitePrefix();
+    for (final key in ['$site|$uri|true', '$site|$uri|false']) {
+      _urlCache.remove(key);
+      _urlCacheExpiryAt.remove(key);
+    }
+    _scheduleUrlCacheWrite();
   }
 
   /// 创建上传会话

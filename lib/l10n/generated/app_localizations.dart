@@ -280,6 +280,60 @@ abstract class AppLocalizations {
   /// **'Política de almacenamiento'**
   String get storagePolicy;
 
+  /// No description provided for @versionHistory.
+  ///
+  /// In es, this message translates to:
+  /// **'Historial de versiones'**
+  String get versionHistory;
+
+  /// No description provided for @versionCurrent.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión actual'**
+  String get versionCurrent;
+
+  /// No description provided for @versionActions.
+  ///
+  /// In es, this message translates to:
+  /// **'Acciones de la versión'**
+  String get versionActions;
+
+  /// No description provided for @restoreVersion.
+  ///
+  /// In es, this message translates to:
+  /// **'Restaurar como actual'**
+  String get restoreVersion;
+
+  /// No description provided for @restoreVersionConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'La versión del {time} pasará a ser el contenido actual de este archivo.'**
+  String restoreVersionConfirm(Object time);
+
+  /// No description provided for @versionRestored.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión restaurada'**
+  String get versionRestored;
+
+  /// No description provided for @deleteVersion.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar versión'**
+  String get deleteVersion;
+
+  /// No description provided for @deleteVersionConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'La versión del {time} se eliminará permanentemente. No se puede deshacer.'**
+  String deleteVersionConfirm(Object time);
+
+  /// No description provided for @versionDeleted.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión eliminada'**
+  String get versionDeleted;
+
   /// No description provided for @requestFailedCode.
   ///
   /// In es, this message translates to:

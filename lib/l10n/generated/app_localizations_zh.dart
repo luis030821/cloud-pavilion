@@ -103,6 +103,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storagePolicy => '存储策略';
 
   @override
+  String get versionHistory => '历史版本';
+
+  @override
+  String get versionCurrent => '当前版本';
+
+  @override
+  String get versionActions => '版本操作';
+
+  @override
+  String get restoreVersion => '设为当前版本';
+
+  @override
+  String restoreVersionConfirm(Object time) {
+    return '$time 的版本将成为该文件的当前内容。';
+  }
+
+  @override
+  String get versionRestored => '已设为当前版本';
+
+  @override
+  String get deleteVersion => '删除版本';
+
+  @override
+  String deleteVersionConfirm(Object time) {
+    return '$time 的版本将被永久删除，且无法恢复。';
+  }
+
+  @override
+  String get versionDeleted => '版本已删除';
+
+  @override
   String requestFailedCode(Object code) {
     return '请求失败 (code: $code)';
   }

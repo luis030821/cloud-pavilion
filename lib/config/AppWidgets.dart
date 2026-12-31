@@ -9,6 +9,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import '../api/FileApi.dart';
 import '../enums/FileType.dart';
 import '../model/FileItemModel.dart';
+import '../page/tools/file_detail_extras.dart';
 import '../util/AppCache.dart';
 import '../util/ErrorText.dart';
 import 'AppTheme.dart';
@@ -1725,8 +1726,14 @@ class _FileDetailsState extends State<FileDetails> {
                         style: TextStyle(fontSize: 13, color: AppColors.ink3)),
                   ),
                 )
-              else
+              else ...[
                 _buildDetails(_info!),
+                FileDetailExtras(
+                    uri: widget.uri,
+                    name: widget.name,
+                    info: _info!,
+                    onChanged: _load),
+              ],
             ],
           ),
         ),
@@ -1742,8 +1749,8 @@ class _FileDetailsState extends State<FileDetails> {
     final rows = <(String, String)>[
       (l10n.type, isDir ? l10n.folder : (ext.isNotEmpty ? l10n.fileOfType(ext) : l10n.file)),
       (l10n.size, formatBytes((info['size'] ?? 0) as int)),
-      (l10n.createdTime, _formatTime(info['created_at'])),
-      (l10n.modifiedTime, _formatTime(info['updated_at'])),
+      (l10n.createdTime, formatTime(info['created_at'])),
+      (l10n.modifiedTime, formatTime(info['updated_at'])),
       (l10n.path, info['path']?.toString() ?? widget.uri),
       (l10n.shareStatus, info['shared'] == true ? l10n.shared : l10n.notShared),
     ];
@@ -1793,15 +1800,15 @@ class _FileDetailsState extends State<FileDetails> {
       ],
     );
   }
+}
 
-  /// ISO8601 → 本地可读时间
-  String _formatTime(Object? time) {
-    if (time == null) return '-';
-    final dt = DateTime.tryParse(time.toString());
-    if (dt == null) return time.toString();
-    final l = dt.toLocal();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${l.year}-${two(l.month)}-${two(l.day)} '
-        '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
-  }
+/// ISO8601 → 本地可读时间
+String formatTime(Object? time) {
+  if (time == null) return '-';
+  final dt = DateTime.tryParse(time.toString());
+  if (dt == null) return time.toString();
+  final l = dt.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${l.year}-${two(l.month)}-${two(l.day)} '
+      '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }

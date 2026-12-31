@@ -44,6 +44,15 @@
   "notShared": "No compartido",
   "uploadedBy": "Subido por",
   "storagePolicy": "Política de almacenamiento",
+  "versionHistory": "Historial de versiones",
+  "versionCurrent": "Versión actual",
+  "versionActions": "Acciones de la versión",
+  "restoreVersion": "Restaurar como actual",
+  "restoreVersionConfirm": "La versión del {time} pasará a ser el contenido actual de este archivo.",
+  "versionRestored": "Versión restaurada",
+  "deleteVersion": "Eliminar versión",
+  "deleteVersionConfirm": "La versión del {time} se eliminará permanentemente. No se puede deshacer.",
+  "versionDeleted": "Versión eliminada",
   "requestFailedCode": "La solicitud falló (código: {code})",
   "@requestFailedCode": {
     "placeholders": {
