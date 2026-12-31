@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -122,16 +124,28 @@ class _TrashPageState extends State<TrashPage> {
   /// 一键清空
   Future<void> _emptyTrash() async {
     if (_items.isEmpty) return;
+    // 先取完所有页：确认框中的数量与实际删除的一致，不会漏掉未加载的文件
+    while (_hasMore) {
+      final before = _items.length;
+      await _loadMore();
+      if (!mounted) return;
+      if (_items.length == before) break;
+    }
     final confirmed = await _confirm(l10n.emptyTrash,
         l10n.emptyTrashConfirm(_items.length));
     if (confirmed != true) return;
+    final paths = _items.map((e) => e.path).toList();
+    var ok = true;
+    // 服务端限制单次操作的文件数，分批删除
+    for (var i = 0; ok && i < paths.length; i += 500) {
+      if (!mounted) return;
+      ok = await deleteWithUnlock(
+          context, paths.sublist(i, min(i + 500, paths.length)),
+          skipSoftDelete: true);
+    }
     if (!mounted) return;
-    final ok = await deleteWithUnlock(
-        context, _items.map((e) => e.path).toList(),
-        skipSoftDelete: true);
-    if (!ok || !mounted) return;
     _load(showLoading: false, useCache: false);
-    if (!mounted) return;
+    if (!ok) return;
     ScaffoldMessenger.of(context).showSnackBar(appSnack(l10n.trashEmptied));
   }
 
@@ -168,9 +182,10 @@ class _TrashPageState extends State<TrashPage> {
                     ),
               actions: [
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: _items.isEmpty ? null : _emptyTrash,
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(16),
                     child: Text(
                       l10n.emptyAction,
                       style: TextStyle(
