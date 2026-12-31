@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,7 +18,6 @@ import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
 import 'package:cloudpavilion/page/index/SideBar.dart';
 import 'package:cloudpavilion/page/index/offline.dart';
-import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:cloudpavilion/page/index/download.dart';
 import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
@@ -576,16 +576,14 @@ class _IndexState extends State<Index>
                   icon: Icons.import_export,
                   tooltip: l10n.tabTransfers,
                   onTap: _openTransfers,
+                  child: TransferBadge(
+                      child: Icon(Icons.import_export,
+                          size: 22, color: AppColors.ink)),
                 ),
               // 视图切换：三态循环（列表→网格→画廊）
               IconTile(
                 icon: _viewIcon, tooltip: l10n.changeView,
                 onTap: _cycleView,
-              ),
-              // 回收站入口（原三点菜单功能已分散到排序胶囊 / 悬浮按钮）
-              IconTile(
-                icon: Icons.delete_outline, tooltip: l10n.trash,
-                onTap: () => openPage(context, const TrashPage()),
               ),
             ],
           ),
@@ -646,7 +644,9 @@ class _IndexState extends State<Index>
             button(Icons.search, l10n.searchFiles, search),
           // 窄窗口没有侧边栏，传输入口放在搜索旁
           if (!widget.computer && isCompact(context))
-            button(Icons.import_export, l10n.tabTransfers, _openTransfers),
+            TransferBadge(
+                child: button(
+                    Icons.import_export, l10n.tabTransfers, _openTransfers)),
           ListenableBuilder(
             listenable: AudioPlayerService.instance,
             builder: (context, _) => AudioPlayerService.instance.isActive
@@ -1487,7 +1487,7 @@ class _IndexState extends State<Index>
           .startArchiveDownload('${obj.name}.zip', obj.path)) {
         if (!mounted) return;
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack(l10n.downloadStartedZip(obj.name)));
+            .showSnackBar(transferSnack(context, l10n.downloadStartedZip(obj.name)));
         return;
       }
     } catch (e) {
@@ -1518,7 +1518,7 @@ class _IndexState extends State<Index>
       DownloadManager.instance.startDownload('${obj.name}.zip', url, sourceUri: zipUri);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.downloadStartedZip(obj.name)));
+          .showSnackBar(transferSnack(context, l10n.downloadStartedZip(obj.name)));
       _refresh();
     } catch (e) {
       if (!mounted) return;
@@ -1672,7 +1672,7 @@ class _IndexState extends State<Index>
     final added = planned.length;
     if (added == 0 || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(l10n.uploadsAdded(added)));
+        .showSnackBar(transferSnack(context, l10n.uploadsAdded(added), upload: true));
   }
 
   /// 新建文件（创建空文本文件）

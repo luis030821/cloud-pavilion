@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kDoubleTapTimeout, kPrimaryButton, kTouchSlop;
@@ -597,10 +598,14 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
       }
     }
     exitSelection();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(appSnack(failed > 0
-        ? l10n.downloadsAddedPartial(files.length - failed, failed, firstError ?? l10n.unknownError)
-        : l10n.downloadsAdded(files.length)));
+    // 只选了文件夹时，打包下载已各自提示过
+    if (!mounted || files.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(transferSnack(
+        context,
+        failed > 0
+            ? l10n.downloadsAddedPartial(files.length - failed, failed,
+                firstError ?? l10n.unknownError)
+            : l10n.downloadsAdded(files.length)));
   }
 
   /// 批量删除（进回收站）
@@ -627,8 +632,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
             .showSnackBar(appSnack(l10n.deleteFailed(errorText(err, l10n.unknownError))));
         return;
       }
-      exitSelection();
-      afterAction();
+      _finishDelete(uris.length);
       return;
     } catch (e) {
       // 网络错误 / 服务端业务失败：明确提示，避免「静默成功」（提示已删除但实际未删）
@@ -637,8 +641,14 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
           .showSnackBar(appSnack(l10n.deleteFailed(errorText(e, l10n.unknownError))));
       return;
     }
+    _finishDelete(uris.length);
+  }
+
+  void _finishDelete(int count) {
+    if (!mounted) return;
     exitSelection();
     afterAction();
+    ScaffoldMessenger.of(context).showSnackBar(trashedSnack(context, count));
   }
 
   /// 批量分享（配置项与单个分享一致）

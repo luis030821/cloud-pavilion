@@ -1006,6 +1006,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hidePassword => '隐藏密码';
 
   @override
+  String movedToTrash(int count) {
+    return '已将 $count 项移到回收站';
+  }
+
+  @override
+  String get view => '查看';
+
+  @override
   String get manageAccounts => '多账号管理';
 
   @override

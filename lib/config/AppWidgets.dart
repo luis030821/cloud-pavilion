@@ -21,8 +21,11 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 const double pagePad = 18;
 
 /// 全局统一 SnackBar：浅蓝底（主题）+ 短时长，约 2.5s 自动消失
-SnackBar appSnack(String message) => SnackBar(
+SnackBar appSnack(String message, {SnackBarAction? action}) => SnackBar(
       content: Text(message),
+      action: action,
+      // 带按钮的 SnackBar 默认常驻；这里仍按时长自动消失
+      persist: false,
       duration: const Duration(milliseconds: 2500),
       // 宽屏上不拉满整行
       width: _windowWidth >= 600 ? 420 : null,

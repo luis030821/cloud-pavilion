@@ -1114,6 +1114,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hidePassword => 'Hide password';
 
   @override
+  String movedToTrash(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items moved to the trash',
+      one: '1 item moved to the trash',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get view => 'View';
+
+  @override
   String get manageAccounts => 'Manage accounts';
 
   @override

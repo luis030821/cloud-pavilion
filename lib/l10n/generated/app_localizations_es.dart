@@ -1121,6 +1121,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hidePassword => 'Ocultar contraseña';
 
   @override
+  String movedToTrash(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementos movidos a la papelera',
+      one: '1 elemento movido a la papelera',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get view => 'Ver';
+
+  @override
   String get manageAccounts => 'Administrar cuentas';
 
   @override

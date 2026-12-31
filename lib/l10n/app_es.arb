@@ -656,6 +656,15 @@
   "passwordHint": "Tu contraseña",
   "showPassword": "Mostrar contraseña",
   "hidePassword": "Ocultar contraseña",
+  "movedToTrash": "{count, plural, =1{1 elemento movido a la papelera} other{{count} elementos movidos a la papelera}}",
+  "@movedToTrash": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "view": "Ver",
   "manageAccounts": "Administrar cuentas",
   "logInWithBrowser": "Entrar con passkey (navegador)",
   "browserLoginDone": "Listo. Ya puedes volver a la app.",

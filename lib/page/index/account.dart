@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -358,6 +359,13 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
               iconBg: AppColors.primarySoft,
               label: l10n.myShares,
               onTap: () => openPage(context, const SharesPage()),
+            ),
+            SettingRow(
+              icon: Icons.delete_outline,
+              iconColor: AppColors.primary,
+              iconBg: AppColors.primarySoft,
+              label: l10n.trash,
+              onTap: () => openPage(context, const TrashPage()),
             ),
             if (!kIsWeb)
               SettingRow(

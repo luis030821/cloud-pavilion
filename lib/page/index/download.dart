@@ -12,7 +12,10 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 传输页（本地下载 + 后台上传任务）
 class Download extends StatefulWidget {
-  Download({super.key});
+  /// 0 = 下载，1 = 上传
+  final int initialTab;
+
+  Download({super.key, this.initialTab = 0});
 
   @override
   State<Download> createState() => _DownloadState();
@@ -25,7 +28,8 @@ class _DownloadState extends State<Download>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+        length: 2, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override

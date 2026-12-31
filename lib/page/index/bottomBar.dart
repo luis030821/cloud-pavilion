@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
-import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/upload_plan.dart';
 import 'package:cloudpavilion/util/SharedFiles.dart';
@@ -113,7 +113,8 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
       }
       if (planned.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(appSnack(l10n.uploadsAdded(planned.length)));
+            .showSnackBar(transferSnack(context, l10n.uploadsAdded(planned.length),
+                upload: true));
       }
     } catch (e) {
       // 文件仍留在 shared/，下次回到应用时重试

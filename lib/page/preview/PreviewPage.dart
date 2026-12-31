@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -283,7 +284,7 @@ class _PreviewPageState extends State<PreviewPage> {
           sourceUri: _current.contentPath, entity: _current.primaryEntity);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(appSnack(l10n.downloadStarted(_current.name)));
+          .showSnackBar(transferSnack(context, l10n.downloadStarted(_current.name)));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -330,6 +331,7 @@ class _PreviewPageState extends State<PreviewPage> {
       if (!ok || !mounted) return;
       // 返回列表并通知刷新
       _changed = true;
+      ScaffoldMessenger.of(context).showSnackBar(trashedSnack(context, 1));
       Navigator.pop(context, _changed);
     } catch (e) {
       if (!mounted) return;

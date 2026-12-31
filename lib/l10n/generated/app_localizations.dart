@@ -1867,6 +1867,18 @@ abstract class AppLocalizations {
   /// **'Ocultar contraseña'**
   String get hidePassword;
 
+  /// No description provided for @movedToTrash.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 elemento movido a la papelera} other{{count} elementos movidos a la papelera}}'**
+  String movedToTrash(int count);
+
+  /// No description provided for @view.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver'**
+  String get view;
+
   /// No description provided for @manageAccounts.
   ///
   /// In es, this message translates to:

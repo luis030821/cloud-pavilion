@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:flutter/material.dart';
 import 'package:cloudpavilion/api/UserApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
@@ -263,6 +264,8 @@ class _SideBarState extends State<SideBar> {
   Widget _item(IconData icon, String label, bool expanded,
       {bool active = false, required VoidCallback onTap}) {
     final color = active ? AppColors.primary : AppColors.ink2;
+    Widget badged(Widget child) =>
+        icon == Icons.import_export ? TransferBadge(child: child) : child;
     final tile = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
@@ -277,7 +280,7 @@ class _SideBarState extends State<SideBar> {
                 ? Row(
                     children: [
                       const SizedBox(width: 12),
-                      Icon(icon, size: 20, color: color),
+                      badged(Icon(icon, size: 20, color: color)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(label,
@@ -292,7 +295,9 @@ class _SideBarState extends State<SideBar> {
                       ),
                     ],
                   )
-                : Icon(icon, size: 22, color: color, semanticLabel: label),
+                : Center(
+                    child: badged(Icon(icon,
+                        size: 22, color: color, semanticLabel: label))),
           ),
         ),
       ),

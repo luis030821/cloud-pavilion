@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/page/tools/notices.dart';
 import 'package:cloudpavilion/util/ErrorText.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
@@ -73,7 +74,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     _exitManage();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(appSnack(l10n.downloadsAdded(count)));
+        .showSnackBar(transferSnack(context, l10n.downloadsAdded(count)));
   }
 
   /// 批量分享
