@@ -54,6 +54,35 @@ void main() {
     expect(f.approvedDeletes, same(plan));
   });
 
+  testWidgets('编辑排除项：逗号分隔、拒绝路径、写入持久化', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = SyncFolder('/home/x/Docs', 'cloudreve://my/Computer/pc/Docs',
+        exclude: ['.git']);
+    SyncManager.instance.folders.add(f);
+    addTearDown(SyncManager.instance.folders.clear);
+    await t.pumpWidget(MaterialApp(
+        theme: ThemeData(
+            snackBarTheme: const SnackBarThemeData(
+                behavior: SnackBarBehavior.floating)),
+        home: const SyncFoldersPage()));
+
+    Future<void> enter(String text) async {
+      await t.tap(find.byTooltip(l10n.syncExclude));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), text);
+      await t.tap(find.text(l10n.ok));
+      await t.pumpAndSettle();
+    }
+
+    await enter('a/b');
+    expect(f.exclude, ['.git']);
+    expect(find.text(l10n.syncExcludeInvalid), findsOneWidget);
+    await enter('.git, node_modules ,, ');
+    expect(f.exclude, ['.git', 'node_modules']);
+    final saved = await SharedPreferences.getInstance();
+    expect(saved.getString('syncFolders_'), contains('node_modules'));
+  });
+
   testWidgets('同步文件夹页显示状态与错误，确认后才移除', (t) async {
     final f = SyncFolder('/home/x/Docs', 'cloudreve://my/Computer/pc/Docs');
     SyncManager.instance.folders.add(f);

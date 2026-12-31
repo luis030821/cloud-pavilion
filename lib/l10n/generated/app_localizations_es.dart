@@ -1565,6 +1565,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncConflictTag => 'conflicto';
 
   @override
+  String get syncExclude => 'Exclusiones';
+
+  @override
+  String get syncExcludeHint => 'Nombres separados por comas';
+
+  @override
+  String get syncExcludeInvalid => 'Escribe solo nombres, sin / ni \\';
+
+  @override
   String syncPaused(int count) {
     return 'En pausa: esta sincronización eliminaría $count archivos';
   }

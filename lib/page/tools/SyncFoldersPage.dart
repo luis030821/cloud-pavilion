@@ -56,6 +56,27 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
     if (ok) await _manager.confirmDeletes(folder, plan);
   }
 
+  Future<void> _editExclude(SyncFolder folder) async {
+    final text = await showAppInput(
+      context: context,
+      title: l10n.syncExclude,
+      label: l10n.syncExcludeHint,
+      hint: 'node_modules, .git',
+      initial: folder.exclude.join(', '),
+    );
+    if (text == null || !mounted) return;
+    final names = {
+      for (final n in text.split(RegExp('[,，]')))
+        if (n.trim().isNotEmpty) n.trim()
+    };
+    if (names.any((n) => n.contains(RegExp(r'[/\\]')))) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(appSnack(l10n.syncExcludeInvalid));
+      return;
+    }
+    await _manager.setExclude(folder, names.toList());
+  }
+
   String _status(SyncFolder f) {
     if (f.syncing) {
       return f.total == 0
@@ -162,10 +183,22 @@ class _SyncFoldersPageState extends State<SyncFoldersPage> {
                       ? AppColors.danger
                       : AppColors.ink3),
             ),
-      trailing: IconButton(
-        tooltip: l10n.syncStop,
-        icon: Icon(Icons.close, size: 20, color: AppColors.ink3),
-        onPressed: () => _remove(f),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: l10n.syncExclude,
+            icon: Icon(Icons.filter_alt_outlined,
+                size: 20,
+                color: f.exclude.isEmpty ? AppColors.ink3 : AppColors.primary),
+            onPressed: () => _editExclude(f),
+          ),
+          IconButton(
+            tooltip: l10n.syncStop,
+            icon: Icon(Icons.close, size: 20, color: AppColors.ink3),
+            onPressed: () => _remove(f),
+          ),
+        ],
       ),
     );
   }

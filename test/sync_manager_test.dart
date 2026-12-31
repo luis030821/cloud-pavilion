@@ -55,6 +55,8 @@ void main() {
         final p = rel(uri as String);
         remote.removeWhere((k, _) => k == p || k.startsWith('$p/'));
       }
+    } else if (path == '/api/v4/file/create') {
+      remote[rel(jsonDecode(body)['uri'] as String)] = true;
     } else if (path == '/api/v4/file/info') {
       final p = rel(req.uri.queryParameters['uri']!);
       remote.containsKey(p) ? data = item(p) : code = 40016;
@@ -235,6 +237,54 @@ void main() {
         expect(await local('f0').exists(), paused);
       });
     }
+  });
+
+  group('排除项', () {
+    test('两端都不处理；同步过后才排除也不删除；取消排除后合并', () async {
+      await synced(['a', 'node_modules/x', 'sub/node_modules/y'],
+          dirs: ['node_modules', 'sub', 'sub/node_modules']);
+      folder.exclude = ['node_modules'];
+      // 排除后两端各自变化
+      await local('node_modules/x').delete();
+      remote.remove('sub/node_modules/y');
+      await local('node_modules/up').writeAsString('1');
+      remote['node_modules/down'] = false;
+
+      await manager.syncNow();
+      expect(folder.error, isNull);
+      expect(remote.keys, contains('node_modules/x'));
+      expect(await local('sub/node_modules/y').exists(), isTrue);
+      expect(remote.keys, isNot(contains('node_modules/up')));
+      expect(await local('node_modules/down').exists(), isFalse);
+
+      // 取消排除：单边的文件合并回另一端，而不是按旧快照删除
+      await local('node_modules/up').delete();
+      await local('sub/node_modules/y').delete();
+      remote['sub/node_modules/y'] = false;
+      folder.exclude = [];
+      await manager.syncNow();
+      expect(folder.error, isNull);
+      expect(await local('node_modules/x').exists(), isTrue);
+      expect(await local('node_modules/down').exists(), isTrue);
+      expect(await local('sub/node_modules/y').exists(), isTrue);
+    });
+
+    test('含排除内容的文件夹不会被删除', () async {
+      await synced(['d/f', 'd/.git'], dirs: ['d']);
+      folder.exclude = ['.git'];
+      remote.removeWhere((k, _) => k == 'd' || k.startsWith('d/'));
+      // 只验证删除方向，重建云端文件夹由计划层覆盖
+      await manager.syncNow();
+      expect(await local('d/.git').exists(), isTrue);
+      expect(await local('d/f').exists(), isFalse);
+    });
+
+    test('旧版保存的数据没有排除字段', () {
+      final old = SyncFolder.fromJson({'local': '/a', 'remote': 'r'});
+      expect(old.exclude, isEmpty);
+      old.exclude = ['.git'];
+      expect(SyncFolder.fromJson(old.toJson()).exclude, ['.git']);
+    });
   });
 
   group('回收目录清理', () {

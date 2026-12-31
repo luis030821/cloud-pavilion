@@ -1053,6 +1053,9 @@
   "syncChangedMeanwhile": "Cambió durante la sincronización; se reintentará",
   "syncTypeClash": "Hay un archivo y una carpeta con el mismo nombre",
   "syncConflictTag": "conflicto",
+  "syncExclude": "Exclusiones",
+  "syncExcludeHint": "Nombres separados por comas",
+  "syncExcludeInvalid": "Escribe solo nombres, sin / ni \\",
   "syncPaused": "En pausa: esta sincronización eliminaría {count} archivos",
   "@syncPaused": {
     "placeholders": {

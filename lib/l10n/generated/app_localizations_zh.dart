@@ -1410,6 +1410,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncConflictTag => '冲突';
 
   @override
+  String get syncExclude => '排除项';
+
+  @override
+  String get syncExcludeHint => '用逗号分隔的名称';
+
+  @override
+  String get syncExcludeInvalid => '只能填写名称，不能包含 / 或 \\';
+
+  @override
   String syncPaused(int count) {
     return '已暂停：本次同步将删除 $count 个文件';
   }

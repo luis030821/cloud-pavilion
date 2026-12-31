@@ -21,6 +21,9 @@ class SyncFolder {
   final String localPath;
   final String remoteUri;
 
+  /// 排除的名称：匹配任一级路径段，两端都不处理
+  List<String> exclude;
+
   bool syncing = false;
   int done = 0;
   int total = 0;
@@ -33,12 +36,14 @@ class SyncFolder {
   /// 用户确认过的删除清单，只供下一轮使用
   Set<String>? approvedDeletes;
 
-  SyncFolder(this.localPath, this.remoteUri);
+  SyncFolder(this.localPath, this.remoteUri, {this.exclude = const []});
 
-  Map<String, dynamic> toJson() => {'local': localPath, 'remote': remoteUri};
+  Map<String, dynamic> toJson() =>
+      {'local': localPath, 'remote': remoteUri, 'exclude': exclude};
 
-  factory SyncFolder.fromJson(Map<String, dynamic> json) =>
-      SyncFolder(json['local'] as String, json['remote'] as String);
+  factory SyncFolder.fromJson(Map<String, dynamic> json) => SyncFolder(
+      json['local'] as String, json['remote'] as String,
+      exclude: (json['exclude'] as List?)?.cast<String>() ?? const []);
 }
 
 /// 本次同步须整体中止（账号已切换 / 文件夹已移除）
@@ -152,6 +157,13 @@ class SyncManager extends ChangeNotifier {
     folders.remove(folder);
     await _persist();
     notifyListeners();
+  }
+
+  Future<void> setExclude(SyncFolder folder, List<String> names) async {
+    folder.exclude = names;
+    await _persist();
+    notifyListeners();
+    await syncNow();
   }
 
   /// 立即同步全部文件夹；已在进行时，结束后再补跑一轮
@@ -334,7 +346,15 @@ class _SyncPass {
   final Set<String> _skip = {};
   late final Map<String, SyncPair> _base;
 
+  // 整轮固定用同一份排除清单：两端扫描若用了不同清单会被误判为删除
+  late final Set<String> _exclude = folder.exclude.map(_fold).toSet();
+
   _SyncPass(this.manager, this.folder, this.account);
+
+  static String _fold(String name) =>
+      Platform.isWindows ? name.toLowerCase() : name;
+
+  bool _excluded(String rel) => rel.split('/').map(_fold).any(_exclude.contains);
 
   String _path(String rel) => _join(folder.localPath, rel);
 
@@ -345,6 +365,13 @@ class _SyncPass {
   /// 返回首个单项错误的提示（无错误为 null）；扫描失败 / 断网直接抛出
   Future<String?> run() async {
     _base = await manager._loadBase(folder, account);
+    // 排除项不留快照：日后取消排除时两端按首次同步合并，不会传播删除。
+    // 立即落盘，即使本轮随后暂停或失败也生效
+    final size = _base.length;
+    _base.removeWhere((p, _) => _excluded(p));
+    if (_base.length != size) {
+      await manager._saveBase(folder, account, _base);
+    }
     final baseFiles = _base.values.where((e) => e.local != syncDir).length;
     await _scanLocal();
     await _scanRemote('');
@@ -418,19 +445,21 @@ class _SyncPass {
     return pause;
   }
 
-  Future<void> _scanLocal() async {
+  Future<void> _scanLocal([String dir = '']) async {
     final root = folder.localPath;
     // 任一子目录不可读都会抛出并中止：残缺的列表会被误判为删除
-    await for (final e
-        in Directory(root).list(recursive: true, followLinks: false)) {
+    await for (final e in Directory(dir.isEmpty ? root : _path(dir))
+        .list(followLinks: false)) {
       var rel = e.path.substring(root.length + 1);
       if (Platform.isWindows) rel = rel.replaceAll('\\', '/');
-      if (rel == SyncManager._metaDir ||
-          rel.startsWith('${SyncManager._metaDir}/')) {
+      if (rel == SyncManager._metaDir) continue;
+      if (_excluded(rel)) {
+        _skip.add(rel);
         continue;
       }
       if (e is Directory) {
         _local[rel] = syncDir;
+        await _scanLocal(rel);
         continue;
       }
       final stat = await e.stat();
@@ -471,7 +500,8 @@ class _SyncPass {
             name == '..' ||
             name.contains(RegExp(r'[/\\]')) ||
             meta.containsKey('sys:upload_session_id') ||
-            meta.containsKey('sys:shared_redirect')) {
+            meta.containsKey('sys:shared_redirect') ||
+            _excluded(rel)) {
           _skip.add(rel);
           continue;
         }

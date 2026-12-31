@@ -2548,6 +2548,24 @@ abstract class AppLocalizations {
   /// **'conflicto'**
   String get syncConflictTag;
 
+  /// No description provided for @syncExclude.
+  ///
+  /// In es, this message translates to:
+  /// **'Exclusiones'**
+  String get syncExclude;
+
+  /// No description provided for @syncExcludeHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombres separados por comas'**
+  String get syncExcludeHint;
+
+  /// No description provided for @syncExcludeInvalid.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe solo nombres, sin / ni \\'**
+  String get syncExcludeInvalid;
+
   /// No description provided for @syncPaused.
   ///
   /// In es, this message translates to:
