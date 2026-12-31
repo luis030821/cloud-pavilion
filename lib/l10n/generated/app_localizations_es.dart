@@ -1005,6 +1005,50 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los archivos eliminados llegan aquí y se borran a los 30 días';
 
   @override
+  String get offlineTitle => 'Disponibles sin conexión';
+
+  @override
+  String get offlineKeep => 'Disponible sin conexión';
+
+  @override
+  String get offlineRemove => 'Quitar copia sin conexión';
+
+  @override
+  String get offlineDownloading => 'Descargando para usar sin conexión…';
+
+  @override
+  String get offlineReady => 'Disponible sin conexión';
+
+  @override
+  String get offlinePending =>
+      'Aún no se pudo descargar; se volverá a intentar';
+
+  @override
+  String get offlineFoldersIgnored =>
+      'Las carpetas no se pueden guardar sin conexión, solo archivos';
+
+  @override
+  String get offlineKeptEdits =>
+      'Tiene cambios sin subir: la copia local se conserva hasta que se suban';
+
+  @override
+  String get offlineEmpty => 'No hay archivos sin conexión';
+
+  @override
+  String get offlineEmptyHint =>
+      'Elige «Disponible sin conexión» en un archivo para abrirlo sin internet';
+
+  @override
+  String get offlineNotDownloaded => 'Aún sin descargar';
+
+  @override
+  String get offlineGone => 'Ya no está en la nube';
+
+  @override
+  String get offlineCannotOpen =>
+      'Este tipo de archivo no se puede abrir sin conexión en este dispositivo';
+
+  @override
   String get logIn => 'Iniciar sesión';
 
   @override

@@ -902,6 +902,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trashIsEmptyHint => '删除的文件会先进入这里，30 天后自动清除';
 
   @override
+  String get offlineTitle => '离线文件';
+
+  @override
+  String get offlineKeep => '离线可用';
+
+  @override
+  String get offlineRemove => '删除离线副本';
+
+  @override
+  String get offlineDownloading => '正在下载以供离线使用…';
+
+  @override
+  String get offlineReady => '已可离线使用';
+
+  @override
+  String get offlinePending => '暂未下载成功，稍后会重试';
+
+  @override
+  String get offlineFoldersIgnored => '文件夹无法离线保存，仅支持文件';
+
+  @override
+  String get offlineKeptEdits => '有尚未上传的修改，上传完成前保留本地副本';
+
+  @override
+  String get offlineEmpty => '还没有离线文件';
+
+  @override
+  String get offlineEmptyHint => '在文件菜单中选择「离线可用」，断网时也能打开';
+
+  @override
+  String get offlineNotDownloaded => '尚未下载';
+
+  @override
+  String get offlineGone => '云端已不存在';
+
+  @override
+  String get offlineCannotOpen => '此设备无法离线打开这种文件';
+
+  @override
   String get logIn => '登录';
 
   @override

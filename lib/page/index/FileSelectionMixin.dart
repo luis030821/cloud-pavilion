@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/exception/LockConflictException.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/config/FileTable.dart';
+import 'package:cloudpavilion/page/index/offline.dart';
 import 'package:cloudpavilion/page/index/search.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/page/tools/ShareSheet.dart';
@@ -192,6 +194,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
             () => batchRename(items)),
       action(Icons.drive_file_move_outline, l10n.moveOrCopy,
           () => batchMove(items)),
+      if (!kIsWeb) offlineAction(items, exitSelection),
       if (items.length == 1)
         action(Icons.info_outline, l10n.details,
             () => showFileDetailSheet(context, items.first.path, items.first.name)),
@@ -430,6 +433,7 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
 
   /// 低频操作弹窗：重命名 / 移动复制（使用方可覆盖以扩展更多操作）
   void showMoreActions() {
+    final offline = offlineAction(selected.toList(), exitSelection);
     showAppSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -468,6 +472,15 @@ mixin FileSelectionMixin<T extends StatefulWidget> on State<T> {
                   batchMove(selected.toList());
                 },
               ),
+              if (!kIsWeb)
+                ListTile(
+                  leading: Icon(offline.icon, color: AppColors.primary),
+                  title: Text(offline.label),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    offline.onTap();
+                  },
+                ),
               ListTile(
                 leading:
                     Icon(Icons.info_outline, color: AppColors.info),

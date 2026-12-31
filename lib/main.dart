@@ -79,6 +79,9 @@ Future<Widget> bootstrap() async {
   if (DesktopBackground.supported) startTrayIcon();
   // 上次在外部应用中修改、尚未传回云端的文件
   uploadEdits();
+  // 更新离线文件；登录 / 切换账号后再执行一次
+  refreshOffline();
+  AuthState.isLoggedIn.addListener(refreshOffline);
   // 已登录时启动 token 定时自动刷新，保证会话长效在线
   if (isLogin) TokenAutoRefresh.instance.start();
   return MyApp(
@@ -148,6 +151,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       WifiOnly.apply();
       // 从外部应用返回：把保存的修改传回云端
       uploadEdits();
+      refreshOffline();
     }
   }
 

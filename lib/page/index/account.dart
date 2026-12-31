@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloudpavilion/page/tools/PhotoBackupPage.dart';
@@ -15,6 +15,7 @@ import 'package:cloudpavilion/config/SlideUpPageRoute.dart';
 import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/page/index/DesktopOptions.dart';
 import 'package:cloudpavilion/page/index/SecurityPage.dart';
+import 'package:cloudpavilion/page/index/offline.dart';
 import 'package:cloudpavilion/page/index/shares.dart';
 import 'package:cloudpavilion/page/login/users.dart';
 import 'package:cloudpavilion/util/AppCache.dart';
@@ -358,6 +359,14 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
               label: l10n.myShares,
               onTap: () => openPage(context, const SharesPage()),
             ),
+            if (!kIsWeb)
+              SettingRow(
+                icon: Icons.offline_pin_outlined,
+                iconColor: AppColors.primary,
+                iconBg: AppColors.primarySoft,
+                label: l10n.offlineTitle,
+                onTap: () => openPage(context, const OfflinePage()),
+              ),
           ],
         ),
         const SizedBox(height: 12),

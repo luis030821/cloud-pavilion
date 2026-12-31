@@ -1678,6 +1678,84 @@ abstract class AppLocalizations {
   /// **'Los archivos eliminados llegan aquí y se borran a los 30 días'**
   String get trashIsEmptyHint;
 
+  /// No description provided for @offlineTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Disponibles sin conexión'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineKeep.
+  ///
+  /// In es, this message translates to:
+  /// **'Disponible sin conexión'**
+  String get offlineKeep;
+
+  /// No description provided for @offlineRemove.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar copia sin conexión'**
+  String get offlineRemove;
+
+  /// No description provided for @offlineDownloading.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargando para usar sin conexión…'**
+  String get offlineDownloading;
+
+  /// No description provided for @offlineReady.
+  ///
+  /// In es, this message translates to:
+  /// **'Disponible sin conexión'**
+  String get offlineReady;
+
+  /// No description provided for @offlinePending.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no se pudo descargar; se volverá a intentar'**
+  String get offlinePending;
+
+  /// No description provided for @offlineFoldersIgnored.
+  ///
+  /// In es, this message translates to:
+  /// **'Las carpetas no se pueden guardar sin conexión, solo archivos'**
+  String get offlineFoldersIgnored;
+
+  /// No description provided for @offlineKeptEdits.
+  ///
+  /// In es, this message translates to:
+  /// **'Tiene cambios sin subir: la copia local se conserva hasta que se suban'**
+  String get offlineKeptEdits;
+
+  /// No description provided for @offlineEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay archivos sin conexión'**
+  String get offlineEmpty;
+
+  /// No description provided for @offlineEmptyHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige «Disponible sin conexión» en un archivo para abrirlo sin internet'**
+  String get offlineEmptyHint;
+
+  /// No description provided for @offlineNotDownloaded.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún sin descargar'**
+  String get offlineNotDownloaded;
+
+  /// No description provided for @offlineGone.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya no está en la nube'**
+  String get offlineGone;
+
+  /// No description provided for @offlineCannotOpen.
+  ///
+  /// In es, this message translates to:
+  /// **'Este tipo de archivo no se puede abrir sin conexión en este dispositivo'**
+  String get offlineCannotOpen;
+
   /// No description provided for @logIn.
   ///
   /// In es, this message translates to:

@@ -999,6 +999,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'Deleted files land here and are removed after 30 days';
 
   @override
+  String get offlineTitle => 'Available offline';
+
+  @override
+  String get offlineKeep => 'Keep available offline';
+
+  @override
+  String get offlineRemove => 'Remove offline copy';
+
+  @override
+  String get offlineDownloading => 'Downloading for offline use…';
+
+  @override
+  String get offlineReady => 'Available offline';
+
+  @override
+  String get offlinePending => 'Couldn\'t download yet; it will be retried';
+
+  @override
+  String get offlineFoldersIgnored =>
+      'Folders can\'t be kept offline; only files';
+
+  @override
+  String get offlineKeptEdits =>
+      'It has changes not yet uploaded, so the local copy is kept until they are';
+
+  @override
+  String get offlineEmpty => 'No offline files';
+
+  @override
+  String get offlineEmptyHint =>
+      'Choose “Keep available offline” on a file to open it without a connection';
+
+  @override
+  String get offlineNotDownloaded => 'Not downloaded yet';
+
+  @override
+  String get offlineGone => 'No longer in the cloud';
+
+  @override
+  String get offlineCannotOpen =>
+      'This type of file can\'t be opened offline on this device';
+
+  @override
   String get logIn => 'Log in';
 
   @override
