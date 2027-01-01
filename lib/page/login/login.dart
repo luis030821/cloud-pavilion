@@ -37,6 +37,13 @@ String? normalizeSiteUrl(String input) {
   return uri != null && uri.isAbsolute && uri.host.isNotEmpty ? url : null;
 }
 
+/// true si la contraseña viajaría sin cifrar fuera de este equipo
+bool isInsecureSite(String siteUrl) {
+  final uri = Uri.parse(siteUrl);
+  return uri.isScheme('http') &&
+      !const ['localhost', '127.0.0.1', '::1'].contains(uri.host);
+}
+
 class Login extends StatefulWidget {
   const Login({super.key, this.showBack = false});
 
@@ -57,6 +64,7 @@ class _LoginState extends State<Login> {
   final _captchaController = TextEditingController();
   bool _showPassword = false;
   bool _busy = false;
+  bool _fixedSite = false; // dirección impuesta por API_URL: sin campo
 
   /// 当前验证码及其所属站点；null 表示无需验证码（或尚未查询）
   Future<({String ticket, Uint8List image})>? _captcha;
@@ -70,13 +78,17 @@ class _LoginState extends State<Login> {
     if (kIsWeb) _loadDefaultSite();
   }
 
-  /// La imagen Docker publica API_URL en config.json; sin él, campo vacío
+  /// La imagen Docker publica API_URL en config.json: si viene, se usa esa
+  /// dirección y se oculta el campo; sin él, campo vacío
   void _loadDefaultSite() async {
     try {
       final res = await Dio().get('${Uri.base.resolve('config.json')}');
       final url = res.data['apiUrl'] as String;
-      if (mounted && _siteAddrController.text.isEmpty) {
-        _siteAddrController.text = url;
+      if (mounted && url.trim().isNotEmpty) {
+        setState(() {
+          _siteAddrController.text = url;
+          _fixedSite = true;
+        });
       }
     } catch (_) {}
   }
@@ -126,26 +138,28 @@ class _LoginState extends State<Login> {
                             ),
                           ),
                           const SizedBox(height: 26),
-                          // 站点地址
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              l10n.serverAddress,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.ink2,
+                          if (!_fixedSite) ...[
+                            // 站点地址
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                l10n.serverAddress,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.ink2,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          _LoginField(
-                            icon: Icons.public,
-                            hintText: 'https://your-site.com',
-                            controller: _siteAddrController,
-                            keyboardType: TextInputType.url,
-                          ),
-                          const SizedBox(height: 16),
+                            const SizedBox(height: 10),
+                            _LoginField(
+                              icon: Icons.public,
+                              hintText: 'https://your-site.com',
+                              controller: _siteAddrController,
+                              keyboardType: TextInputType.url,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           // 邮箱
                           Align(
                             alignment: Alignment.centerLeft,
@@ -338,7 +352,9 @@ class _LoginState extends State<Login> {
     setState(() => _busy = true);
     try {
       // 1. 校验站点地址并读取站点配置
-      final (siteUrl, config) = await _prepareSite();
+      final site = await _prepareSite();
+      if (site == null) return;
+      final (siteUrl, config) = site;
 
       // 2. 校验邮箱和密码
       if (_emailController.text.isEmpty) {
@@ -409,7 +425,9 @@ class _LoginState extends State<Login> {
   /// Login en el navegador del sistema, donde se puede usar una passkey
   void loginWithBrowser(BuildContext context) async {
     try {
-      final (siteUrl, config) = await _prepareSite();
+      final site = await _prepareSite();
+      if (site == null) return;
+      final (siteUrl, config) = site;
       // iOS suspende la app al salir a Safari: allí la vista va dentro de la app
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
       final result = await BrowserLogin.run(siteUrl,
@@ -474,10 +492,22 @@ class _LoginState extends State<Login> {
   }
 
   /// 校验站点地址，返回去掉末尾斜杠的站点 URL 及其基础配置
-  Future<(String, dynamic)> _prepareSite() async {
+  /// null: el usuario no quiso seguir por una conexión sin cifrar
+  Future<(String, dynamic)?> _prepareSite() async {
     final siteUrl = normalizeSiteUrl(_siteAddrController.text);
     if (siteUrl == null) {
       throw DebugReportException(l10n.serverConfigError);
+    }
+    if (isInsecureSite(siteUrl) &&
+        (!mounted ||
+            !await showAppConfirm(
+              context: context,
+              title: l10n.insecureSiteTitle,
+              content: l10n.insecureSiteWarning,
+              confirmText: l10n.logIn,
+              danger: true,
+            ))) {
+      return null;
     }
     final config = await AuthApi.getConfig(siteUrl);
     final siteTitle = config['title']?.toString() ?? '';

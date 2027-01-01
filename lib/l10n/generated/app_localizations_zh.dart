@@ -446,7 +446,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logOut => '退出登录';
 
   @override
-  String get logOutConfirm => '你确认要退出登录吗？\n所有正在运行中的任务，比如上传 / 下载均会停止';
+  String get logOutConfirm =>
+      '你确认要退出登录吗？\n所有正在运行中的任务，比如上传 / 下载均会停止\n本设备上的离线文件将被删除';
 
   @override
   String get avatarFallback => '云';
@@ -1821,4 +1822,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loading => '加载中';
+
+  @override
+  String get executableNotRun => '应用内不运行程序，已打开所在文件夹';
+
+  @override
+  String get insecureSiteTitle => '未加密的连接';
+
+  @override
+  String get insecureSiteWarning => '此地址使用 http://，网络中的他人可能读取你的密码和文件。';
 }

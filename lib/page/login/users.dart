@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloudpavilion/util/Session.dart';
 import 'package:cloudpavilion/api/FileApi.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
@@ -278,13 +279,13 @@ class _UsersState extends State<Users> {
       }
     }).toList();
     await SpUtils.setStringList('accounts', kept);
-    // 同步删除该账号在安全存储中的 token 快照
-    await TokenManager.deleteSnapshot(siteUrl, userName);
+    // 删除该账号的 token 与本地副本，并在服务端注销
+    final current = await SpUtils.getString('CurrentBaseUrl') == siteUrl &&
+        await SpUtils.getString('currentUserName') == userName;
+    await endSession(siteUrl, userName);
 
     // 若删除的是当前登录账号，一并退出登录
-    final curSite = await SpUtils.getString('CurrentBaseUrl');
-    final curUser = await SpUtils.getString('currentUserName');
-    if (curSite == siteUrl && curUser == userName) {
+    if (current) {
       await _logoutCurrentAccount();
       return; // 页面已被导航替换，无需刷新
     }
@@ -303,8 +304,6 @@ class _UsersState extends State<Users> {
       UploadManager.instance.cancel(t);
     }
     FileApi.clearAllCache();
-    TokenManager.clear();
-    await SpUtils.setBool('isLogin', false);
     AuthState.isLoggedIn.value = false;
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true)

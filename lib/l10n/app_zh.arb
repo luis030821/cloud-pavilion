@@ -133,7 +133,7 @@
   "allFilesPermissionMessage": "保存到 /storage/emulated/0/cloudreve 需要开启「所有文件访问」权限，是否前往设置开启？",
   "grantPermission": "去授权",
   "logOut": "退出登录",
-  "logOutConfirm": "你确认要退出登录吗？\n所有正在运行中的任务，比如上传 / 下载均会停止",
+  "logOutConfirm": "你确认要退出登录吗？\n所有正在运行中的任务，比如上传 / 下载均会停止\n本设备上的离线文件将被删除",
   "avatarFallback": "云",
   "tabFiles": "存储",
   "tabCategories": "分类",
@@ -534,5 +534,8 @@
   "changePassword": "修改密码",
   "dropToUpload": "松开即可上传到 {folder}",
   "@dropToUpload": {"placeholders": {"folder": {"type": "String"}}},
-  "loading": "加载中"
+  "loading": "加载中",
+  "executableNotRun": "应用内不运行程序，已打开所在文件夹",
+  "insecureSiteTitle": "未加密的连接",
+  "insecureSiteWarning": "此地址使用 http://，网络中的他人可能读取你的密码和文件。"
 }

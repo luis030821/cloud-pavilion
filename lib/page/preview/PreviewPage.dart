@@ -968,9 +968,13 @@ class _PreviewPageState extends State<PreviewPage> {
         final uri = Uri.tryParse(href ?? '');
         if (web(uri)) launchUrl(uri!, mode: LaunchMode.externalApplication);
       },
+      // No se cargan solas: revelarían la IP a quien escribió el documento
       imageBuilder: (uri, _, alt) => web(uri)
-          ? Image.network('$uri',
-              errorBuilder: (_, __, ___) => Text(alt ?? ''))
+          ? TextButton.icon(
+              onPressed: () =>
+                  launchUrl(uri, mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: Text(alt == null || alt.isEmpty ? uri.host : alt))
           : Text(alt ?? ''),
     );
   }

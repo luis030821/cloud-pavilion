@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
@@ -84,6 +85,18 @@ class MainActivity : AudioServiceFragmentActivity() {
                             // 没有可打开该类型的应用（ActivityNotFoundException）等
                             result.error("OPEN_FAILED", e.message, null)
                         }
+                    }
+                    "setSecure" -> {
+                        val secure = call.arguments as Boolean
+                        // Android 13+ permite seguir haciendo capturas de pantalla
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            setRecentsScreenshotEnabled(!secure)
+                        } else if (secure) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        result.success(null)
                     }
                     "openAllFilesAccess" -> {
                         openAllFilesAccess()

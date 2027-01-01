@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'FingerprintService.dart';
@@ -21,7 +25,17 @@ class AppLock extends StatefulWidget {
       return false;
     }
     enabled = value;
+    unawaited(_hideFromRecents());
     return SpUtils.setBool(_key, value);
+  }
+
+  /// Android: con el bloqueo activo, la vista de apps recientes no muestra nada
+  static Future<void> _hideFromRecents() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await const MethodChannel('cloudreve/downloads')
+          .invokeMethod('setSecure', enabled);
+    } catch (_) {} // sin implementación nativa
   }
 
   final Widget child;
@@ -40,6 +54,7 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AppLock._hideFromRecents();
     if (_locked) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
     }
@@ -57,6 +72,7 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
         state == AppLifecycleState.paused) {
       _leftAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      AppLock._hideFromRecents(); // la Activity puede haberse recreado
       final left = _leftAt;
       _leftAt = null;
       if (_locked || !AppLock.enabled || left == null) return;

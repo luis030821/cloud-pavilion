@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
@@ -54,11 +54,59 @@ Future<void> openExternally(FileItemModel item,
   await openLocalFile(file);
 }
 
+/// Borra las copias locales de [account] ("sitio|usuario"). Las que tienen
+/// cambios sin subir se conservan para no perderlos.
+Future<void> removeLocalCopies(String account, {Directory? root}) async {
+  if (kIsWeb) return;
+  try {
+    final dir = root ?? await _openRoot();
+    if (!await dir.exists()) return;
+    final metas = await dir
+        .list()
+        .where((e) => e is File && e.path.endsWith('.json'))
+        .cast<File>()
+        .toList();
+    for (final meta in metas) {
+      await _locked(meta, () async {
+        final copy = await _Copy.read(meta);
+        if (copy == null || copy.data['account'] != account) return;
+        if (await copy.edited) return;
+        if (await copy.pin.exists()) await copy.pin.delete();
+        await copy.delete();
+      });
+    }
+    offlineChanged.value++;
+  } catch (e) {
+    debugPrint('remove local copies: $e');
+  }
+}
+
+/// Extensiones que Windows ejecuta al abrirlas
+final _runnable = RegExp(
+    r'\.(exe|msi|msix|appx|appinstaller|application|appref-ms|bat|cmd|com|scr|'
+    r'pif|cpl|lnk|url|vbs|vbe|js|jse|wsf|wsh|hta|ps1|jar|py|pyw|reg|msc|scf|'
+    r'inf|chm|gadget|settingcontent-ms|library-ms|search-ms)[. ]*$',
+    caseSensitive: false);
+
+/// Qué abrir para [path]: en Windows, de un ejecutable se abre su carpeta, para
+/// que un archivo de la nube nunca se ejecute con un clic
+Uri openTarget(String path, {required bool windows}) =>
+    windows && _runnable.hasMatch(path)
+        ? File(path).parent.uri
+        : Uri.file(path);
+
+/// [openTarget] en el escritorio; devuelve false si el sistema no pudo abrirlo
+Future<bool> openOnDesktop(String path) {
+  final target = openTarget(path, windows: Platform.isWindows);
+  if (target != Uri.file(path)) SmartDialog.showToast(l10n.executableNotRun);
+  return launchUrl(target);
+}
+
 /// 交给系统默认应用打开本地副本（iOS 无法打开本地路径）
 Future<void> openLocalFile(File file) async {
   if (Platform.isAndroid) {
     await _channel.invokeMethod('openFile', {'path': file.path});
-  } else if (!await launchUrl(Uri.file(file.path))) {
+  } else if (!await openOnDesktop(file.path)) {
     throw Exception(file.path);
   }
 }

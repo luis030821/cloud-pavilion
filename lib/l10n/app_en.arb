@@ -133,7 +133,7 @@
   "allFilesPermissionMessage": "To save in /storage/emulated/0/cloudreve you need to turn on the “All files access” permission. Open settings?",
   "grantPermission": "Grant permission",
   "logOut": "Log out",
-  "logOutConfirm": "Are you sure you want to log out?\nAll running tasks, such as uploads and downloads, will stop",
+  "logOutConfirm": "Are you sure you want to log out?\nAll running tasks, such as uploads and downloads, will stop\nOffline files will be removed from this device",
   "avatarFallback": "C",
   "tabFiles": "Files",
   "tabCategories": "Categories",
@@ -534,5 +534,8 @@
   "changePassword": "Change password",
   "dropToUpload": "Drop to upload to {folder}",
   "@dropToUpload": {"placeholders": {"folder": {"type": "String"}}},
-  "loading": "Loading"
+  "loading": "Loading",
+  "executableNotRun": "Programs aren't run from the app; their folder was opened",
+  "insecureSiteTitle": "Unencrypted connection",
+  "insecureSiteWarning": "This address uses http://. Others on the network could read your password and files."
 }

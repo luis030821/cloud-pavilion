@@ -493,7 +493,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logOutConfirm =>
-      'Are you sure you want to log out?\nAll running tasks, such as uploads and downloads, will stop';
+      'Are you sure you want to log out?\nAll running tasks, such as uploads and downloads, will stop\nOffline files will be removed from this device';
 
   @override
   String get avatarFallback => 'C';
@@ -2009,4 +2009,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loading => 'Loading';
+
+  @override
+  String get executableNotRun =>
+      'Programs aren\'t run from the app; their folder was opened';
+
+  @override
+  String get insecureSiteTitle => 'Unencrypted connection';
+
+  @override
+  String get insecureSiteWarning =>
+      'This address uses http://. Others on the network could read your password and files.';
 }

@@ -3,6 +3,12 @@
 FROM --platform=$BUILDPLATFORM nginx:1.29-alpine AS files
 # Flutter file names are not hashed, so make browsers revalidate after each release.
 RUN mkdir -p /out/conf.d && echo 'add_header Cache-Control no-cache;' > /out/conf.d/cache.conf
+# No framing (clickjacking), no MIME sniffing, no address leaked to other sites.
+RUN printf '%s\n' 'add_header X-Frame-Options DENY always;' \
+    "add_header Content-Security-Policy \"frame-ancestors 'none'\" always;" \
+    'add_header X-Content-Type-Options nosniff always;' \
+    'add_header Referrer-Policy no-referrer always;' \
+    > /out/conf.d/security.conf
 RUN printf '%s\n' 'gzip on;' 'gzip_comp_level 6;' 'gzip_vary on;' 'gzip_proxied any;' \
     'gzip_types text/css application/javascript application/json application/wasm font/ttf font/otf;' \
     > /out/conf.d/gzip.conf

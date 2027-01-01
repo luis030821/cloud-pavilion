@@ -41,7 +41,8 @@ services:
     ports:
       - "127.0.0.1:8080:80"
     environment:
-      # Cloudreve address prefilled on the login screen, as seen by the browser.
+      # Cloudreve address as seen by the browser. When set, the login screen uses it
+      # and hides the server address field; leave empty to let users type it.
       - API_URL=${API_URL}
 
   postgresql:

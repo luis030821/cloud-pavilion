@@ -898,7 +898,7 @@ abstract class AppLocalizations {
   /// No description provided for @logOutConfirm.
   ///
   /// In es, this message translates to:
-  /// **'¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas'**
+  /// **'¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas\nLos archivos sin conexión se borrarán de este dispositivo'**
   String get logOutConfirm;
 
   /// No description provided for @avatarFallback.
@@ -3294,6 +3294,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Cargando'**
   String get loading;
+
+  /// No description provided for @executableNotRun.
+  ///
+  /// In es, this message translates to:
+  /// **'No se ejecutan programas desde la app; se abrió su carpeta'**
+  String get executableNotRun;
+
+  /// No description provided for @insecureSiteTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Conexión sin cifrar'**
+  String get insecureSiteTitle;
+
+  /// No description provided for @insecureSiteWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta dirección usa http://. Tu contraseña y tus archivos podrían ser leídos por otros en la red.'**
+  String get insecureSiteWarning;
 }
 
 class _AppLocalizationsDelegate

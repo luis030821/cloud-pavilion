@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cloudpavilion/util/Session.dart';
 import 'package:cloudpavilion/page/index/trash.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ import 'package:cloudpavilion/util/AuthState.dart';
 import 'package:cloudpavilion/util/DesktopBackground.dart';
 import 'package:cloudpavilion/util/DownloadManager.dart';
 import 'package:cloudpavilion/util/TokenAutoRefresh.dart';
-import 'package:cloudpavilion/util/TokenManager.dart';
 import 'package:cloudpavilion/util/UpdateChecker.dart';
 import 'package:cloudpavilion/util/Updater.dart';
 import 'package:cloudpavilion/util/UploadManager.dart';
@@ -749,8 +749,8 @@ class _AccountState extends State<Account> with AutomaticKeepAliveClientMixin {
     // 清空文件列表/直链/元数据缓存，避免登出后残留旧账号数据
     FileApi.clearAllCache();
     // 切换登录状态
-    TokenManager.clear();
-    SpUtils.setBool("isLogin", false);
+    await endSession(await SpUtils.getString('CurrentBaseUrl'),
+        await SpUtils.getString('currentUserName'));
     AuthState.isLoggedIn.value = false;
     // 跳转路由（登出流程含多个 await，页面可能已销毁）
     if (!mounted) return;

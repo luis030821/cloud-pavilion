@@ -14,6 +14,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'ErrorText.dart';
+import 'ExternalOpener.dart';
 import 'AppCache.dart';
 import 'SaveThrottle.dart';
 import 'SpUtils.dart';
@@ -388,7 +389,7 @@ class DownloadManager extends ChangeNotifier {
         await _downloadsChannel.invokeMethod('openFile', {
           'path': task.contentUri.isNotEmpty ? task.contentUri : task.savePath
         });
-      } else if (!await launchUrl(Uri.file(task.savePath))) {
+      } else if (!await openOnDesktop(task.savePath)) {
         throw Exception(task.savePath);
       }
     } catch (_) {

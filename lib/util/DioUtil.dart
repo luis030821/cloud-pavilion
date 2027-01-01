@@ -65,7 +65,9 @@ class DioUtil {
     BaseOptions options = BaseOptions(
         baseUrl: 'http://127.0.0.1:5212',
         connectTimeout: connectTimeout,
-        receiveTimeout: receiveTimeout);
+        receiveTimeout: receiveTimeout,
+        // Dart reenvía X-Cloudreve-Token a otros dominios al redirigir
+        followRedirects: false);
     _dio = Dio(options);
     _dio.interceptors.add(InterceptorsWrapper(
         onRequest: _onRequest, onResponse: _onResponse, onError: _onError));

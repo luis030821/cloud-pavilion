@@ -495,7 +495,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get logOutConfirm =>
-      '¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas';
+      '¿Seguro que quieres cerrar sesión?\nSe detendrán todas las tareas en curso, como subidas y descargas\nLos archivos sin conexión se borrarán de este dispositivo';
 
   @override
   String get avatarFallback => 'C';
@@ -2021,4 +2021,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get loading => 'Cargando';
+
+  @override
+  String get executableNotRun =>
+      'No se ejecutan programas desde la app; se abrió su carpeta';
+
+  @override
+  String get insecureSiteTitle => 'Conexión sin cifrar';
+
+  @override
+  String get insecureSiteWarning =>
+      'Esta dirección usa http://. Tu contraseña y tus archivos podrían ser leídos por otros en la red.';
 }
