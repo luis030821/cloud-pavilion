@@ -18,6 +18,9 @@ class TokenManager {
   static const String _accessExpiresKey = 'access_expires';
   static const String _refreshExpiresKey = 'refresh_expires';
 
+  /// Servidor que emitió el par actual: sus tokens no se entregan a ningún otro
+  static const String _siteKey = 'token_site';
+
   /// flutter_secure_storage：Android 走 KeyStore 加密存储，iOS 走 Keychain。
   /// 版本 10 起默认使用自定义加密实现（EncryptedSharedPreferences 已废弃，
   /// 旧数据会在首次访问时自动迁移），因此不再显式配置 AndroidOptions。
@@ -69,31 +72,59 @@ class TokenManager {
     return legacy.isEmpty ? null : legacy;
   }
 
+  static Future<String> _site() async {
+    try {
+      final site = await _storage.read(key: _siteKey);
+      if (site != null) return site;
+    } catch (e) {
+      debugPrint('读取安全存储失败($_siteKey): $e');
+    }
+    // Sesiones anteriores a _siteKey: la cuenta guardada al iniciar sesión
+    final info = await SpUtils.getString('userInfo');
+    final saved = info.isEmpty ? null : jsonDecode(info)['siteUrl'];
+    return saved is String ? saved : await SpUtils.getString('CurrentBaseUrl');
+  }
+
+  /// El token de [key] solo si [url] pertenece al servidor que lo emitió
+  static Future<String> _readFor(String key, String url) async {
+    final target = Uri.parse(url).normalizePath().toString();
+    Future<bool> issuer() async {
+      final site = await _site();
+      return site.isNotEmpty && target.startsWith('${Uri.parse(site)}/');
+    }
+
+    if (!await issuer()) return '';
+    final token = await _read(key) ?? '';
+    // Se comprueba otra vez: la cuenta pudo cambiar durante la lectura
+    return await issuer() ? token : '';
+  }
+
   /// 保存 token 对（expires 为 ISO8601 字符串）
   static Future<void> saveTokens({
+    required String siteUrl,
     required String accessToken,
     required String refreshToken,
     required DateTime accessExpires,
     required DateTime refreshExpires,
   }) async {
     await _migrateOnce();
+    // Sin servidor mientras se escribe el par: nadie lo lee a medias
+    await _storage.write(key: _siteKey, value: '');
     await _storage.write(key: _accessKey, value: accessToken);
     await _storage.write(key: _refreshKey, value: refreshToken);
     await _storage.write(
         key: _accessExpiresKey, value: accessExpires.toIso8601String());
     await _storage.write(
         key: _refreshExpiresKey, value: refreshExpires.toIso8601String());
+    await _storage.write(key: _siteKey, value: siteUrl);
   }
 
-  /// 读取 access token
-  static Future<String> getAccessToken() async {
-    return await _read(_accessKey) ?? '';
-  }
+  /// 读取 access token（仅限发给签发站点的 [url]）
+  static Future<String> getAccessToken(String url) => _readFor(_accessKey, url);
 
-  /// 读取 refresh token
-  static Future<String> getRefreshToken() async {
-    return await _read(_refreshKey) ?? '';
-  }
+  /// 读取 refresh token（仅限发给签发站点的 [url]）
+  static Future<String> getRefreshToken(String url) =>
+      _readFor(_refreshKey, url);
 
   /// access token 是否已过期（提前 1 分钟视为过期）
   static Future<bool> isAccessTokenExpired() async {
@@ -148,6 +179,11 @@ class TokenManager {
         debugPrint('清除安全存储失败($key): $e');
       }
       await SpUtils.remove(key);
+    }
+    try {
+      await _storage.delete(key: _siteKey);
+    } catch (e) {
+      debugPrint('清除安全存储失败($_siteKey): $e');
     }
   }
 

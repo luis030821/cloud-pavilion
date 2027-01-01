@@ -40,7 +40,8 @@ class TokenAutoRefresh {
     if (!needAccess && !needRefresh) return;
     // refresh token 已过期则无法续期
     if (await TokenManager.isRefreshTokenExpired()) return;
-    if ((await TokenManager.getRefreshToken()).isEmpty) return;
+    final site = await SpUtils.getString('CurrentBaseUrl');
+    if ((await TokenManager.getRefreshToken('$site/')).isEmpty) return;
     try {
       // 与 401 重试共用并发锁，避免重复刷新
       await DioUtil().refreshTokenNow();

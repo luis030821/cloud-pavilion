@@ -35,9 +35,9 @@ class AuthApi {
 
   // 登录（V4 JWT，返回 data.user + data.token）
   // checkCode:false——登录失败需读原始 code/msg（2FA=203、密码错误等）展示给用户
-  static login(String email, String password,
+  static login(String siteUrl, String email, String password,
       {String? captcha, String? ticket}) async {
-    var result = await DioUtil().request('/api/v4/session/token',
+    var result = await DioUtil().request('$siteUrl/api/v4/session/token',
         method: DioMethod.post,
         data: {
           'email': email,
@@ -49,8 +49,8 @@ class AuthApi {
   }
 
   // 两步验证登录：sessionId 为 login 返回 203 时的 data（10 分钟内有效）
-  static login2FA(String otp, String sessionId) async {
-    var result = await DioUtil().request('/api/v4/session/token/2fa',
+  static login2FA(String siteUrl, String otp, String sessionId) async {
+    var result = await DioUtil().request('$siteUrl/api/v4/session/token/2fa',
         method: DioMethod.post,
         data: {'otp': otp, 'session_id': sessionId},
         checkCode: false);

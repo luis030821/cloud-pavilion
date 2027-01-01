@@ -96,7 +96,10 @@ class DioUtil {
     }
     // 添加认证头（登录/刷新接口无需携带，对齐网页版 noCredential）
     final isTokenEndpoint = options.path.contains('/session/token');
-    final token = await TokenManager.getAccessToken();
+    // Una petición repetida puede traer las cabeceras del intento anterior
+    options.headers.remove(authHeaderName);
+    options.headers.remove(altAuthHeaderName);
+    final token = await TokenManager.getAccessToken(options.uri.toString());
     if (token.isNotEmpty && !isTokenEndpoint) {
       // ModelScope 网关会把 Authorization 当作 SDK Token 拦截（403）：
       // 已确认的 ModelScope 站点或降级重试请求，只发 X-Cloudreve-Token（与浏览器一致）。
@@ -216,10 +219,7 @@ class DioUtil {
       handler.next(error);
       return;
     }
-    // 用新 token 重放原请求
-    final token = await TokenManager.getAccessToken();
-    error.requestOptions.headers[authHeaderName] = 'Bearer $token';
-    error.requestOptions.headers[altAuthHeaderName] = 'Bearer $token';
+    // 用新 token 重放原请求（认证头由请求拦截器添加）
     // 标记已完成一次认证重试：重放后仍 401 时不再触发刷新，避免死循环
     error.requestOptions.extra['_authRetried'] = true;
     try {
@@ -247,14 +247,15 @@ class DioUtil {
 
   /// 调用刷新接口获取新的 token 对
   Future<void> _doRefresh() async {
-    final refreshToken = await TokenManager.getRefreshToken();
+    final baseUrl = await SpUtils.getString('CurrentBaseUrl');
+    final url = '$baseUrl/api/v4/session/token/refresh';
+    final refreshToken = await TokenManager.getRefreshToken(url);
     if (refreshToken.isEmpty) {
       throw NotLoginException(l10n.refreshTokenMissing);
     }
-    final baseUrl = await SpUtils.getString('CurrentBaseUrl');
     final userName = await SpUtils.getString('currentUserName');
     final response = await _dio.post(
-      '$baseUrl/api/v4/session/token/refresh',
+      url,
       data: {'refresh_token': refreshToken},
     );
     final body = response.data;
@@ -274,6 +275,7 @@ class DioUtil {
       return;
     }
     await TokenManager.saveTokens(
+      siteUrl: baseUrl,
       accessToken: data['access_token'] as String,
       refreshToken: data['refresh_token'] as String,
       accessExpires: DateTime.parse(data['access_expires'] as String),

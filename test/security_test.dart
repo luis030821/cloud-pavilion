@@ -36,7 +36,7 @@ void main() {
     await endSession(site, 'u');
 
     expect(await TokenManager.readSnapshot(site, 'u'), isNull);
-    expect(await TokenManager.getRefreshToken(), '');
+    expect(await TokenManager.getRefreshToken('$site/'), '');
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('accounts')!.single, isNot(contains('token')));
     expect(await revoked.future,
@@ -102,6 +102,51 @@ void main() {
     expect(reached, isFalse);
     await other.close(force: true);
     await site.close(force: true);
+  });
+
+  test('los tokens solo van al servidor que los emitió', () async {
+    HttpOverrides.global = null;
+    final seen = <String>[];
+    final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    other.listen((req) async {
+      final body = await utf8.decodeStream(req);
+      seen.add('${req.headers.value('authorization')} '
+          '${req.headers.value('x-cloudreve-token')} $body');
+      req.response.headers.contentType = ContentType.json;
+      req.response.write('{"code":401}');
+      await req.response.close();
+    });
+    final site = 'http://127.0.0.1:${other.port}';
+    SharedPreferences.setMockInitialValues(
+        {'CurrentBaseUrl': site, 'currentUserName': 'u', 'isLogin': true});
+    FlutterSecureStorage.setMockInitialValues({});
+    // Caducado: fuerza además el intento de refresco
+    await TokenManager.saveTokens(
+        siteUrl: 'http://a.test',
+        accessToken: 'ACCESS',
+        refreshToken: 'REFRESH',
+        accessExpires: DateTime(2000),
+        refreshExpires: DateTime(2099));
+
+    await expectLater(DioUtil().request('/api/v4/user/me'), throwsA(anything));
+
+    expect(seen, ['null null ']);
+    await other.close(force: true);
+  });
+
+  test('una sesión antigua queda ligada a su cuenta guardada', () async {
+    SharedPreferences.setMockInitialValues({
+      'CurrentBaseUrl': 'https://b.test',
+      'userInfo': jsonEncode({'siteUrl': 'https://A.test:443/drive'}),
+    });
+    FlutterSecureStorage.setMockInitialValues({'access_token': 'OLD'});
+
+    Future<String> to(String url) => TokenManager.getAccessToken(url);
+
+    expect(await to('https://a.test/drive/api'), 'OLD');
+    expect(await to('https://b.test/api'), '');
+    expect(await to('https://a.test/other'), '');
+    expect(await to('http://a.test/drive/api'), '');
   });
 
   test('avisa de http salvo en este equipo', () {

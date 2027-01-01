@@ -373,13 +373,11 @@ class _LoginState extends State<Login> {
         }
         ticket = (await _captcha!).ticket;
       }
-      // 4. 保存站点配置并登录（V4 JWT）
-      await SpUtils.setString('CurrentBaseUrl', siteUrl);
-      await SpUtils.setString('CurrentTitle', config['title']?.toString() ?? '');
+      // 4. 登录（V4 JWT）；站点配置在成功后才保存
       dynamic result;
       try {
         result = await AuthApi.login(
-            _emailController.text, _passwordController.text,
+            siteUrl, _emailController.text, _passwordController.text,
             captcha: _captchaController.text.trim(), ticket: ticket);
       } finally {
         // ticket 一次性：无论结果如何都换新图（含 2FA 取消后重新登录）
@@ -403,7 +401,7 @@ class _LoginState extends State<Login> {
           setState(() => _busy = true);
           // 验证器常以「123 456」形式复制
           result = await AuthApi.login2FA(
-              otp.replaceAll(RegExp(r'\s'), ''), sessionId);
+              siteUrl, otp.replaceAll(RegExp(r'\s'), ''), sessionId);
           label = l10n.twoFactorWrongCode;
         } while (result['code'] == 40022); // 验证码错误：会话仍有效，可重试
       }
@@ -443,9 +441,6 @@ class _LoginState extends State<Login> {
             result['msg']?.toString() ?? l10n.wrongCredentials);
       }
       if (!mounted || !context.mounted) return;
-      await SpUtils.setString('CurrentBaseUrl', siteUrl);
-      await SpUtils.setString('CurrentTitle', config['title']?.toString() ?? '');
-      if (!context.mounted) return;
       await _finalizeLogin(
           context, result, siteUrl, result['data']['user']['email'] as String);
     } catch (e) {
@@ -523,11 +518,15 @@ class _LoginState extends State<Login> {
     // 保存 token 对
     final token = result['data']['token'];
     await TokenManager.saveTokens(
+      siteUrl: siteUrl,
       accessToken: token['access_token'],
       refreshToken: token['refresh_token'],
       accessExpires: DateTime.parse(token['access_expires']),
       refreshExpires: DateTime.parse(token['refresh_expires']),
     );
+
+    await SpUtils.setString('CurrentBaseUrl', siteUrl);
+    await SpUtils.setString('CurrentTitle', _siteName);
 
     // 加载本地账号
     Map<String, dynamic> userInfo = {

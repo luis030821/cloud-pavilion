@@ -19,7 +19,7 @@ Future<void> endSession(String siteUrl, String userName) async {
       'refresh_token'];
   if (current) {
     await SpUtils.setBool('isLogin', false);
-    final active = await TokenManager.getRefreshToken();
+    final active = await TokenManager.getRefreshToken('$siteUrl/');
     if (active.isNotEmpty) refresh = active;
     await TokenManager.clear();
   }

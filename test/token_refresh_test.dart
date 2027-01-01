@@ -76,7 +76,7 @@ void main() {
       expiredStatus = status;
       expect(await get(), {'code': 0, 'data': 'ok'});
       expect(hits, ['file Bearer old', 'refresh -', 'file Bearer new']);
-      expect(await TokenManager.getRefreshToken(), 'r2');
+      expect(await TokenManager.getRefreshToken('http://127.0.0.1:${server.port}/'), 'r2');
     });
   }
 
@@ -92,7 +92,7 @@ void main() {
       refreshBody = body;
       await expectLater(get(), throwsA(isA<DioException>()));
       expect(AuthState.isLoggedIn.value, isTrue);
-      expect(await TokenManager.getRefreshToken(), 'r');
+      expect(await TokenManager.getRefreshToken('http://127.0.0.1:${server.port}/'), 'r');
     }
   });
 
@@ -100,6 +100,6 @@ void main() {
     refreshBody = {'code': 40020, 'msg': 'Failed to issue token pair'};
     await expectLater(get(), throwsA(isA<DioException>()));
     expect(AuthState.isLoggedIn.value, isFalse);
-    expect(await TokenManager.getRefreshToken(), '');
+    expect(await TokenManager.getRefreshToken('http://127.0.0.1:${server.port}/'), '');
   });
 }
