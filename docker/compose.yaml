@@ -1,10 +1,72 @@
-# CloudPavilion web client. The Cloudreve server must allow this origin via CORS.
+# Cloudreve V4 (admin panel) and the CloudPavilion web client.
+# Create a .env file next to this one:
+#   POSTGRES_USER=cloudreve
+#   POSTGRES_PASSWORD=change-me
+#   POSTGRES_DB=cloudreve
+#   CORS=https://drive.example.com
+#   API_URL=https://admin.drive.example.com
 services:
-  web:
-    image: ghcr.io/luis030821/cloud-pavilion-web:latest
+  cloudreve:
+    image: cloudreve/cloudreve:4.20.0
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
     ports:
-      - "8080:80"
+      - "127.0.0.1:5212:5212"
+    environment:
+      - CR_CONF_Database.Type=postgres
+      - CR_CONF_Database.Host=postgresql
+      - CR_CONF_Database.User=${POSTGRES_USER}
+      - CR_CONF_Database.Password=${POSTGRES_PASSWORD}
+      - CR_CONF_Database.Name=${POSTGRES_DB}
+      - CR_CONF_Database.Port=5432
+      - CR_CONF_Redis.Server=redis:6379
+      - CR_CONF_CORS.AllowOrigins=${CORS}
+      - CR_CONF_CORS.AllowMethods=GET,POST,PUT,PATCH,DELETE,OPTIONS
+      # Listed one by one: browsers never match Authorization against "*".
+      - CR_CONF_CORS.AllowHeaders=Authorization,X-Cloudreve-Token,X-Cr-Client-Id,Content-Type,Content-Length,Range
+      - CR_CONF_CORS.ExposeHeaders=ETag
+      - CR_CONF_CORS.AllowCredentials=true
+    volumes:
+      - cloudreve_data:/cloudreve/data
+
+  web:
+    image: ghcr.io/luis030821/cloud-pavilion-web:1.10.1
+    restart: unless-stopped
+    depends_on:
+      - cloudreve
+    ports:
+      - "127.0.0.1:8080:80"
     environment:
       # Cloudreve address prefilled on the login screen, as seen by the browser.
-      - API_URL=https://admin.example.com
+      - API_URL=${API_URL}
+
+  postgresql:
+    image: postgres:17
     restart: unless-stopped
+    environment:
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+      - POSTGRES_DB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:8.4.0
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+volumes:
+  cloudreve_data:
+  postgres_data:
+  redis_data:

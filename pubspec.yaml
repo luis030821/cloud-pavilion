@@ -76,6 +76,8 @@ dependencies:
   photo_manager: ^3.13.0
   workmanager: ^0.10.11
   qr_flutter: ^4.1.0
+  # <input> reales en el login web (gestores de contraseñas)
+  web: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

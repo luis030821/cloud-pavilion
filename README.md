@@ -44,17 +44,29 @@ The target is one app on every platform: Android, iOS, Linux, Windows, macOS and
 
 ## Screenshots
 
-| Files                          | Categories                        | Transfers                          |
-| ------------------------------ | --------------------------------- | ---------------------------------- |
-| ![Files](images/存储页.jpg)    | ![Categories](images/分类页.jpg)  | ![Transfers](images/传输页.jpg)    |
+### Desktop and web
 
-| Login                          | Profile                           | Accounts                           |
-| ------------------------------ | --------------------------------- | ---------------------------------- |
-| ![Login](images/登录页.jpg)    | ![Profile](images/用户页.jpg)     | ![Accounts](images/账户管理.jpg)   |
+| Files | Grid view |
+| ----- | --------- |
+| ![Files](images/screenshots/files.png) | ![Grid view](images/screenshots/grid.png) |
 
-| Image preview                            | Music player                             |
-| ---------------------------------------- | ---------------------------------------- |
-| ![Image preview](images/图片预览效果.jpg) | ![Music player](images/音乐播放器.jpg)   |
+| Image preview | Music player |
+| ------------- | ------------ |
+| ![Image preview](images/screenshots/preview.png) | ![Music player](images/screenshots/music.png) |
+
+| Image category | Account |
+| -------------- | ------- |
+| ![Image category](images/screenshots/gallery.png) | ![Account](images/screenshots/profile.png) |
+
+| Login |
+| ----- |
+| ![Login](images/screenshots/login.png) |
+
+### Mobile layout
+
+| Files | Categories | Account |
+| ----- | ---------- | ------- |
+| ![Files on a phone](images/screenshots/mobile-files.png) | ![Categories on a phone](images/screenshots/mobile-categories.png) | ![Account on a phone](images/screenshots/mobile-account.png) |
 
 ## Platforms
 
@@ -70,31 +82,31 @@ Downloads are on [GitHub Releases](https://github.com/luis030821/cloud-pavilion/
 
 ## Recommended deployment
 
-Run both web interfaces side by side, on separate subdomains:
+Run both web interfaces side by side, on separate subdomains. The main address goes to CloudPavilion, the simple, easy to use, multiplatform one; the full, more complex Cloudreve interface stays as the admin panel:
 
 | Address             | What it serves                      | Who uses it                     |
 | ------------------- | ----------------------------------- | ------------------------------- |
-| `admin.example.com` | Cloudreve V4 with its own frontend  | Administrators and power users  |
-| `app.example.com`   | CloudPavilion web                   | Everyone else                   |
+| `admin.drive.example.com` | Cloudreve V4 with its own frontend  | Administrators and power users  |
+| `drive.example.com`   | CloudPavilion web                   | Everyone else                   |
 
 Both use the same accounts and files. CloudPavilion has no server of its own.
 
-1. Deploy Cloudreve V4 and publish it at `https://admin.example.com`.
-2. Run the CloudPavilion web image with [`docker/compose.yaml`](docker/compose.yaml) (port 8080) and publish it at `https://app.example.com` behind your reverse proxy. Set `API_URL=https://admin.example.com` to prefill the site address on the login screen.
-3. Allow the web app's origin in Cloudreve. In `conf.ini`, then restart Cloudreve:
+1. [`docker/compose.yaml`](docker/compose.yaml) runs everything: Cloudreve (port 5212), PostgreSQL, Redis and CloudPavilion web (port 8080). Create the `.env` file described at the top of it and run `docker compose up -d`.
+2. In your reverse proxy, publish port 5212 as `https://admin.drive.example.com` and port 8080 as `https://drive.example.com`.
+3. The compose file already allows the web app's origin. If you run Cloudreve another way, set it in `conf.ini` and restart:
 
    ```ini
    [CORS]
-   AllowOrigins = https://app.example.com
+   AllowOrigins = https://drive.example.com
    AllowMethods = GET,POST,PUT,PATCH,DELETE,OPTIONS
    AllowHeaders = Authorization,X-Cloudreve-Token,X-Cr-Client-Id,Content-Type,Content-Length
    ExposeHeaders = ETag
    ```
 
-4. Open `https://app.example.com` and sign in; the site address is `https://admin.example.com`.
+4. Open `https://drive.example.com` and sign in; the site address is `https://admin.drive.example.com`.
 
 Native apps don't need CORS: just use the Cloudreve address when signing in.
-If files are stored in S3, OSS, COS or another external storage, that bucket also has to allow `https://app.example.com`.
+If files are stored in S3, OSS, COS or another external storage, that bucket also has to allow `https://drive.example.com`.
 
 ## Development
 

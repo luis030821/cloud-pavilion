@@ -23,6 +23,7 @@ import 'package:cloudpavilion/util/WorkflowTaskManager.dart';
 import 'dart:convert';
 
 import '../../config/SlideUpPageRoute.dart';
+import 'native_input.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
 /// 登录页（站点绑定 + 账号密码登录合并单页）
@@ -380,6 +381,7 @@ class _LoginState extends State<Login> {
             title: l10n.twoFactorTitle,
             label: label,
             keyboardType: TextInputType.number,
+            autocomplete: 'one-time-code',
           );
           if (otp == null || !mounted) return; // 用户取消
           setState(() => _busy = true);
@@ -586,25 +588,46 @@ class _LoginField extends StatelessWidget {
         border: Border.all(color: AppColors.line, width: 1.5),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscure,
-        keyboardType: keyboardType,
-        autofillHints: autofillHints,
-        onSubmitted: onSubmitted,
-        style: TextStyle(fontSize: 15, color: AppColors.ink),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(color: AppColors.ink3),
-          border: InputBorder.none,
-          prefixIcon: Icon(icon, color: AppColors.ink3, size: 22),
-          suffixIcon: suffixIcon,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-        ),
-      ),
+      child: kIsWeb && autofillHints != null
+          ? InputDecorator(
+              decoration: _decoration(null),
+              child: SizedBox(
+                height: 22,
+                child: NativeInput(
+                  controller: controller,
+                  autocomplete: obscure || suffixIcon != null
+                      ? 'current-password'
+                      : 'username',
+                  obscure: obscure,
+                  placeholder: hintText,
+                  style: _textStyle,
+                  onSubmitted: onSubmitted,
+                ),
+              ),
+            )
+          : TextField(
+              controller: controller,
+              obscureText: obscure,
+              keyboardType: keyboardType,
+              autofillHints: autofillHints,
+              onSubmitted: onSubmitted,
+              style: _textStyle,
+              decoration: _decoration(hintText),
+            ),
     );
   }
+
+  TextStyle get _textStyle => TextStyle(fontSize: 15, color: AppColors.ink);
+
+  InputDecoration _decoration(String? hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: AppColors.ink3),
+        border: InputBorder.none,
+        prefixIcon: Icon(icon, color: AppColors.ink3, size: 22),
+        suffixIcon: suffixIcon,
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      );
 }
 
 /// 品牌 Logo 标记（渐变圆角方块 + 云图标）

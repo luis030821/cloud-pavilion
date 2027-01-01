@@ -10,6 +10,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import '../api/FileApi.dart';
 import '../enums/FileType.dart';
 import '../model/FileItemModel.dart';
+import '../page/login/native_input.dart';
 import '../page/tools/file_detail_extras.dart';
 import '../util/AppCache.dart';
 import '../util/ErrorText.dart';
@@ -1024,6 +1025,7 @@ Future<String?> showAppInput({
   bool autofocus = true,
   String? confirmText,
   TextInputType? keyboardType,
+  String? autocomplete, // en web usa un <input> real (gestores de contraseñas)
 }) {
   return showDialog<String>(
     context: context,
@@ -1035,6 +1037,7 @@ Future<String?> showAppInput({
       autofocus: autofocus,
       confirmText: confirmText ?? l10n.ok,
       keyboardType: keyboardType,
+      autocomplete: autocomplete,
     ),
   );
 }
@@ -1048,6 +1051,7 @@ class _AppInputDialog extends StatefulWidget {
   final bool autofocus;
   final String confirmText;
   final TextInputType? keyboardType;
+  final String? autocomplete;
 
   _AppInputDialog({
     required this.title,
@@ -1057,6 +1061,7 @@ class _AppInputDialog extends StatefulWidget {
     this.autofocus = true,
     required this.confirmText,
     this.keyboardType,
+    this.autocomplete,
   });
 
   @override
@@ -1093,13 +1098,30 @@ class _AppInputDialogState extends State<_AppInputDialog> {
           color: AppColors.ink,
         ),
       ),
-      content: TextField(
-        controller: _controller,
-        autofocus: widget.autofocus,
-        keyboardType: widget.keyboardType,
-        decoration: appFieldDecoration(widget.label, hint: widget.hint),
-        onSubmitted: (_) => _submit(),
-      ),
+      content: kIsWeb && widget.autocomplete != null
+          ? InputDecorator(
+              decoration: appFieldDecoration(widget.label),
+              child: SizedBox(
+                height: 22,
+                child: NativeInput(
+                  controller: _controller,
+                  autocomplete: widget.autocomplete!,
+                  obscure: false,
+                  placeholder: widget.hint ?? '',
+                  style: TextStyle(fontSize: 15, color: AppColors.ink),
+                  autofocus: widget.autofocus,
+                  label: widget.label,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+            )
+          : TextField(
+              controller: _controller,
+              autofocus: widget.autofocus,
+              keyboardType: widget.keyboardType,
+              decoration: appFieldDecoration(widget.label, hint: widget.hint),
+              onSubmitted: (_) => _submit(),
+            ),
       actions: [
         AppDialogButton(
           label: l10n.cancel,
