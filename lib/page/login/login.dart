@@ -66,6 +66,18 @@ class _LoginState extends State<Login> {
   void initState() {
     super.initState();
     getTitle();
+    if (kIsWeb) _loadDefaultSite();
+  }
+
+  /// La imagen Docker publica API_URL en config.json; sin él, campo vacío
+  void _loadDefaultSite() async {
+    try {
+      final res = await Dio().get('${Uri.base.resolve('config.json')}');
+      final url = res.data['apiUrl'] as String;
+      if (mounted && _siteAddrController.text.isEmpty) {
+        _siteAddrController.text = url;
+      }
+    } catch (_) {}
   }
 
   @override

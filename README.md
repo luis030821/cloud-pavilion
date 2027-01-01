@@ -80,7 +80,7 @@ Run both web interfaces side by side, on separate subdomains:
 Both use the same accounts and files. CloudPavilion has no server of its own.
 
 1. Deploy Cloudreve V4 and publish it at `https://admin.example.com`.
-2. Run the CloudPavilion web image with [`docker/compose.yaml`](docker/compose.yaml) (port 8080) and publish it at `https://app.example.com` behind your reverse proxy.
+2. Run the CloudPavilion web image with [`docker/compose.yaml`](docker/compose.yaml) (port 8080) and publish it at `https://app.example.com` behind your reverse proxy. Set `API_URL=https://admin.example.com` to prefill the site address on the login screen.
 3. Allow the web app's origin in Cloudreve. In `conf.ini`, then restart Cloudreve:
 
    ```ini
@@ -91,7 +91,7 @@ Both use the same accounts and files. CloudPavilion has no server of its own.
    ExposeHeaders = ETag
    ```
 
-4. Open `https://app.example.com` and sign in with `https://admin.example.com` as the site address.
+4. Open `https://app.example.com` and sign in; the site address is `https://admin.example.com`.
 
 Native apps don't need CORS: just use the Cloudreve address when signing in.
 If files are stored in S3, OSS, COS or another external storage, that bucket also has to allow `https://app.example.com`.
