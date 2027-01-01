@@ -640,13 +640,13 @@ abstract class AppLocalizations {
   /// No description provided for @passwordTooShort.
   ///
   /// In es, this message translates to:
-  /// **'La contraseña nueva debe tener al menos 6 caracteres'**
+  /// **'La contraseña debe tener al menos 6 caracteres'**
   String get passwordTooShort;
 
   /// No description provided for @passwordMismatch.
   ///
   /// In es, this message translates to:
-  /// **'Las contraseñas nuevas no coinciden'**
+  /// **'Las contraseñas no coinciden'**
   String get passwordMismatch;
 
   /// No description provided for @passwordChanged.
@@ -1932,6 +1932,72 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Escribe tu contraseña'**
   String get passwordRequired;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Olvidaste tu contraseña?'**
+  String get forgotPassword;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear cuenta'**
+  String get createAccount;
+
+  /// No description provided for @registerDisabled.
+  ///
+  /// In es, this message translates to:
+  /// **'Este sitio no permite registrarse'**
+  String get registerDisabled;
+
+  /// No description provided for @accountCreated.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuenta creada. Ya puedes iniciar sesión'**
+  String get accountCreated;
+
+  /// No description provided for @activationEmailSent.
+  ///
+  /// In es, this message translates to:
+  /// **'Te enviamos un correo para activar tu cuenta'**
+  String get activationEmailSent;
+
+  /// No description provided for @emailInUse.
+  ///
+  /// In es, this message translates to:
+  /// **'Ese correo ya está registrado'**
+  String get emailInUse;
+
+  /// No description provided for @resetEmailSent.
+  ///
+  /// In es, this message translates to:
+  /// **'Te enviamos un correo para restablecer la contraseña'**
+  String get resetEmailSent;
+
+  /// No description provided for @passwordConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar contraseña'**
+  String get passwordConfirm;
+
+  /// No description provided for @searchContent.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar en el contenido'**
+  String get searchContent;
+
+  /// No description provided for @openInOffice.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir con Office'**
+  String get openInOffice;
+
+  /// No description provided for @officeUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El editor online del sitio no está disponible para este archivo'**
+  String get officeUnavailable;
 
   /// No description provided for @captchaHint.
   ///

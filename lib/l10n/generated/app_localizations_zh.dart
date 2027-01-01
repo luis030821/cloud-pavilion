@@ -309,10 +309,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sameFolderError => '目标文件夹与源位置相同';
 
   @override
-  String get passwordTooShort => '新密码至少 6 位';
+  String get passwordTooShort => '密码至少 6 位';
 
   @override
-  String get passwordMismatch => '两次输入的新密码不一致';
+  String get passwordMismatch => '两次输入的密码不一致';
 
   @override
   String get passwordChanged => '密码修改成功，请重新登录';
@@ -1046,6 +1046,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get passwordRequired => '密码不能为空';
+
+  @override
+  String get forgotPassword => '忘记密码？';
+
+  @override
+  String get createAccount => '注册账号';
+
+  @override
+  String get registerDisabled => '该站点未开放注册';
+
+  @override
+  String get accountCreated => '注册成功，现在可以登录了';
+
+  @override
+  String get activationEmailSent => '我们已发送激活邮件，请查收';
+
+  @override
+  String get emailInUse => '该邮箱已被注册';
+
+  @override
+  String get resetEmailSent => '我们已发送密码重置邮件，请查收';
+
+  @override
+  String get passwordConfirm => '确认密码';
+
+  @override
+  String get searchContent => '搜索内容';
+
+  @override
+  String get openInOffice => '用 Office 打开';
+
+  @override
+  String get officeUnavailable => '站点的在线编辑器无法打开此文件';
 
   @override
   String get captchaHint => '图中的验证码';

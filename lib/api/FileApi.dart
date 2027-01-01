@@ -44,6 +44,7 @@ class FileApi {
   static void clearAllCache() {
     _listCache.clear();
     _infoCache.clear();
+    _explorerConfig.clear();
     // 直链 URL 缓存随账号一并清空，防止跨账号复用
     _urlCache.clear();
     _urlCacheExpiryAt.clear();
@@ -608,6 +609,118 @@ class FileApi {
         data: Uint8List.fromList(utf8.encode(content)),
         options: Options(contentType: 'application/octet-stream'));
     invalidateListCache();
+  }
+
+  // ---------- 站点 explorer 配置（全文搜索 / WOPI 查看器，按站点缓存） ----------
+
+  static final Map<String, Map<String, dynamic>> _explorerConfig = {};
+
+  /// 读取站点 explorer 配置；失败时返回 null 且不缓存（下次重试）
+  static Future<Map<String, dynamic>?> _getExplorerConfig() async {
+    final site = await _sitePrefix();
+    final cached = _explorerConfig[site];
+    if (cached != null) return cached;
+    try {
+      final result = await DioUtil()
+          .request('/api/v4/site/config/explorer', method: DioMethod.get);
+      final data = result['data'];
+      if (data is! Map) return null;
+      final map = Map<String, dynamic>.from(data);
+      _explorerConfig[site] = map;
+      return map;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 站点是否启用全文搜索（文档内容检索）
+  static Future<bool> isFtsEnabled() async =>
+      (await _getExplorerConfig())?['full_text_search'] == true;
+
+  /// 全文搜索；返回 data（hits: [{file, content}] + total）。
+  /// 翻页用 [offset]（服务端按其页大小返回，total 为总数）
+  static Future<Map<String, dynamic>> searchFullText(String query,
+      {int offset = 0}) async {
+    final result = await DioUtil().request('/api/v4/file/search',
+        method: DioMethod.get,
+        params: {'query': query, if (offset > 0) 'offset': offset});
+    final data = result['data'];
+    return data is Map
+        ? Map<String, dynamic>.from(data)
+        : <String, dynamic>{'hits': const [], 'total': 0};
+  }
+
+  /// 站点是否配置了覆盖 [ext] 的 WOPI 查看器（在线编辑 docx / xlsx 等）
+  static Future<bool> hasOfficeViewer(String ext) async =>
+      await _wopiViewerId(ext) != null;
+
+  /// 用站点的 WOPI 查看器在线打开文件：创建查看会话并返回可访问地址。
+  /// 返回 null 表示站点没有覆盖该后缀的查看器；会话创建失败抛异常
+  static Future<String?> openInOfficeUrl(String uri, String ext,
+      {bool dark = false, String lang = 'en'}) async {
+    final viewerId = await _wopiViewerId(ext);
+    if (viewerId == null) return null;
+    final result = await DioUtil().request('/api/v4/file/viewerSession',
+        method: DioMethod.put,
+        data: {'uri': uri, 'viewer_id': viewerId, 'preferred_action': 'edit'});
+    final data = result['data'];
+    final session = data is Map ? data['session'] : null;
+    final src = data is Map ? data['wopi_src']?.toString() ?? '' : '';
+    if (src.isEmpty || session is! Map) {
+      throw DebugReportException(l10n.officeUnavailable);
+    }
+    return buildWopiUrl(src, Map<String, dynamic>.from(session),
+        dark: dark, lang: lang);
+  }
+
+  /// 拼接 WOPI 打开地址：动作地址已含 WOPISrc 与查询模板。服务端把发现模板
+  /// 里的语言占位符换成 'lng'（lang / UI_LLCC / DC_LLCC）、主题换成
+  /// 'darkmode'（Collabora 的 THEME_ID，1=浅色 2=深色）；这里填实际值，
+  /// 令牌按 WOPI 规范走查询参数。只改已有参数的值，不猜模板键名
+  @visibleForTesting
+  static String buildWopiUrl(String src, Map<String, dynamic> session,
+      {required bool dark, required String lang}) {
+    final u = Uri.parse(src);
+    final q = Map<String, String>.from(u.queryParameters);
+    final lng = lang.toLowerCase();
+    final theme = dark ? '2' : '1';
+    for (final k in q.keys.toList()) {
+      if (k == 'lang' || k == 'UI_LLCC' || k == 'DC_LLCC') q[k] = lng;
+      if (k == 'THEME_ID' || k == 'darkmode') q[k] = theme;
+    }
+    q['access_token'] = session['access_token']?.toString() ?? '';
+    q['access_token_ttl'] = session['expires']?.toString() ?? '0';
+    return u.replace(queryParameters: q).toString();
+  }
+
+  /// 在站点配置里找覆盖 [ext] 的 WOPI 查看器 ID；
+  /// default_viewer_mapping 优先，其次第一个声明该后缀的查看器
+  static Future<String?> _wopiViewerId(String ext) async {
+    final config = await _getExplorerConfig();
+    if (config == null) return null;
+    final groups = config['file_viewers'];
+    final wopis = <Map<String, dynamic>>[
+      if (groups is List)
+        for (final g in groups)
+          if (g is Map)
+            for (final v in (g['viewers'] ?? const []) as List)
+              if (v is Map && v['type'] == 'wopi' && v['disabled'] != true)
+                Map<String, dynamic>.from(v),
+    ];
+    if (wopis.isEmpty) return null;
+    final mapping = config['default_viewer_mapping'];
+    if (mapping is Map) {
+      final id = mapping[ext]?.toString();
+      if (wopis.any((v) => v['id']?.toString() == id)) return id;
+    }
+    for (final v in wopis) {
+      final exts = v['exts'];
+      if (exts is List &&
+          exts.map((e) => e.toString().toLowerCase()).contains(ext)) {
+        return v['id']?.toString();
+      }
+    }
+    return null;
   }
 }
 

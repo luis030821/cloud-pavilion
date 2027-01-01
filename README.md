@@ -29,7 +29,7 @@ The target is one app on every platform: Android, iOS, Linux, Windows, macOS and
 - **Favorite folders**: synced with the pinned items in the Cloudreve web sidebar
 - **Categories**: images, videos, music and documents, with image and video galleries grouped by month
 - **Preview**: images, video, audio, PDF, Markdown and text; video resume and playback speed
-- **Search**: filter by type, optionally within the current folder
+- **Search**: filter by type, optionally within the current folder; if the server enables it, full-text search over file contents with matched snippets
 - **Drag and drop upload** (desktop and web)
 - **Music player**: background playback, system media notification, loop modes, cover cache
 - **Computer sync**: two-way folder sync on Linux and Windows, viewable and editable from the phone
@@ -39,6 +39,8 @@ The target is one app on every platform: Android, iOS, Linux, Windows, macOS and
 - **Trash**: restore, delete permanently, empty
 - **Sharing**: create, edit and delete share links, and save links shared by others
 - **Security**: password login with 2FA, fingerprint login, multiple accounts, app lock
+- **Account**: create a new account and request a password reset email from the login screen (image captcha included)
+- **Office editing** (web): open documents and spreadsheets with the server's WOPI editor (Collabora, Office Online…) in a new browser tab
 - **Comfort**: dark and light themes, automatic cache cleanup, update check
 - **Languages**: English, Español, 中文 (follows the system by default)
 

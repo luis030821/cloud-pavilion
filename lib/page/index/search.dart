@@ -90,6 +90,18 @@ class _SearchPageState extends State<SearchPage>
   _Filter? _filter;
   bool _inFolder = false;
 
+  /// 站点是否启用全文搜索（文档内容检索）
+  bool _ftsEnabled = false;
+
+  /// 内容搜索模式：结果来自 /file/search 而非按文件名过滤
+  bool _inContent = false;
+
+  /// 内容搜索的匹配片段（按文件 URI）
+  Map<String, String> _snippets = {};
+
+  /// 内容搜索的总命中数（offset 翻页判断用）
+  int _ftsTotal = 0;
+
   /// 搜索序号：丢弃旧请求的结果
   int _seq = 0;
 
@@ -112,8 +124,23 @@ class _SearchPageState extends State<SearchPage>
   /// 是否正在加载下一页（防重复触发）
   bool _loadingMore = false;
 
-  /// 是否还有更多结果可加载
-  bool get _hasMore => _nextToken.isNotEmpty;
+  /// 是否还有更多结果可加载（内容搜索按总数判断，名字搜索按游标）
+  bool get _hasMore =>
+      _inContent ? _results.length < _ftsTotal : _nextToken.isNotEmpty;
+
+  /// 行副标题：内容搜索显示匹配片段，其余按文件夹 / 大小
+  String _metaFor(FileItemModel obj) {
+    if (_inContent) {
+      final snippet =
+          _snippets[obj.path]?.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (snippet != null && snippet.isNotEmpty) {
+        return snippet.length > 90
+            ? '${snippet.substring(0, 90)}…'
+            : snippet;
+      }
+    }
+    return obj.isDir ? l10n.folder : formatBytes(obj.size);
+  }
 
   /// 停止输入后自动搜索
   Timer? _typing;
@@ -122,6 +149,9 @@ class _SearchPageState extends State<SearchPage>
   void initState() {
     super.initState();
     _syncRecents();
+    FileApi.isFtsEnabled().then((v) {
+      if (mounted) setState(() => _ftsEnabled = v);
+    });
   }
 
   /// 读取最近搜索（按站点 + 账号隔离）；传入 [keyword] 时一并记录
@@ -160,6 +190,8 @@ class _SearchPageState extends State<SearchPage>
         _keyword = '';
         _results = [];
         _nextToken = '';
+        _snippets = {};
+        _ftsTotal = 0;
         _error = null;
       });
       return;
@@ -185,14 +217,39 @@ class _SearchPageState extends State<SearchPage>
     });
     if (remember) _syncRecents(kw);
     try {
-      final data = await FileApi.listFiles(_uriFor(kw), useCache: false);
-      if (!mounted || seq != _seq) return;
-      final page = FileListPage.fromData(data);
-      setState(() {
-        _results = page.items;
-        _nextToken = page.nextToken;
-        _loading = false;
-      });
+      if (_inContent) {
+        final data = await FileApi.searchFullText(kw);
+        if (!mounted || seq != _seq) return;
+        final hits = (data['hits'] as List?) ?? const [];
+        setState(() {
+          _results = hits
+              .whereType<Map>()
+              .where((h) => h['file'] is Map)
+              .map((h) =>
+                  FileItemModel.fromJson(Map<String, dynamic>.from(h['file'])))
+              .toList();
+          _snippets = {
+            for (final h in hits.whereType<Map>())
+              if (h['file'] is Map)
+                (h['file'] as Map)['path']?.toString() ?? '':
+                    (h['content'] ?? '').toString(),
+          };
+          _ftsTotal = (data['total'] as num?)?.toInt() ?? 0;
+          _nextToken = '';
+          _loading = false;
+        });
+      } else {
+        final data = await FileApi.listFiles(_uriFor(kw), useCache: false);
+        if (!mounted || seq != _seq) return;
+        final page = FileListPage.fromData(data);
+        setState(() {
+          _results = page.items;
+          _nextToken = page.nextToken;
+          _snippets = {};
+          _ftsTotal = 0;
+          _loading = false;
+        });
+      }
       _fill();
     } catch (e) {
       if (!mounted || seq != _seq) return;
@@ -211,6 +268,30 @@ class _SearchPageState extends State<SearchPage>
     final seq = _seq;
     _loadingMore = true;
     try {
+      if (_inContent) {
+        final data =
+            await FileApi.searchFullText(_keyword, offset: _results.length);
+        if (!mounted || seq != _seq) return false;
+        final hits = (data['hits'] as List?) ?? const [];
+        final more = hits
+            .whereType<Map>()
+            .where((h) => h['file'] is Map)
+            .map((h) =>
+                FileItemModel.fromJson(Map<String, dynamic>.from(h['file'])))
+            .toList();
+        setState(() {
+          _results = [..._results, ...more];
+          _snippets = {
+            ..._snippets,
+            for (final h in hits.whereType<Map>())
+              if (h['file'] is Map)
+                (h['file'] as Map)['path']?.toString() ?? '':
+                    (h['content'] ?? '').toString(),
+          };
+          _ftsTotal = (data['total'] as num?)?.toInt() ?? _ftsTotal;
+        });
+        return true;
+      }
       final data = await FileApi.listFiles(_uriFor(_keyword),
           nextPageToken: _nextToken, useCache: false);
       if (!mounted || seq != _seq) return false;
@@ -253,6 +334,17 @@ class _SearchPageState extends State<SearchPage>
                 selected: _inFolder,
                 onSelected: (v) {
                   setState(() => _inFolder = v);
+                  _search(_keyword.isEmpty ? _controller.text : _keyword);
+                },
+              ),
+              const SizedBox(width: 8),
+            ],
+            if (_ftsEnabled) ...[
+              FilterChip(
+                label: Text(l10n.searchContent),
+                selected: _inContent,
+                onSelected: (v) {
+                  setState(() => _inContent = v);
                   _search(_keyword.isEmpty ? _controller.text : _keyword);
                 },
               ),
@@ -476,7 +568,7 @@ class _SearchPageState extends State<SearchPage>
           FileRow(
             type: obj.type,
             name: obj.name,
-            meta: obj.isDir ? l10n.folder : formatBytes(obj.size),
+            meta: _metaFor(obj),
             selected: isSelected,
             leading: selectionMode
                 ? Row(

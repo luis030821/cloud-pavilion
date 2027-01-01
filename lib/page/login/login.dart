@@ -249,6 +249,20 @@ class _LoginState extends State<Login> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            children: [
+                              TextButton(
+                                onPressed: _sendResetEmail,
+                                child: Text(l10n.forgotPassword),
+                              ),
+                              TextButton(
+                                onPressed: _register,
+                                child: Text(l10n.createAccount),
+                              ),
+                            ],
+                          ),
                           const Spacer(),
                         ],
                       )),
@@ -448,6 +462,118 @@ class _LoginState extends State<Login> {
     }
   }
 
+  /// 注册 / 重置邮件使用的界面语言（用户选择优先，其次系统语言）
+  String get _lang => LocaleController.selected.isNotEmpty
+      ? LocaleController.selected
+      : WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+
+  /// 找回密码：校验站点，询问邮箱（站点要求时带验证码），发送重设邮件
+  Future<void> _sendResetEmail() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final site = await _prepareSite();
+      if (site == null) return;
+      final (siteUrl, _) = site;
+      final config = await AuthApi.getConfig(siteUrl, 'login');
+      if (!mounted) return;
+      // 对话框交互期间不再占用忙碌状态
+      setState(() => _busy = false);
+      final email = await showAppInput(
+        context: context,
+        title: l10n.forgotPassword,
+        label: l10n.email,
+        initial: _emailController.text,
+        keyboardType: TextInputType.emailAddress,
+      );
+      if (email == null || email.trim().isEmpty || !mounted) return;
+      String? captcha, ticket;
+      if (config['forget_captcha'] == true) {
+        final c = await _askCaptcha(siteUrl);
+        if (c == null || !mounted) return;
+        (captcha, ticket) = c;
+      }
+      final result = await AuthApi.sendResetEmail(siteUrl, email.trim(),
+          captcha: captcha, ticket: ticket, language: _lang);
+      if (!mounted) return;
+      if (result['code'] != 0) {
+        throw DebugReportException(
+            result['msg']?.toString() ?? l10n.unknownError);
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(appSnack(l10n.resetEmailSent));
+    } catch (e) {
+      if (mounted && context.mounted) _showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 注册新账号（站点开启注册时）：表单提交，成功后预填邮箱方便登录
+  Future<void> _register() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final site = await _prepareSite();
+      if (site == null) return;
+      final (siteUrl, _) = site;
+      final config = await AuthApi.getConfig(siteUrl, 'login');
+      if (config['register_enabled'] != true) {
+        throw DebugReportException(l10n.registerDisabled);
+      }
+      if (!mounted) return;
+      // 对话框交互期间不再占用忙碌状态（其自带表单与提示）
+      setState(() => _busy = false);
+      final form =
+          await _showRegisterDialog(siteUrl, config['reg_captcha'] == true);
+      if (form == null || !mounted) return;
+      final result = await AuthApi.register(siteUrl, form.email, form.password,
+          captcha: form.captcha.isEmpty ? null : form.captcha,
+          ticket: form.ticket.isEmpty ? null : form.ticket,
+          language: _lang);
+      if (!mounted) return;
+      final code = result['code'];
+      if (code == 40032) throw DebugReportException(l10n.emailInUse);
+      if (code != 0 && code != 203) {
+        throw DebugReportException(
+            result['msg']?.toString() ?? l10n.unknownError);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(appSnack(
+          code == 203 ? l10n.activationEmailSent : l10n.accountCreated));
+      _emailController.text = form.email;
+    } catch (e) {
+      if (mounted && context.mounted) _showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 图形验证码弹窗（找回密码用）：点图换新，返回输入码与 ticket；取消为 null
+  Future<(String, String)?> _askCaptcha(String siteUrl) =>
+      showDialog<(String, String)>(
+        context: context,
+        builder: (_) => _CaptchaAsk(siteUrl: siteUrl),
+      );
+
+  /// 注册表单弹窗：邮箱 + 密码 + 确认（站点要求时含图形验证码）；
+  /// 取消返回 null
+  Future<
+      ({String email, String password, String captcha, String ticket})?> _showRegisterDialog(
+      String siteUrl, bool needCaptcha) async {
+    final result = await showDialog<(String, String, String, String)>(
+      context: context,
+      builder: (_) =>
+          _RegisterForm(siteUrl: siteUrl, needCaptcha: needCaptcha),
+    );
+    if (result == null) return null;
+    return (
+      email: result.$1,
+      password: result.$2,
+      captcha: result.$3,
+      ticket: result.$4
+    );
+  }
+
   /// 登录失败统一提示：解析常见异常为中文文案并用 SnackBar 显示
   void _showError(BuildContext context, Object e) {
     String msg;
@@ -583,6 +709,229 @@ class _LoginState extends State<Login> {
   convertAvatar(String siteUrl, Map<String, dynamic> jsonData) {
     String avatar = siteUrl + '/api/v4/user/avatar/' + jsonData['id'];
     jsonData['avatar'] = avatar;
+  }
+}
+
+/// 图形验证码弹窗：图片 + 输入框；返回输入码与 ticket
+class _CaptchaAsk extends StatefulWidget {
+  final String siteUrl;
+  const _CaptchaAsk({required this.siteUrl});
+
+  @override
+  State<_CaptchaAsk> createState() => _CaptchaAskState();
+}
+
+class _CaptchaAskState extends State<_CaptchaAsk> {
+  final _controller = TextEditingController();
+  Future<({String ticket, Uint8List image})>? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _image = AuthApi.getCaptcha(widget.siteUrl);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _reload() =>
+      setState(() => _image = AuthApi.getCaptcha(widget.siteUrl));
+
+  Future<void> _submit() async {
+    final c = await _image;
+    final code = _controller.text.trim();
+    if (c == null || code.isEmpty || !mounted) return;
+    Navigator.pop(context, (code, c.ticket));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(l10n.captchaRequired),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 60,
+            child: FutureBuilder(
+              future: _image,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snap.hasData) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: _reload,
+                      child: Text('${l10n.captchaLoadFailed} ${l10n.retry}'),
+                    ),
+                  );
+                }
+                return InkWell(
+                  onTap: _reload,
+                  child: Image.memory(snap.data!.image,
+                      width: 240, height: 60,
+                      semanticLabel: l10n.captchaImageLabel),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(hintText: l10n.captchaHint),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(onPressed: _submit, child: Text(l10n.ok)),
+      ],
+    );
+  }
+}
+
+/// 注册表单：邮箱 + 密码 + 确认（站点要求时含图形验证码）
+class _RegisterForm extends StatefulWidget {
+  final String siteUrl;
+  final bool needCaptcha;
+  const _RegisterForm({required this.siteUrl, required this.needCaptcha});
+
+  @override
+  State<_RegisterForm> createState() => _RegisterFormState();
+}
+
+class _RegisterFormState extends State<_RegisterForm> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  final _captcha = TextEditingController();
+  Future<({String ticket, Uint8List image})>? _captchaImage;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.needCaptcha) {
+      _captchaImage = AuthApi.getCaptcha(widget.siteUrl);
+    }
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    _captcha.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    void fail(String msg) => setState(() => _error = msg);
+    if (_email.text.trim().isEmpty) return fail(l10n.emailRequired);
+    if (_password.text.length < 6) return fail(l10n.passwordTooShort);
+    if (_password.text != _confirm.text) return fail(l10n.passwordMismatch);
+    String? ticket;
+    if (widget.needCaptcha) {
+      if (_captcha.text.trim().isEmpty) return fail(l10n.captchaRequired);
+      final c = await _captchaImage;
+      if (c == null) return fail(l10n.captchaRequired);
+      ticket = c.ticket;
+    }
+    if (mounted) {
+      Navigator.pop(context, (
+        _email.text.trim(),
+        _password.text,
+        _captcha.text.trim(),
+        ticket ?? ''
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(l10n.createAccount),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [
+                AutofillHints.email,
+                AutofillHints.username
+              ],
+              decoration: InputDecoration(hintText: l10n.email),
+            ),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: InputDecoration(hintText: l10n.password),
+            ),
+            TextField(
+              controller: _confirm,
+              obscureText: true,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(hintText: l10n.passwordConfirm),
+            ),
+            if (widget.needCaptcha) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 60,
+                child: FutureBuilder(
+                  future: _captchaImage,
+                  builder: (context, snap) {
+                    if (snap.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (!snap.hasData) {
+                      return Center(
+                        child: TextButton(
+                          onPressed: () => setState(() =>
+                              _captchaImage = AuthApi.getCaptcha(widget.siteUrl)),
+                          child:
+                              Text('${l10n.captchaLoadFailed} ${l10n.retry}'),
+                        ),
+                      );
+                    }
+                    return InkWell(
+                      onTap: () => setState(() =>
+                          _captchaImage = AuthApi.getCaptcha(widget.siteUrl)),
+                      child: Image.memory(snap.data!.image,
+                          width: 240, height: 60,
+                          semanticLabel: l10n.captchaImageLabel),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _captcha,
+                decoration: InputDecoration(hintText: l10n.captchaHint),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: AppColors.danger)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(onPressed: _submit, child: Text(l10n.ok)),
+      ],
+    );
   }
 }
 

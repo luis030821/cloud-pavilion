@@ -81,6 +81,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SearchPage()));
     await waitFor(find.text('informe'));
     await tester.runAsync(() => server.close(force: true));
-    await tester.pump(const Duration(seconds: 5));
+    // 连接池的保活计时器最长 60s，需走到期再收尾
+    await tester.pump(const Duration(seconds: 70));
   });
 }

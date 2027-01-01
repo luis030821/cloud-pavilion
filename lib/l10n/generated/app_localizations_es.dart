@@ -353,10 +353,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get passwordTooShort =>
-      'La contraseña nueva debe tener al menos 6 caracteres';
+      'La contraseña debe tener al menos 6 caracteres';
 
   @override
-  String get passwordMismatch => 'Las contraseñas nuevas no coinciden';
+  String get passwordMismatch => 'Las contraseñas no coinciden';
 
   @override
   String get passwordChanged => 'Contraseña cambiada; vuelve a iniciar sesión';
@@ -1184,6 +1184,42 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get passwordRequired => 'Escribe tu contraseña';
+
+  @override
+  String get forgotPassword => '¿Olvidaste tu contraseña?';
+
+  @override
+  String get createAccount => 'Crear cuenta';
+
+  @override
+  String get registerDisabled => 'Este sitio no permite registrarse';
+
+  @override
+  String get accountCreated => 'Cuenta creada. Ya puedes iniciar sesión';
+
+  @override
+  String get activationEmailSent =>
+      'Te enviamos un correo para activar tu cuenta';
+
+  @override
+  String get emailInUse => 'Ese correo ya está registrado';
+
+  @override
+  String get resetEmailSent =>
+      'Te enviamos un correo para restablecer la contraseña';
+
+  @override
+  String get passwordConfirm => 'Confirmar contraseña';
+
+  @override
+  String get searchContent => 'Buscar en el contenido';
+
+  @override
+  String get openInOffice => 'Abrir con Office';
+
+  @override
+  String get officeUnavailable =>
+      'El editor online del sitio no está disponible para este archivo';
 
   @override
   String get captchaHint => 'Código de la imagen';

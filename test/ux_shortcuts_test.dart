@@ -23,7 +23,9 @@ void main() {
     await tester.runAsync(() async {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((req) async {
-        uris.add(req.uri.queryParameters['uri'] ?? '');
+        // 只记录搜索请求（uri 参数）；忽略新增的配置探测
+        final u = req.uri.queryParameters['uri'];
+        if (u != null) uris.add(u);
         final second = req.uri.queryParameters['next_page_token'] != null;
         req.response.headers.contentType = ContentType.json;
         req.response.write(jsonEncode(second

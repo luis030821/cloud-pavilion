@@ -350,11 +350,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The destination folder is the same as the source';
 
   @override
-  String get passwordTooShort =>
-      'The new password must be at least 6 characters';
+  String get passwordTooShort => 'Password must be at least 6 characters';
 
   @override
-  String get passwordMismatch => 'The new passwords don\'t match';
+  String get passwordMismatch => 'Passwords do not match';
 
   @override
   String get passwordChanged => 'Password changed; log in again';
@@ -1177,6 +1176,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordRequired => 'Enter your password';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get createAccount => 'Create account';
+
+  @override
+  String get registerDisabled => 'This site does not allow registration';
+
+  @override
+  String get accountCreated => 'Account created. You can now sign in';
+
+  @override
+  String get activationEmailSent =>
+      'We sent you an email to activate your account';
+
+  @override
+  String get emailInUse => 'That email is already registered';
+
+  @override
+  String get resetEmailSent => 'We sent you an email to reset your password';
+
+  @override
+  String get passwordConfirm => 'Confirm password';
+
+  @override
+  String get searchContent => 'Search in content';
+
+  @override
+  String get openInOffice => 'Open in Office';
+
+  @override
+  String get officeUnavailable =>
+      'The site\'s online editor is not available for this file';
 
   @override
   String get captchaHint => 'Code in the image';

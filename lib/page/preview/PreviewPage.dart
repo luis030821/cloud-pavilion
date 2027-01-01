@@ -21,6 +21,7 @@ import 'package:cloudpavilion/util/ExternalOpener.dart';
 import 'package:cloudpavilion/util/SpUtils.dart';
 import 'package:cloudpavilion/util/VideoPositions.dart';
 import 'package:cloudpavilion/util/unlockDelete.dart';
+import 'package:cloudpavilion/exception/DebugReportException.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 
@@ -82,6 +83,11 @@ class _PreviewPageState extends State<PreviewPage> {
   CancelToken? _openToken;
   double? _openProgress;
 
+  /// 站点能否为当前文档提供 WOPI 在线编辑（null=查询中）
+  bool? _wopiAvailable;
+  bool _checkingWopi = false;
+  bool _officeBusy = false;
+
   /// 文本阅读设置（字号 / 行距）
   double _fontSize = 16;
   double _lineHeight = 1.7;
@@ -92,6 +98,10 @@ class _PreviewPageState extends State<PreviewPage> {
   ];
   static const _videoExts = ['mp4', 'webm', 'mkv', 'avi', 'mov', '3gp',
     'm4v', 'flv', 'wmv', 'rmvb', 'mpg', 'mpeg',
+  ];
+  /// 在线编辑（WOPI）覆盖的 Office 后缀；是否可用取决于站点配置
+  static const _officeExts = [
+    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp',
   ];
   static const _textExts = [
     'txt', 'md', 'json', 'js', 'css', 'html', 'xml', 'yaml', 'yml',
@@ -128,11 +138,49 @@ class _PreviewPageState extends State<PreviewPage> {
     }
     _pageController = PageController(initialPage: _index);
     _setupVideo();
-    // 文档点开即用外部应用打开；体积可能很大的其他类型由用户点按钮
+    // 文档：站点提供 WOPI 在线编辑时由用户选择打开方式；否则保持原行为，
+    // 自动下载并用外部应用打开
     if (!_canPreview(_ext) && FileType.isDoc(_current.type, _current.name)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openExternal();
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _decideExternal());
+    }
+  }
+
+  /// 查询站点是否为当前文档配置了在线编辑；没有时自动用外部应用打开
+  Future<void> _decideExternal() async {
+    if (_checkingWopi) return;
+    _checkingWopi = true;
+    try {
+      final has = await FileApi.hasOfficeViewer(_ext);
+      if (!mounted) return;
+      setState(() => _wopiAvailable = has);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _wopiAvailable = false);
+    }
+    if (_wopiAvailable == false) _openExternal();
+  }
+
+  /// 用站点的 WOPI 查看器在浏览器打开当前文档
+  Future<void> _openOffice() async {
+    if (_officeBusy) return;
+    setState(() => _officeBusy = true);
+    try {
+      final lang = LocaleController.selected.isNotEmpty
+          ? LocaleController.selected
+          : WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+      final url = await FileApi.openInOfficeUrl(_current.contentPath, _ext,
+          dark: AppColors.dark, lang: lang);
+      if (url == null) {
+        throw DebugReportException(l10n.officeUnavailable);
+      }
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(appSnack(errorText(e, l10n.openFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _officeBusy = false);
     }
   }
 
@@ -447,6 +495,16 @@ class _PreviewPageState extends State<PreviewPage> {
               const SizedBox(height: 6),
               const SheetHandle(),
               const SizedBox(height: 16),
+              if (_officeExts.contains(_ext) && _wopiAvailable == true)
+                ListTile(
+                  leading:
+                      Icon(Icons.edit_document, color: AppColors.primary),
+                  title: Text(l10n.openInOffice),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openOffice();
+                  },
+                ),
               ListTile(
                 leading: Icon(Icons.drive_file_rename_outline,
                     color: AppColors.primary),
@@ -550,8 +608,18 @@ class _PreviewPageState extends State<PreviewPage> {
                           _setImmersive(false);
                           _openToken?.cancel();
                           _openToken = null;
-                          setState(() => _index = i);
+                          setState(() {
+                            _index = i;
+                            _wopiAvailable = null;
+                            _checkingWopi = false;
+                            _officeBusy = false;
+                          });
                           _setupVideo();
+                          if (!_canPreview(_ext) &&
+                              FileType.isDoc(_current.type, _current.name)) {
+                            WidgetsBinding.instance
+                                .addPostFrameCallback((_) => _decideExternal());
+                          }
                         },
                         itemCount: _items.length,
                         itemBuilder: (context, i) => _buildPage(_items[i]),
@@ -669,6 +737,7 @@ class _PreviewPageState extends State<PreviewPage> {
   /// 应用内无法显示的文件：图标 + 「用其他应用打开」（下载中显示进度）
   Widget _buildExternalPage(FileItemModel item) {
     if (item.isDir) return const SizedBox.shrink();
+    final ext = item.name.split('.').last.toLowerCase();
     final opening = _openToken != null && item.path == _current.path;
     return Center(
       child: Padding(
@@ -688,7 +757,24 @@ class _PreviewPageState extends State<PreviewPage> {
               SizedBox(
                   width: 200,
                   child: LinearProgressIndicator(value: _openProgress))
-            else
+            else if (_officeExts.contains(ext) && _wopiAvailable == true) ...[
+              FilledButton.icon(
+                onPressed: _officeBusy ? null : _openOffice,
+                icon: _officeBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.edit_document, size: 18),
+                label: Text(l10n.openInOffice),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _openExternal,
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(l10n.openWithApp),
+              ),
+            ] else
               FilledButton.icon(
                 onPressed: _openExternal,
                 icon: const Icon(Icons.open_in_new, size: 18),
