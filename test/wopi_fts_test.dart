@@ -170,7 +170,6 @@ void main() {
     final site = _Site();
     await site.start();
     await _env(site);
-    addTearDown(() => site.server.close(force: true));
 
     await tester.pumpWidget(const MaterialApp(home: SearchPage()));
     await _see(tester, find.text(l10n.searchContent));
@@ -185,7 +184,9 @@ void main() {
     expect(find.text('notes.txt'), findsOneWidget);
     expect(find.text('the quick brown fox'), findsOneWidget);
 
-    // 等待 Dio 的超时计时器触发，避免测试结束仍挂起
+    // close 取消 idle 计时器是同步的；其 future 依赖真实事件循环，
+    // 在 fakeAsync 内 await 会死锁，故不 await。
+    site.server.close(force: true);
     await tester.pump(const Duration(seconds: 20));
     await tester.pumpAndSettle();
   });
