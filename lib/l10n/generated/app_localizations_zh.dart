@@ -1725,6 +1725,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupForegroundOnly => 'iOS 上仅在应用打开时备份。';
 
   @override
+  String get galleryDesc => '本机照片和视频';
+
+  @override
+  String get galleryView => '视图';
+
+  @override
+  String get viewDay => '日';
+
+  @override
+  String get viewCompact => '日（紧凑）';
+
+  @override
+  String get viewMonth => '月';
+
+  @override
+  String get viewYear => '年';
+
+  @override
+  String get galleryAdvanced => '高级';
+
+  @override
+  String get galleryInNav => '在导航栏中显示';
+
+  @override
+  String gallerySelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get galleryShare => '分享';
+
+  @override
+  String get galleryDetails => '详情';
+
+  @override
+  String get galleryDelete => '从手机删除';
+
+  @override
+  String galleryDeleteBody(int count) {
+    return '将从本机删除 $count 项。应用不会核对云端副本是否仍然存在。';
+  }
+
+  @override
+  String galleryNotBackedUp(int count) {
+    return '其中 $count 项未备份，删除后将丢失。';
+  }
+
+  @override
+  String get backedUp => '已备份';
+
+  @override
+  String get notBackedUp => '未备份';
+
+  @override
+  String get backupBusy => '备份正在进行中';
+
+  @override
+  String get backupWaitingWifi => '等待 WiFi 后备份';
+
+  @override
+  String get galleryActionFailed => '操作失败';
+
+  @override
   String get photoBackup => '照片备份';
 
   @override

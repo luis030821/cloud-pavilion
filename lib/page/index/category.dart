@@ -9,6 +9,8 @@ import 'package:cloudpavilion/enums/FileType.dart';
 import 'package:cloudpavilion/model/FileItemModel.dart';
 import 'package:cloudpavilion/model/FileListPage.dart';
 import 'package:cloudpavilion/page/index/FileSelectionMixin.dart';
+import 'package:cloudpavilion/page/index/gallery.dart';
+import 'package:cloudpavilion/util/PhotoBackup.dart';
 import 'package:cloudpavilion/page/preview/AudioPlayerPage.dart';
 import 'package:cloudpavilion/page/preview/PreviewPage.dart';
 import 'package:cloudpavilion/util/AudioPlayerService.dart';
@@ -28,6 +30,14 @@ class CategoryPage extends StatefulWidget {
 class _CategoryPageState extends State<CategoryPage>
     with AutomaticKeepAliveClientMixin {
   static List<_CategoryItem> get _items => [
+    // 手机本地相册（仅 Android / iOS）
+    if (PhotoBackup.supported)
+      _CategoryItem(
+          cat: 'gallery',
+          title: l10n.tabGallery,
+          desc: l10n.galleryDesc,
+          type: FileType.IMAGE,
+          icon: Icons.photo_library_outlined),
     _CategoryItem(
         cat: 'image',
         title: l10n.images,
@@ -153,7 +163,9 @@ class _CategoryPageState extends State<CategoryPage>
     return GestureDetector(
       onTap: () => openPage(
         context,
-        CategoryFilesPage(category: item.cat, title: item.title),
+        item.cat == 'gallery'
+            ? const GalleryPage()
+            : CategoryFilesPage(category: item.cat, title: item.title),
         maxWidth: double.infinity,
       ),
       child: Container(
@@ -181,7 +193,8 @@ class _CategoryPageState extends State<CategoryPage>
                 color: item.type.bg,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(item.type.icon, size: 24, color: item.type.fg),
+              child: Icon(item.icon ?? item.type.icon,
+                  size: 24, color: item.type.fg),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -220,8 +233,10 @@ class _CategoryItem {
   final String title;
   final String desc;
   final FileType type;
+  final IconData? icon;
 
   const _CategoryItem({
+    this.icon,
     required this.cat,
     required this.title,
     required this.desc,

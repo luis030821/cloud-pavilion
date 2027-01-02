@@ -46,18 +46,39 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
     // 启动后静默检查更新（24h 冷却，失败不打扰）
     UpdateChecker.check(context: context);
     WidgetsBinding.instance.addObserver(this);
+    galleryInNav.addListener(_onGalleryNav);
+    loadGalleryNav();
     WidgetsBinding.instance.addPostFrameCallback((_) => _receiveShares());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    galleryInNav.removeListener(_onGalleryNav);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _receiveShares();
+  }
+
+  /// 相册是否在导航栏（0 / 1）：插在「分类」之前，其后的页码顺延
+  int _g = 0;
+
+  void _onGalleryNav() {
+    final g = PhotoBackup.supported && galleryInNav.value ? 1 : 0;
+    if (g == _g || !mounted) return;
+    // 停留在原来的页面；移除相册页时回到「分类」（同一下标）
+    var index = _selectedIndex;
+    if (g > _g ? index >= 2 : index > 2) index += g - _g;
+    setState(() {
+      _g = g;
+      _selectedIndex = index;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _pageController.jumpToPage(index);
+    });
   }
 
   bool _receiving = false;
@@ -131,8 +152,7 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
     // 订阅主题：深浅色切换时重建导航与各 Tab
     Theme.of(context);
     final compact = isCompact(context);
-    // 手机相册页插在「分类」之前，其后的页码顺延
-    final g = PhotoBackup.supported ? 1 : 0;
+    final g = _g;
     final tabs = <SideBarItem>[
       (icon: Icons.cloud_outlined, label: l10n.tabFiles, page: 0),
       (icon: Icons.computer_outlined, label: l10n.tabComputer, page: 1),
@@ -221,10 +241,13 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   }
 
   Widget _buildPages(bool compact) {
-    return PageView(
+    return ValueListenableBuilder(
+      valueListenable: galleryBusy,
+      builder: (context, busy, _) => PageView(
       controller: _pageController,
-      // 宽屏由侧边栏切换，不做横向滑动
-      physics: compact ? null : const NeverScrollableScrollPhysics(),
+      // 宽屏由侧边栏切换，不做横向滑动；相册捏合 / 框选时也锁定
+      physics:
+          compact && !busy ? null : const NeverScrollableScrollPhysics(),
       onPageChanged: _onPageChanged,
       children: [
         Index(
@@ -236,15 +259,20 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
             computer: true,
             toRoot: _toRoot[1],
             active: _selectedIndex == 1),
-        if (PhotoBackup.supported) const PageWidth(child: GalleryPage()),
-        const PageWidth(child: CategoryPage()),
-        PageWidth(maxWidth: 720, child: Account(replayTick: _accountTick)),
+        if (_g == 1) const PageWidth(child: GalleryPage()),
+        // 固定 key：相册页插入 / 移除时保留后面页面的状态
+        const PageWidth(key: ValueKey('categories'), child: CategoryPage()),
+        PageWidth(
+            key: const ValueKey('account'),
+            maxWidth: 720,
+            child: Account(replayTick: _accountTick)),
         if (!compact) ...[
           PageWidth(maxWidth: 900, child: Download()),
           const PageWidth(child: SharesPage()),
           const PageWidth(child: TrashPage()),
         ],
       ],
+      ),
     );
   }
 
@@ -257,7 +285,7 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   void _onPageChanged(int index) {
     setState(() {
       _selectedIndex = index;
-      if (index == (PhotoBackup.supported ? 4 : 3)) _accountTick++;
+      if (index == 3 + _g) _accountTick++;
     });
   }
 

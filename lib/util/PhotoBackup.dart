@@ -129,6 +129,43 @@ class PhotoBackup {
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );
 
+  static Future<String> _dest() async =>
+      (await config())?.dest ?? '${FileApi.myRootUri}/Backup';
+
+  static Future<String> _doneKey(String dest) async =>
+      'photoBackupDone|${await _owner()}|$dest';
+
+  /// 本应用记录为已上传到当前备份目录的条目（不核对云端是否仍存在）
+  static Future<Set<String>> backedUp() async =>
+      {...await SpUtils.getStringList(await _doneKey(await _dest()))};
+
+  static BackupItem itemOf(AssetEntity asset) => (
+        id: asset.id,
+        name: () => asset.titleAsync,
+        taken: asset.createDateTime,
+        file: () => asset.originFile,
+      );
+
+  /// 相册里手动备份所选项；返回要提示的错误
+  static Future<String?> backupNow(List<BackupItem> items) async {
+    if (status.value.running ||
+        IsolateNameServer.lookupPortByName(_workerPort) != null) {
+      return l10n.backupBusy;
+    }
+    status.value = (running: true, uploaded: 0, error: null);
+    String? error;
+    try {
+      if (await WifiOnly.blocked()) return error = l10n.backupWaitingWifi;
+      error = await backup(items, await _dest());
+    } catch (e) {
+      error = errorText(e, l10n.unknownError);
+    } finally {
+      status.value =
+          (running: false, uploaded: status.value.uploaded, error: error);
+    }
+    return error;
+  }
+
   /// 应用启动时调用：注册后台入口，启动与回到前台时各检查一次
   static Future<void> start() async {
     if (!supported) return;
@@ -165,12 +202,7 @@ class PhotoBackup {
         final count = await album.assetCountAsync;
         for (final asset
             in await album.getAssetListRange(start: 0, end: count)) {
-          items.add((
-            id: asset.id,
-            name: () => asset.titleAsync,
-            taken: asset.createDateTime,
-            file: () => asset.originFile,
-          ));
+          items.add(itemOf(asset));
         }
       }
       error = await backup(items, cfg.dest, background: background);
@@ -186,7 +218,7 @@ class PhotoBackup {
   static Future<String?> backup(List<BackupItem> items, String dest,
       {bool background = false}) async {
     final owner = await _owner();
-    final doneKey = 'photoBackupDone|$owner|$dest';
+    final doneKey = await _doneKey(dest);
     final done = {...await SpUtils.getStringList(doneKey)};
     final clock = Stopwatch()..start();
     String? error;

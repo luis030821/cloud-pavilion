@@ -1922,6 +1922,69 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backupForegroundOnly => 'En iOS solo respalda con la app abierta.';
 
   @override
+  String get galleryDesc => 'Fotos y vídeos de este teléfono';
+
+  @override
+  String get galleryView => 'Vista';
+
+  @override
+  String get viewDay => 'Día';
+
+  @override
+  String get viewCompact => 'Día compacto';
+
+  @override
+  String get viewMonth => 'Mes';
+
+  @override
+  String get viewYear => 'Año';
+
+  @override
+  String get galleryAdvanced => 'Avanzado';
+
+  @override
+  String get galleryInNav => 'Mostrar en la barra de navegación';
+
+  @override
+  String gallerySelected(int count) {
+    return '$count seleccionados';
+  }
+
+  @override
+  String get galleryShare => 'Compartir';
+
+  @override
+  String get galleryDetails => 'Detalles';
+
+  @override
+  String get galleryDelete => 'Eliminar del teléfono';
+
+  @override
+  String galleryDeleteBody(int count) {
+    return 'Se eliminarán $count elementos de este teléfono. La app no comprueba que las copias sigan en la nube.';
+  }
+
+  @override
+  String galleryNotBackedUp(int count) {
+    return '$count no están respaldados: se perderán.';
+  }
+
+  @override
+  String get backedUp => 'Respaldado';
+
+  @override
+  String get notBackedUp => 'Sin respaldar';
+
+  @override
+  String get backupBusy => 'Ya hay un respaldo en curso';
+
+  @override
+  String get backupWaitingWifi => 'Esperando WiFi para respaldar';
+
+  @override
+  String get galleryActionFailed => 'No se pudo completar la acción';
+
+  @override
   String get photoBackup => 'Respaldo de fotos';
 
   @override

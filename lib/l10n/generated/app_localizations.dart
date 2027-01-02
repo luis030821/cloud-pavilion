@@ -3109,6 +3109,120 @@ abstract class AppLocalizations {
   /// **'En iOS solo respalda con la app abierta.'**
   String get backupForegroundOnly;
 
+  /// No description provided for @galleryDesc.
+  ///
+  /// In es, this message translates to:
+  /// **'Fotos y vídeos de este teléfono'**
+  String get galleryDesc;
+
+  /// No description provided for @galleryView.
+  ///
+  /// In es, this message translates to:
+  /// **'Vista'**
+  String get galleryView;
+
+  /// No description provided for @viewDay.
+  ///
+  /// In es, this message translates to:
+  /// **'Día'**
+  String get viewDay;
+
+  /// No description provided for @viewCompact.
+  ///
+  /// In es, this message translates to:
+  /// **'Día compacto'**
+  String get viewCompact;
+
+  /// No description provided for @viewMonth.
+  ///
+  /// In es, this message translates to:
+  /// **'Mes'**
+  String get viewMonth;
+
+  /// No description provided for @viewYear.
+  ///
+  /// In es, this message translates to:
+  /// **'Año'**
+  String get viewYear;
+
+  /// No description provided for @galleryAdvanced.
+  ///
+  /// In es, this message translates to:
+  /// **'Avanzado'**
+  String get galleryAdvanced;
+
+  /// No description provided for @galleryInNav.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar en la barra de navegación'**
+  String get galleryInNav;
+
+  /// No description provided for @gallerySelected.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} seleccionados'**
+  String gallerySelected(int count);
+
+  /// No description provided for @galleryShare.
+  ///
+  /// In es, this message translates to:
+  /// **'Compartir'**
+  String get galleryShare;
+
+  /// No description provided for @galleryDetails.
+  ///
+  /// In es, this message translates to:
+  /// **'Detalles'**
+  String get galleryDetails;
+
+  /// No description provided for @galleryDelete.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar del teléfono'**
+  String get galleryDelete;
+
+  /// No description provided for @galleryDeleteBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Se eliminarán {count} elementos de este teléfono. La app no comprueba que las copias sigan en la nube.'**
+  String galleryDeleteBody(int count);
+
+  /// No description provided for @galleryNotBackedUp.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} no están respaldados: se perderán.'**
+  String galleryNotBackedUp(int count);
+
+  /// No description provided for @backedUp.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldado'**
+  String get backedUp;
+
+  /// No description provided for @notBackedUp.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin respaldar'**
+  String get notBackedUp;
+
+  /// No description provided for @backupBusy.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay un respaldo en curso'**
+  String get backupBusy;
+
+  /// No description provided for @backupWaitingWifi.
+  ///
+  /// In es, this message translates to:
+  /// **'Esperando WiFi para respaldar'**
+  String get backupWaitingWifi;
+
+  /// No description provided for @galleryActionFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo completar la acción'**
+  String get galleryActionFailed;
+
   /// No description provided for @photoBackup.
   ///
   /// In es, this message translates to:

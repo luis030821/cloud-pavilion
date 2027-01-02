@@ -1908,6 +1908,69 @@ class AppLocalizationsEn extends AppLocalizations {
       'On iOS it only backs up while the app is open.';
 
   @override
+  String get galleryDesc => 'Photos and videos on this phone';
+
+  @override
+  String get galleryView => 'View';
+
+  @override
+  String get viewDay => 'Day';
+
+  @override
+  String get viewCompact => 'Compact day';
+
+  @override
+  String get viewMonth => 'Month';
+
+  @override
+  String get viewYear => 'Year';
+
+  @override
+  String get galleryAdvanced => 'Advanced';
+
+  @override
+  String get galleryInNav => 'Show in the navigation bar';
+
+  @override
+  String gallerySelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get galleryShare => 'Share';
+
+  @override
+  String get galleryDetails => 'Details';
+
+  @override
+  String get galleryDelete => 'Delete from phone';
+
+  @override
+  String galleryDeleteBody(int count) {
+    return '$count items will be deleted from this phone. The app does not check that the copies are still in the cloud.';
+  }
+
+  @override
+  String galleryNotBackedUp(int count) {
+    return '$count are not backed up: they will be lost.';
+  }
+
+  @override
+  String get backedUp => 'Backed up';
+
+  @override
+  String get notBackedUp => 'Not backed up';
+
+  @override
+  String get backupBusy => 'A backup is already running';
+
+  @override
+  String get backupWaitingWifi => 'Waiting for Wi-Fi to back up';
+
+  @override
+  String get galleryActionFailed => 'The action could not be completed';
+
+  @override
   String get photoBackup => 'Photo backup';
 
   @override

@@ -78,6 +78,7 @@ dependencies:
   qr_flutter: ^4.1.0
   # <input> reales en el login web (gestores de contraseñas)
   web: ^1.1.1
+  share_plus: ^12.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
