@@ -8,7 +8,7 @@ import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/page/tools/FolderPicker.dart';
 import 'package:cloudpavilion/util/PhotoBackup.dart';
 
-/// 照片备份设置（Android）
+/// 照片备份设置（Android / iOS）
 class PhotoBackupPage extends StatefulWidget {
   const PhotoBackupPage({super.key});
 
@@ -87,7 +87,9 @@ class _PhotoBackupPageState extends State<PhotoBackupPage> {
                   children: [
                     SwitchListTile(
                       title: Text(l10n.photoBackup),
-                      subtitle: Text(l10n.backupHint),
+                      subtitle: Text(PhotoBackup.runsInBackground
+                          ? l10n.backupHint
+                          : '${l10n.backupHint} ${l10n.backupForegroundOnly}'),
                       value: _enabled,
                       onChanged: _selected.isEmpty
                           ? null

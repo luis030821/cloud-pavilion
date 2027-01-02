@@ -3079,6 +3079,36 @@ abstract class AppLocalizations {
   /// **'Las carpetas todavía no se pueden arrastrar'**
   String get dropFoldersSkipped;
 
+  /// No description provided for @tabGallery.
+  ///
+  /// In es, this message translates to:
+  /// **'Galería'**
+  String get tabGallery;
+
+  /// No description provided for @backupOff.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo desactivado: toca para configurarlo'**
+  String get backupOff;
+
+  /// No description provided for @backupOn.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo activado · {count} álbumes → {folder}'**
+  String backupOn(int count, String folder);
+
+  /// No description provided for @galleryEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay fotos ni vídeos'**
+  String get galleryEmpty;
+
+  /// No description provided for @backupForegroundOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'En iOS solo respalda con la app abierta.'**
+  String get backupForegroundOnly;
+
   /// No description provided for @photoBackup.
   ///
   /// In es, this message translates to:

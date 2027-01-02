@@ -1708,6 +1708,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropFoldersSkipped => '暂不支持拖入文件夹';
 
   @override
+  String get tabGallery => '相册';
+
+  @override
+  String get backupOff => '备份未开启，点按设置';
+
+  @override
+  String backupOn(int count, String folder) {
+    return '备份已开启 · $count 个相册 → $folder';
+  }
+
+  @override
+  String get galleryEmpty => '没有照片或视频';
+
+  @override
+  String get backupForegroundOnly => 'iOS 上仅在应用打开时备份。';
+
+  @override
   String get photoBackup => '照片备份';
 
   @override

@@ -1890,6 +1890,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dropFoldersSkipped => 'Folders can\'t be dropped yet';
 
   @override
+  String get tabGallery => 'Gallery';
+
+  @override
+  String get backupOff => 'Backup is off: tap to set it up';
+
+  @override
+  String backupOn(int count, String folder) {
+    return 'Backup on · $count albums → $folder';
+  }
+
+  @override
+  String get galleryEmpty => 'No photos or videos';
+
+  @override
+  String get backupForegroundOnly =>
+      'On iOS it only backs up while the app is open.';
+
+  @override
   String get photoBackup => 'Photo backup';
 
   @override

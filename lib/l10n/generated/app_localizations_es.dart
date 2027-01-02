@@ -1905,6 +1905,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Las carpetas todavía no se pueden arrastrar';
 
   @override
+  String get tabGallery => 'Galería';
+
+  @override
+  String get backupOff => 'Respaldo desactivado: toca para configurarlo';
+
+  @override
+  String backupOn(int count, String folder) {
+    return 'Respaldo activado · $count álbumes → $folder';
+  }
+
+  @override
+  String get galleryEmpty => 'No hay fotos ni vídeos';
+
+  @override
+  String get backupForegroundOnly => 'En iOS solo respalda con la app abierta.';
+
+  @override
   String get photoBackup => 'Respaldo de fotos';
 
   @override

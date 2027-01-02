@@ -11,6 +11,9 @@
     <!-- 指纹/面容登录（local_auth 必需，缺失会导致调用时崩溃） -->
     <key>NSFaceIDUsageDescription</key>
     <string>用于指纹/面容快捷登录</string>
+    <!-- 相册浏览与照片备份（photo_manager 必需） -->
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Show your photos and videos and back them up to your cloud</string>
     <!-- 下载的文件存于文档目录：在「文件」App 中可见、可直接打开 -->
     <key>UIFileSharingEnabled</key>
     <true/>

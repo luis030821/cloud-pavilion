@@ -11,6 +11,8 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/page/index/account.dart';
 import 'package:cloudpavilion/page/index/category.dart';
 import 'package:cloudpavilion/page/index/download.dart';
+import 'package:cloudpavilion/page/index/gallery.dart';
+import 'package:cloudpavilion/util/PhotoBackup.dart';
 import 'package:cloudpavilion/page/index/index.dart';
 import 'package:cloudpavilion/page/index/shares.dart';
 import 'package:cloudpavilion/page/index/SideBar.dart';
@@ -129,11 +131,19 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
     // 订阅主题：深浅色切换时重建导航与各 Tab
     Theme.of(context);
     final compact = isCompact(context);
+    // 手机相册页插在「分类」之前，其后的页码顺延
+    final g = PhotoBackup.supported ? 1 : 0;
     final tabs = <SideBarItem>[
       (icon: Icons.cloud_outlined, label: l10n.tabFiles, page: 0),
       (icon: Icons.computer_outlined, label: l10n.tabComputer, page: 1),
-      (icon: Icons.category_outlined, label: l10n.tabCategories, page: 2),
-      (icon: Icons.account_circle_outlined, label: l10n.tabAccount, page: 3),
+      if (g == 1)
+        (icon: Icons.photo_library_outlined, label: l10n.tabGallery, page: 2),
+      (icon: Icons.category_outlined, label: l10n.tabCategories, page: 2 + g),
+      (
+        icon: Icons.account_circle_outlined,
+        label: l10n.tabAccount,
+        page: 3 + g
+      ),
     ];
     if (compact && _selectedIndex >= tabs.length) {
       // 窗口缩窄到手机布局：侧边栏独有的页面不再可用，回到首页
@@ -148,10 +158,14 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
           if (!compact)
             SideBar(
               items: [
-                ...tabs.take(3),
-                (icon: Icons.import_export, label: l10n.tabTransfers, page: 4),
-                (icon: Icons.link, label: l10n.myShares, page: 5),
-                (icon: Icons.delete_outline, label: l10n.trash, page: 6),
+                ...tabs.take(3 + g),
+                (
+                  icon: Icons.import_export,
+                  label: l10n.tabTransfers,
+                  page: 4 + g
+                ),
+                (icon: Icons.link, label: l10n.myShares, page: 5 + g),
+                (icon: Icons.delete_outline, label: l10n.trash, page: 6 + g),
               ],
               accountPage: tabs.last.page,
               selected: _selectedIndex,
@@ -222,6 +236,7 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
             computer: true,
             toRoot: _toRoot[1],
             active: _selectedIndex == 1),
+        if (PhotoBackup.supported) const PageWidth(child: GalleryPage()),
         const PageWidth(child: CategoryPage()),
         PageWidth(maxWidth: 720, child: Account(replayTick: _accountTick)),
         if (!compact) ...[
@@ -242,7 +257,7 @@ class _BottomState extends State<Bottom> with WidgetsBindingObserver {
   void _onPageChanged(int index) {
     setState(() {
       _selectedIndex = index;
-      if (index == 3) _accountTick++;
+      if (index == (PhotoBackup.supported ? 4 : 3)) _accountTick++;
     });
   }
 
@@ -311,6 +326,8 @@ class _NavItem extends StatelessWidget {
         return Icons.cloud;
       case Icons.computer_outlined:
         return Icons.computer;
+      case Icons.photo_library_outlined:
+        return Icons.photo_library;
       case Icons.category_outlined:
         return Icons.category;
       default:

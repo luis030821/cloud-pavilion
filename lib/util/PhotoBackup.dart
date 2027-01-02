@@ -63,14 +63,22 @@ void photoBackupDispatcher() {
   });
 }
 
-/// 相册自动备份（Android）：只上传，从不删除手机或云端的任何内容。
+/// 相册自动备份（Android / iOS）：只上传，从不删除手机或云端的任何内容。
 ///
 /// shortcut: 定时检查（系统最短 15 分钟一次），新照片不是即时上传；
 /// 需要即时可改用 WorkManager 的 content URI 触发器
+///
+/// shortcut: iOS 只在应用打开 / 回到前台时备份；
+/// 需要后台备份时在 AppDelegate 注册 BGTaskScheduler
 class PhotoBackup {
   PhotoBackup._();
 
   static bool get supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  static bool get runsInBackground =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static const _configKey = 'photoBackup';
@@ -104,12 +112,12 @@ class PhotoBackup {
     final key = '$_configKey|${await _owner()}';
     if (value == null) {
       await SpUtils.remove(key);
-      await Workmanager().cancelByUniqueName(_task);
+      if (runsInBackground) await Workmanager().cancelByUniqueName(_task);
       return;
     }
     await SpUtils.setString(key,
         jsonEncode({'albums': value.albums.toList(), 'dest': value.dest}));
-    await _schedule();
+    if (runsInBackground) await _schedule();
     unawaited(run());
   }
 
@@ -124,7 +132,9 @@ class PhotoBackup {
   /// 应用启动时调用：注册后台入口，启动与回到前台时各检查一次
   static Future<void> start() async {
     if (!supported) return;
-    await Workmanager().initialize(photoBackupDispatcher);
+    if (runsInBackground) {
+      await Workmanager().initialize(photoBackupDispatcher);
+    }
     final port = ReceivePort();
     IsolateNameServer.removePortNameMapping(_mainPort);
     IsolateNameServer.registerPortWithName(port.sendPort, _mainPort);
