@@ -1209,7 +1209,7 @@ class FileRow extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
         decoration: BoxDecoration(
           color: selected ? AppColors.primarySoft : Colors.transparent,
           borderRadius: BorderRadius.circular(14),

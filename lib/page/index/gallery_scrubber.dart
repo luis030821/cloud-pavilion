@@ -90,8 +90,9 @@ class _GalleryScrubberState extends State<GalleryScrubber>
       for (var i = 0; i < count; i++)
         widget.assetAt(max * i / math.max(1, count - 1))
     }.toList();
-    for (var i = 0; i < assets.length; i += 12) {
-      await Future.wait(assets.skip(i).take(12).map(_loadColor));
+    for (var i = 0; i < assets.length; i += 2) {
+      // 一次只取两张，别挤占网格缩略图
+      await Future.wait(assets.skip(i).take(2).map(_loadColor));
       if (!mounted || request != _request) return;
       setState(() {});
     }

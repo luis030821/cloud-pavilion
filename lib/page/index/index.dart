@@ -350,8 +350,7 @@ class _IndexState extends State<Index>
                   if (currentList.isNotEmpty && !wide)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(pagePad,
-                            _folderStack.isEmpty ? 20 : 0, pagePad, 6),
+                        padding: const EdgeInsets.symmetric(horizontal: pagePad),
                         child: _buildSectionHeader(),
                       ),
                     ),
@@ -418,8 +417,7 @@ class _IndexState extends State<Index>
                     )
                   else
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                          pagePad, 6, pagePad, 16),
+                      padding: const EdgeInsets.fromLTRB(pagePad, 0, pagePad, 16),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) => wide
@@ -525,7 +523,6 @@ class _IndexState extends State<Index>
     return Padding(
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + 8,
-        bottom: 8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -587,7 +584,6 @@ class _IndexState extends State<Index>
               ),
             ],
           ),
-          const SizedBox(height: 6),
           // 面包屑独立成行，单行可横向滑动查看完整路径
           _buildBreadcrumb(),
         ],

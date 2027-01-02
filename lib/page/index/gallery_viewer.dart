@@ -10,29 +10,8 @@ import 'package:video_player/video_player.dart';
 import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/page/index/gallery_thumbs.dart';
 import 'package:cloudpavilion/util/PhotoBackup.dart';
-
-final _thumbs = <String, Future<Uint8List?>>{};
-// 已取到的字节：重建时第一帧就能画出来，不闪白
-final _bytes = <String, Uint8List>{};
-
-String _key(AssetEntity asset, int size) =>
-    '${asset.id}|${asset.modifiedDateSecond}|$size';
-
-Future<Uint8List?> _thumb(AssetEntity asset, int size) {
-  final key = _key(asset, size);
-  final cached = _thumbs.remove(key);
-  // 最近使用的排在末尾，超出上限丢弃最旧的
-  if (_thumbs.length >= 400) {
-    _bytes.remove(_thumbs.keys.first);
-    _thumbs.remove(_thumbs.keys.first);
-  }
-  return _thumbs[key] = cached ??
-      asset.thumbnailDataWithSize(ThumbnailSize.square(size)).then((data) {
-        if (data != null && _thumbs.containsKey(key)) _bytes[key] = data;
-        return data;
-      });
-}
 
 /// 系统生成的缩略图：HEIC 等格式也能显示。
 /// [placeholder] 尺寸垫在下面，清晰图解码后淡入覆盖
@@ -50,12 +29,30 @@ class AssetImageView extends StatefulWidget {
 }
 
 class _AssetImageViewState extends State<AssetImageView> {
-  late Future<Uint8List?> _data = _thumb(widget.asset, widget.size);
+  late String _key = thumbKey(widget.asset, widget.size);
+  late Future<Uint8List?> _data = requestThumb(widget.asset, widget.size);
+
+  @override
+  void initState() {
+    super.initState();
+    // 立即发出请求，dispose 时才有对应的释放
+    _data;
+  }
 
   @override
   void didUpdateWidget(AssetImageView old) {
     super.didUpdateWidget(old);
-    _data = _thumb(widget.asset, widget.size);
+    final key = thumbKey(widget.asset, widget.size);
+    if (key == _key) return;
+    releaseThumb(_key);
+    _key = key;
+    _data = requestThumb(widget.asset, widget.size);
+  }
+
+  @override
+  void dispose() {
+    releaseThumb(_key);
+    super.dispose();
   }
 
   @override
@@ -63,8 +60,8 @@ class _AssetImageViewState extends State<AssetImageView> {
     final image = FutureBuilder(
       future: _data,
       // 换层级时用已有的 300 缩略图顶上
-      initialData: _bytes[_key(widget.asset, widget.size)] ??
-          _bytes[_key(widget.asset, 300)],
+      initialData:
+          cachedThumb(_key) ?? cachedThumb(thumbKey(widget.asset, 300)),
       builder: (context, snapshot) {
         final data = snapshot.data;
         if (data != null) {
