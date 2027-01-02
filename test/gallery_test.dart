@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
 import 'package:cloudpavilion/page/index/bottomBar.dart';
 import 'package:cloudpavilion/page/index/gallery.dart';
+import 'package:cloudpavilion/page/index/gallery_scrubber.dart';
 import 'package:cloudpavilion/page/index/gallery_viewer.dart';
 import 'package:cloudpavilion/util/PhotoTimeline.dart';
 import 'package:cloudpavilion/util/ReveAudioHandler.dart';
@@ -83,12 +84,12 @@ void main() {
         rows.skip(1).map((r) => (r.start, r.count)), [(0, 3), (3, 3), (6, 1)]);
   });
 
-  testWidgets('相册顶部显示备份状态；未授权时提示授权', (t) async {
+  testWidgets('标题栏显示备份状态图标；未授权时提示授权', (t) async {
     SharedPreferences.setMockInitialValues({});
     _mock(t, (_) => 2); // PermissionState.denied
     await t.pumpWidget(const MaterialApp(home: GalleryPage()));
     await t.pumpAndSettle();
-    expect(find.text(l10n.backupOff), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     expect(find.text(l10n.grantPermission), findsOneWidget);
   });
 
@@ -142,6 +143,29 @@ void main() {
     expect(find.byType(GalleryViewer), findsNothing);
   });
 
+  testWidgets('拖动滚动条直达，显示月份和年份', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    _mock(t, (call) => _library(call, 200));
+    await t.pumpWidget(const MaterialApp(home: GalleryPage()));
+    await t.pumpAndSettle();
+    final scroll = t.widget<ListView>(find.byType(ListView)).controller!;
+    expect(find.textContaining('May 2020'), findsNothing);
+    final drag = await t
+        .startGesture(t.getCenter(find.byKey(GalleryScrubber.handleKey)));
+    await drag.moveBy(const Offset(0, 30));
+    await drag.moveBy(const Offset(0, 1000));
+    await t.pumpAndSettle();
+    final view = t.getSize(find.byType(ListView)).height;
+    // 末尾：最后一行贴着底部
+    expect(scroll.position.extentAfter, moreOrLessEquals(0, epsilon: 1));
+    expect(scroll.offset, greaterThan(view * 10));
+    expect(find.text('May 2020'), findsOneWidget); // 气泡
+    expect(find.text('2020'), findsOneWidget); // 年份刻度
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(find.text('May 2020'), findsNothing);
+  });
+
   testWidgets('相册默认只在分类里，可在高级选项固定到导航栏', (t) async {
     ReveAudioHandler.instance = ReveAudioHandler();
     SharedPreferences.setMockInitialValues({});
@@ -172,7 +196,7 @@ void main() {
     expect(find.text(l10n.tabGallery), findsNWidgets(2));
     await t.tap(find.text(l10n.tabGallery).last);
     await t.pumpAndSettle();
-    expect(find.text(l10n.backupOff), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     // 关闭开关：回到分类
     galleryInNav.value = false;
     await t.pumpAndSettle();

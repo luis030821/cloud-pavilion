@@ -11,6 +11,7 @@ import 'package:cloudpavilion/config/AppTheme.dart';
 import 'package:cloudpavilion/config/AppWidgets.dart';
 import 'package:cloudpavilion/config/Responsive.dart';
 import 'package:cloudpavilion/l10n/l10n.dart';
+import 'package:cloudpavilion/page/index/gallery_scrubber.dart';
 import 'package:cloudpavilion/page/index/gallery_viewer.dart';
 import 'package:cloudpavilion/page/tools/PhotoBackupPage.dart';
 import 'package:cloudpavilion/util/PhotoBackup.dart';
@@ -54,6 +55,7 @@ class _GalleryPageState extends State<GalleryPage>
   List<GalleryRow> _rows = [];
   // 各行顶部偏移，末尾是总高度
   List<double> _tops = [0];
+  List<({int year, double offset})> _years = [];
   Object? _layoutKey;
   double _width = 0;
   double _height = 0;
@@ -185,7 +187,11 @@ class _GalleryPageState extends State<GalleryPage>
     final columns = _level.columns;
     final tile = (_width - _gap * (columns - 1)) / columns + _gap;
     _tops = [0];
+    _years = [];
     for (final row in _rows) {
+      if (_years.isEmpty || _years.last.year != row.period.year) {
+        _years.add((year: row.period.year, offset: _tops.last));
+      }
       _tops.add(_tops.last + (row.header ? _headerExtent : tile));
     }
   }
@@ -475,20 +481,18 @@ class _GalleryPageState extends State<GalleryPage>
                   ? _buildSelectionBar()
                   : PageHeader(
                       title: l10n.tabGallery,
+                      // 二级页面与其他页面一致：小标题 + 无边框返回箭头
+                      secondary: pushed,
                       leading: pushed
                           ? IconTile(
                               icon: Icons.arrow_back_ios_new,
+                              filled: false,
                               compact: true,
                               onTap: () => Navigator.maybePop(context))
                           : null,
-                      actions: [_buildMenu()],
+                      actions: [_buildBackupButton(), _buildMenu()],
                     ),
             ),
-            if (!_selecting)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(pagePad, 0, pagePad, 10),
-                child: _buildBackupCard(),
-              ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -512,7 +516,10 @@ class _GalleryPageState extends State<GalleryPage>
         title: l10n.gallerySelected(_selected.length),
         secondary: true,
         leading: IconTile(
-            icon: Icons.close, onTap: () => setState(() => _selected = {})),
+            filled: false,
+            compact: true,
+            icon: Icons.close,
+            onTap: () => setState(() => _selected = {})),
         actions: [
           Builder(
               builder: (context) => IconTile(
@@ -531,45 +538,37 @@ class _GalleryPageState extends State<GalleryPage>
         ],
       );
 
-  Widget _buildBackupCard() {
+  /// 备份状态图标；点按打开备份设置（进度、立即备份都在那里）
+  Widget _buildBackupButton() {
     final config = _backup;
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.surface,
-      child: ValueListenableBuilder(
-        valueListenable: PhotoBackup.status,
-        builder: (context, status, _) => ListTile(
-          leading: status.running
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(
-                  config == null
-                      ? Icons.cloud_off_outlined
-                      : Icons.cloud_done_outlined,
-                  color: AppColors.primary),
-          title: Text(l10n.photoBackup),
-          subtitle: Text([
-            config == null
-                ? l10n.backupOff
-                : l10n.backupOn(
-                    config.albums.length,
-                    Uri.decodeComponent(
-                        config.dest.replaceFirst('cloudreve://my', ''))),
-            if (status.running || status.uploaded > 0)
-              l10n.backupUploaded(status.uploaded),
-            if (status.error != null) status.error!,
-          ].join('\n')),
-          trailing: config == null
-              ? const Icon(Icons.chevron_right)
-              : IconButton(
-                  tooltip: l10n.backupNow,
-                  icon: const Icon(Icons.cloud_upload_outlined),
-                  onPressed: status.running ? null : PhotoBackup.run,
-                ),
-          onTap: _openBackup,
-        ),
+    return ValueListenableBuilder(
+      valueListenable: PhotoBackup.status,
+      builder: (context, status, _) => IconButton(
+        tooltip: [
+          l10n.photoBackup,
+          config == null
+              ? l10n.backupOff
+              : l10n.backupOn(
+                  config.albums.length,
+                  Uri.decodeComponent(
+                      config.dest.replaceFirst('cloudreve://my', ''))),
+          if (status.running || status.uploaded > 0)
+            l10n.backupUploaded(status.uploaded),
+          if (status.error != null) status.error!,
+        ].join('\n'),
+        onPressed: _openBackup,
+        icon: status.running
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(
+                status.error != null
+                    ? Icons.sync_problem
+                    : config == null
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_done_outlined,
+                color: AppColors.ink),
       ),
     );
   }
@@ -651,10 +650,12 @@ class _GalleryPageState extends State<GalleryPage>
             ),
           ),
         if (_tops.last > _height * 2)
-          _FastScroller(
+          GalleryScrubber(
             controller: _scroll,
             height: _height,
-            label: () => _periodLabel(_rows[_rowAt(_scroll.offset)].period),
+            total: _tops.last,
+            assetAt: (offset) => _assets[_rows[_rowAt(offset)].start],
+            years: _years,
           ),
       ]);
     });
@@ -755,85 +756,6 @@ class _GalleryPageState extends State<GalleryPage>
             ),
         ]),
       ),
-    );
-  }
-}
-
-/// 右侧快速滚动滑块，拖动时显示日期
-class _FastScroller extends StatefulWidget {
-  final ScrollController controller;
-  final double height;
-  final String Function() label;
-
-  const _FastScroller(
-      {required this.controller, required this.height, required this.label});
-
-  @override
-  State<_FastScroller> createState() => _FastScrollerState();
-}
-
-class _FastScrollerState extends State<_FastScroller> {
-  static const _handle = 48.0;
-  bool _dragging = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = widget.controller;
-    final track = widget.height - _handle;
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        if (!controller.hasClients ||
-            !controller.position.hasContentDimensions) {
-          return const SizedBox.shrink();
-        }
-        final max = controller.position.maxScrollExtent;
-        if (max <= 0) return const SizedBox.shrink();
-        final top = (controller.offset / max).clamp(0.0, 1.0) * track;
-        return Stack(children: [
-          Positioned(
-            right: 0,
-            top: top,
-            height: _handle,
-            child: Row(children: [
-              if (_dragging)
-                Material(
-                  elevation: 4,
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    child: Text(widget.label(),
-                        style: TextStyle(color: AppColors.ink)),
-                  ),
-                ),
-              GestureDetector(
-                onVerticalDragStart: (_) => setState(() => _dragging = true),
-                onVerticalDragEnd: (_) => setState(() => _dragging = false),
-                onVerticalDragCancel: () => setState(() => _dragging = false),
-                onVerticalDragUpdate: (d) => controller.jumpTo(
-                    (controller.offset + d.delta.dy / track * max)
-                        .clamp(0.0, max)),
-                child: Container(
-                  width: 28,
-                  margin: const EdgeInsets.only(left: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(24)),
-                    boxShadow: const [
-                      BoxShadow(color: AppColors.shadow, blurRadius: 8)
-                    ],
-                  ),
-                  child:
-                      Icon(Icons.unfold_more, size: 20, color: AppColors.ink2),
-                ),
-              ),
-            ]),
-          ),
-        ]);
-      },
     );
   }
 }
